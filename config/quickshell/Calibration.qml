@@ -3,12 +3,18 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// Assistant d'étalonnage de la rotation automatique (Réglages → Tablette, ou qs ipc call tablet calibrate).
-// Pour chaque position : l'utilisateur tient la tablette, on mesure la gravité, on fait pivoter
-// l'écran et l'utilisateur confirme (ou fait tourner l'affichage) jusqu'à ce qu'il soit à l'endroit.
-// Résultat : Settings.data.rotationCalib = [{ x, y, t }] (gravité normalisée → rotation Hyprland).
-// Sécurités : le clavier physique reste actif (Entrée / Espace / Échap), et sans réponse en 30 s
-// l'écran revient à l'endroit.
+// Assistant d'étalonnage du mode tablette (Réglages → Tablette, qs ipc call tablet calibrate,
+// ou automatiquement la première fois que l'écran est replié sans étalonnage).
+//
+//  1. Clavier  : replier l'écran / détacher le clavier → on attend la détection de l'interrupteur.
+//  2. Rotation : 4 positions (un quart de tour vers la gauche à chaque fois). La mesure se fait
+//                seule quand la tablette est immobile, et on vérifie que le quart de tour est correct.
+//  3. Sens     : une seule question en portrait (« l'écran est-il à l'endroit ? ») ; le reste s'en déduit.
+//  4. Essai    : rotation libre avec le nouvel étalonnage, puis enregistrer ou recommencer.
+//  5. Clavier  : déplier l'écran → on vérifie le retour en mode PC.
+//
+// Sécurités : le clavier physique reste actif (Entrée / Espace / Échap) et, sans réponse à la question
+// du sens pendant 30 s, l'écran revient à l'endroit.
 PanelWindow {
     id: win
 
@@ -23,125 +29,235 @@ PanelWindow {
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "qs-calibration"
 
+    // --- Étapes de rotation -----------------------------------------------------
     readonly property var steps: [
-        { name: "Paysage",          hint: "Tiens la tablette droite devant toi, comme l'écran d'un portable (webcam en haut).", turn: 0 },
-        { name: "Portrait",         hint: "Tourne la tablette d'un quart de tour vers la gauche, puis tiens-la droite.",        turn: -90 },
-        { name: "Paysage inversé",  hint: "Encore un quart de tour vers la gauche : la webcam est maintenant en bas.",          turn: -180 },
-        { name: "Portrait inversé", hint: "Encore un quart de tour vers la gauche.",                                            turn: -270 }
+        { name: "Paysage",          turn: 0,    hint: "Tiens la tablette droite devant toi, webcam en haut, comme pour lire." },
+        { name: "Portrait",         turn: -90,  hint: "Tourne-la d'un quart de tour vers la gauche (sens inverse des aiguilles d'une montre)." },
+        { name: "Paysage inversé",  turn: -180, hint: "Encore un quart de tour vers la gauche : la webcam est maintenant en bas." },
+        { name: "Portrait inversé", turn: -270, hint: "Encore un quart de tour vers la gauche." }
     ]
 
-    property string phase: "intro"     // intro | capture | measuring | verify | done
+    // intro | fold | rotate | direction | test | unfold | done
+    property string phase: "intro"
     property int step: 0
-    property var captured: []          // [{ x, y, t }]
-    property string error: ""
-    property var samples: []
+    property var captured: []          // [{ x, y }] dans l'ordre des étapes
+    property int direction: 1          // rotation Hyprland pour « un quart de tour à gauche » (1 ou 3)
+    property string message: ""
+    property bool messageIsError: false
+
+    // Mesure automatique : la tablette doit rester immobile dans une position valide
+    property var recent: []            // dernières mesures normalisées [x, y]
+    property int stableCount: 0
+    readonly property int stableNeeded: 12   // ~1,2 s à 100 ms par mesure
+    property bool justCaptured: false
 
     readonly property real g: Math.hypot(Tablet.gx, Tablet.gy, Tablet.gz) || 1
 
     onOpenChanged: {
         if (open) {
-            phase = "intro";
-            step = 0;
-            captured = [];
-            error = "";
+            reset();
             Tablet.previewTransform = 0;
+            Tablet.testPoses = null;
             Tablet.calibrating = true;
             focusItem.forceActiveFocus();
         } else {
+            safety.stop();
+            Tablet.testPoses = null;
+            Tablet.previewTransform = 0;
             Tablet.calibrating = false;
         }
     }
 
-    function close(): void { ShellState.calibrationOpen = false; }
-
-    function start(): void {
-        phase = "capture";
+    function reset(): void {
+        phase = "intro";
         step = 0;
         captured = [];
-        error = "";
+        direction = 1;
+        message = "";
+        clearStability();
     }
 
-    function measure(): void {
-        error = "";
-        samples = [];
-        phase = "measuring";
-        sampler.restart();
+    function close(): void { ShellState.calibrationOpen = false; }
+
+    function setMessage(text: string, isError: bool): void {
+        message = text;
+        messageIsError = isError;
     }
 
-    function finishMeasure(): void {
-        let x = 0, y = 0, z = 0;
-        for (const p of samples) { x += p[0]; y += p[1]; z += p[2]; }
-        const n = Math.max(1, samples.length);
-        x /= n; y /= n; z /= n;
+    function clearStability(): void {
+        recent = [];
+        stableCount = 0;
+    }
+
+    function begin(): void {
+        setMessage("", false);
+        if (Tablet.hasSwitch) phase = "fold";
+        else startRotation();
+    }
+
+    function startRotation(): void {
+        if (!Tablet.hasAccel) { phase = "done"; return; }
+        phase = "rotate";
+        step = 0;
+        captured = [];
+        Tablet.previewTransform = 0;
+        setMessage("", false);
+        clearStability();
+    }
+
+    // --- Étape 1 et 5 : interrupteur du clavier -----------------------------------
+    Connections {
+        target: Tablet
+        function onFoldedChanged() {
+            if (win.phase === "fold" && Tablet.folded) foldDone.restart();
+            if (win.phase === "unfold" && !Tablet.folded) unfoldDone.restart();
+        }
+        function onSampled() { win.handleSample(); }
+    }
+    Timer { id: foldDone; interval: 900; onTriggered: if (win.phase === "fold") win.startRotation() }
+    Timer { id: unfoldDone; interval: 900; onTriggered: if (win.phase === "unfold") win.phase = "done" }
+
+    // --- Étape 2 : mesure automatique -------------------------------------------------
+    function vectorOk(x: real, y: real, z: real): bool {
         const inPlane = Math.hypot(x, y), total = Math.hypot(x, y, z);
-        if (total < 2 || inPlane / total < 0.5) {
-            error = "La tablette est trop à plat : tiens-la plus droite, puis recommence.";
-            phase = "capture";
+        return total > 2 && inPlane / total >= 0.5;
+    }
+
+    // Vérifie que la position correspond au quart de tour demandé par rapport aux précédentes
+    function checkTurn(nx: real, ny: real): string {
+        if (step === 0) return "";
+        const a = captured[0];
+        const dot0 = nx * a.x + ny * a.y;
+        if (step === 1 || step === 3) {
+            if (dot0 > 0.6) return "Tu es encore dans la position de départ : tourne d'un quart de tour vers la gauche.";
+            if (dot0 < -0.6) return "C'est un demi-tour : reviens d'un quart de tour.";
+            if (step === 3) {
+                const b = captured[1];
+                if (nx * b.x + ny * b.y > 0.6) return "C'est la position « Portrait » déjà mesurée : continue de tourner vers la gauche.";
+            }
+            return "";
+        }
+        // step 2 : à l'opposé de la première position
+        if (dot0 > -0.6) return "Continue de tourner vers la gauche jusqu'à avoir la webcam en bas.";
+        return "";
+    }
+
+    function handleSample(): void {
+        if (phase !== "rotate" || justCaptured) return;
+        const x = Tablet.gx, y = Tablet.gy, z = Tablet.gz;
+        if (!vectorOk(x, y, z)) {
+            clearStability();
+            setMessage("Tiens la tablette plus droite (pas à plat).", false);
             return;
         }
-        const nx = x / inPlane, ny = y / inPlane;
-        for (const c of captured) {
-            if (nx * c.x + ny * c.y > 0.7) {
-                error = "Position identique à une position déjà mesurée : as-tu bien tourné la tablette ?";
-                phase = "capture";
-                return;
-            }
+        const ip = Math.hypot(x, y), nx = x / ip, ny = y / ip;
+        const problem = checkTurn(nx, ny);
+        if (problem !== "") {
+            clearStability();
+            setMessage(problem, false);
+            return;
         }
-        pending = { x: Math.round(nx * 1000) / 1000, y: Math.round(ny * 1000) / 1000 };
-        // Première hypothèse : un quart de tour d'affichage par quart de tour de tablette
-        Tablet.previewTransform = step;
-        phase = "verify";
-        safety.restart();
-    }
-    property var pending: null
-
-    function rotatePreview(): void {
-        Tablet.previewTransform = (Tablet.previewTransform + 1) % 4;
-        safety.restart();
-    }
-
-    function confirm(): void {
-        safety.stop();
-        captured = captured.concat([{ x: pending.x, y: pending.y, t: Tablet.previewTransform }]);
-        if (step < steps.length - 1) {
-            step++;
-            phase = "capture";
-        } else {
-            Settings.data.rotationCalib = JSON.stringify(captured);
-            Tablet.previewTransform = 0;
-            phase = "done";
+        // Immobilité : les dernières mesures doivent rester proches les unes des autres
+        const w = recent.concat([[nx, ny]]).slice(-6);
+        recent = w;
+        const moving = w.some(v => v[0] * nx + v[1] * ny < 0.995);
+        if (moving) {
+            stableCount = 0;
+            setMessage("Tiens la tablette immobile…", false);
+            return;
         }
+        stableCount++;
+        setMessage("Ne bouge plus…", false);
+        if (stableCount >= stableNeeded) capture(nx, ny);
     }
 
-    function resetCalibration(): void {
-        Settings.data.rotationCalib = "";
-        close();
+    function capture(nx: real, ny: real): void {
+        captured = captured.concat([{ x: Math.round(nx * 1000) / 1000, y: Math.round(ny * 1000) / 1000 }]);
+        clearStability();
+        setMessage("Position « " + steps[step].name + " » enregistrée", false);
+        justCaptured = true;
+        afterCapture.restart();
     }
 
     Timer {
-        id: sampler
-        interval: 100
-        repeat: true
-        property int count: 0
-        onRunningChanged: if (running) count = 0
+        id: afterCapture
+        interval: 700
         onTriggered: {
-            win.samples.push([Tablet.gx, Tablet.gy, Tablet.gz]);
-            if (++count >= 12) { stop(); win.finishMeasure(); }
+            win.justCaptured = false;
+            if (win.step === 1) {
+                // Seule question : le sens de rotation, vérifié en portrait
+                win.direction = 1;
+                Tablet.previewTransform = 1;
+                win.phase = "direction";
+                win.setMessage("", false);
+                safety.restart();
+            } else if (win.step < win.steps.length - 1) {
+                win.step++;
+                win.setMessage("", false);
+            } else {
+                win.startTest();
+            }
         }
     }
 
-    // Sécurité : sans réponse, l'écran revient à l'endroit
+    // --- Étape 3 : sens de rotation ----------------------------------------------------
+    function answerDirection(upright: bool): void {
+        safety.restart();
+        if (upright) {
+            safety.stop();
+            Tablet.previewTransform = 0;
+            step = 2;
+            phase = "rotate";
+            setMessage("", false);
+            clearStability();
+        } else {
+            // Mauvais sens : on essaie l'autre ; si l'utilisateur dit encore non, on revient au premier
+            direction = direction === 1 ? 3 : 1;
+            Tablet.previewTransform = direction;
+            setMessage("J'ai tourné l'affichage dans l'autre sens.", false);
+        }
+    }
+
     Timer {
         id: safety
         interval: 30000
         onTriggered: {
             Tablet.previewTransform = 0;
-            win.error = "Pas de réponse : affichage remis à l'endroit. Recommence la mesure de cette position.";
-            win.phase = "capture";
+            win.setMessage("Pas de réponse : affichage remis à l'endroit. Mesure à nouveau la position Portrait.", true);
+            win.step = 1;
+            win.captured = win.captured.slice(0, 1);
+            win.phase = "rotate";
+            win.clearStability();
         }
     }
 
-    // --- Fond ----------------------------------------------------------------
+    // --- Étape 4 : essai libre -----------------------------------------------------------
+    function buildPoses(): var {
+        const t = [0, direction, 2, (direction + 2) % 4];
+        return captured.map((c, i) => ({ x: c.x, y: c.y, t: t[i] }));
+    }
+
+    function startTest(): void {
+        Tablet.testPoses = buildPoses();
+        Tablet.previewTransform = 0;
+        phase = "test";
+        setMessage("", false);
+    }
+
+    function save(): void {
+        Settings.data.rotationCalib = JSON.stringify(buildPoses());
+        Tablet.testPoses = null;
+        Tablet.previewTransform = 0;
+        if (Tablet.hasSwitch && Tablet.folded) phase = "unfold";
+        else phase = "done";
+    }
+
+    function restart(): void {
+        Tablet.testPoses = null;
+        startRotation();
+    }
+
+    // --- Fond --------------------------------------------------------------------------------
     Rectangle {
         id: backdrop
         anchors.fill: parent
@@ -151,30 +267,36 @@ PanelWindow {
     }
     MouseArea { anchors.fill: parent }
 
+    function primaryAction(): void {
+        switch (phase) {
+        case "intro": begin(); break;
+        case "fold": startRotation(); break;
+        case "unfold": phase = "done"; break;
+        case "direction": answerDirection(true); break;
+        case "test": save(); break;
+        case "done": close(); break;
+        }
+    }
+
     Item {
         id: focusItem
         focus: win.open
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) win.close();
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                if (win.phase === "intro") win.start();
-                else if (win.phase === "capture") win.measure();
-                else if (win.phase === "verify") win.confirm();
-                else if (win.phase === "done") win.close();
-            } else if ((event.key === Qt.Key_Space || event.key === Qt.Key_R) && win.phase === "verify") {
-                win.rotatePreview();
-            } else return;
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) win.primaryAction();
+            else if ((event.key === Qt.Key_Space || event.key === Qt.Key_N) && win.phase === "direction") win.answerDirection(false);
+            else return;
             event.accepted = true;
         }
     }
 
-    // --- Carte ---------------------------------------------------------------
+    // --- Composants ----------------------------------------------------------------------------
     component Button: MouseArea {
         id: btn
         property string text: ""
         property string icon: ""
         property bool primary: false
-        width: Math.max(150, label.implicitWidth + 40) * Theme.ts
+        width: Math.max(140, label.implicitWidth + 40) * Theme.ts
         height: 48 * Theme.ts
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
@@ -205,11 +327,108 @@ PanelWindow {
         }
     }
 
+    // Illustration : un portable (écran + clavier) qui se replie, ou une tablette qui tourne
+    component Illustration: Item {
+        width: 140
+        height: 140
+
+        // Portable qui se replie / se déplie (étapes clavier)
+        Item {
+            anchors.centerIn: parent
+            width: 110
+            height: 100
+            visible: win.phase === "fold" || win.phase === "unfold"
+
+            Rectangle {      // clavier (base)
+                id: base
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 18
+                width: 96; height: 8; radius: 3
+                color: Theme.surfaceHi
+                border.width: 1
+                border.color: Theme.borderHi
+            }
+            Rectangle {      // écran qui pivote autour de la charnière
+                width: 96; height: 6; radius: 3
+                color: Theme.accent
+                x: base.x
+                y: base.y - height
+                transformOrigin: Item.Right
+                property real angle: 0
+                rotation: angle
+                SequentialAnimation on angle {
+                    running: win.open && (win.phase === "fold" || win.phase === "unfold")
+                    loops: Animation.Infinite
+                    NumberAnimation { from: win.phase === "fold" ? 80 : 180; to: win.phase === "fold" ? 180 : 80; duration: 1400 * Math.max(0.3, Theme.tk); easing.type: Easing.InOutCubic }
+                    PauseAnimation { duration: 700 }
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                text: (win.phase === "fold" ? Tablet.folded : !Tablet.folded) ? "󰄬 détecté" : "en attente…"
+                color: (win.phase === "fold" ? Tablet.folded : !Tablet.folded) ? Theme.good : Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 2
+            }
+        }
+
+        // Tablette qui tourne vers la position demandée
+        Item {
+            anchors.centerIn: parent
+            width: 120; height: 120
+            visible: win.phase === "rotate" || win.phase === "direction"
+            Rectangle {
+                anchors.centerIn: parent
+                width: 96; height: 64; radius: 10
+                color: Theme.surface
+                border.width: 2
+                border.color: Theme.accent
+                rotation: win.steps[Math.min(win.step, 3)].turn
+                Behavior on rotation { SpringAnimation { spring: 2.5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+                Rectangle { width: 8; height: 8; radius: 4; color: Theme.accent; anchors.horizontalCenter: parent.horizontalCenter; y: 5 }
+                Text {
+                    anchors.centerIn: parent
+                    text: "↑"
+                    color: Theme.fgDim
+                    font.pixelSize: 22
+                }
+            }
+            // Flèche de rotation (quart de tour vers la gauche)
+            Text {
+                visible: win.step > 0 && win.phase === "rotate"
+                anchors.top: parent.top
+                anchors.left: parent.left
+                text: "↺"
+                color: Theme.accent2
+                font.pixelSize: 28
+                SequentialAnimation on rotation {
+                    running: win.open && win.phase === "rotate"
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 0; to: -40; duration: 900; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: -40; to: 0; duration: 900; easing.type: Easing.InOutSine }
+                }
+            }
+        }
+
+        // Essai libre et fin
+        Text {
+            anchors.centerIn: parent
+            visible: win.phase === "intro" || win.phase === "test" || win.phase === "done"
+            text: win.phase === "done" ? "󰄬" : win.phase === "test" ? "󰑵" : "󰓶"
+            color: win.phase === "done" ? Theme.good : Theme.accent
+            font.family: Theme.iconFont
+            font.pixelSize: 64
+        }
+    }
+
+    // --- Carte --------------------------------------------------------------------------------
     Popout {
         id: card
         open: win.open
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 620 * Theme.ts)
+        width: Math.min(parent.width - 48, 660 * Theme.ts)
         height: body.implicitHeight + 56
         originY: height / 2
         Behavior on height { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
@@ -234,7 +453,7 @@ PanelWindow {
                     }
                     Text {
                         anchors.centerIn: parent
-                        text: "󰑓"
+                        text: "󰓶"
                         color: Theme.accentInk
                         font.family: Theme.iconFont
                         font.pixelSize: 20
@@ -243,14 +462,15 @@ PanelWindow {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
-                        text: "Étalonnage de la rotation"
+                        text: "Étalonnage du mode tablette"
                         color: Theme.fg
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize + 5
                         font.weight: Font.DemiBold
                     }
                     Text {
-                        text: "Capteur : " + Tablet.accelName
+                        text: (Tablet.hasSwitch ? "Clavier repliable détecté" : "Pas de détection du clavier")
+                              + " · " + (Tablet.hasAccel ? "accéléromètre " + Tablet.accelName : "pas d'accéléromètre")
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 2
@@ -258,68 +478,65 @@ PanelWindow {
                 }
             }
 
-            // Progression : une pastille par position
+            // Progression
             Row {
                 visible: win.phase !== "intro"
-                spacing: 8
+                spacing: 6
                 Repeater {
-                    model: win.steps
+                    model: [
+                        { id: "fold", label: "Clavier", show: Tablet.hasSwitch },
+                        { id: "rotate", label: "Positions", show: Tablet.hasAccel },
+                        { id: "test", label: "Essai", show: Tablet.hasAccel },
+                        { id: "unfold", label: "Clavier", show: Tablet.hasSwitch }
+                    ].filter(p => p.show)
                     delegate: Rectangle {
-                        required property int index
+                        id: pill
                         required property var modelData
-                        readonly property bool doneStep: index < win.captured.length
-                        readonly property bool current: index === win.step && win.phase !== "done"
-                        width: current ? 120 : 34
+                        readonly property var order: ["intro", "fold", "rotate", "direction", "test", "unfold", "done"]
+                        readonly property int myIdx: order.indexOf(modelData.id)
+                        readonly property int curIdx: order.indexOf(win.phase === "direction" ? "rotate" : win.phase)
+                        readonly property bool current: curIdx === myIdx
+                        readonly property bool passed: curIdx > myIdx
+                        width: pillText.implicitWidth + 28
                         height: 30
                         radius: 15
-                        color: doneStep ? Theme.accentSoft : current ? Theme.surfaceHi : Theme.surface
+                        color: passed ? Theme.accentSoft : current ? Theme.surfaceHi : Theme.surface
                         border.width: 1
                         border.color: current ? Theme.accentLine : Theme.border
-                        Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
                         Text {
+                            id: pillText
                             anchors.centerIn: parent
-                            text: parent.doneStep ? "󰄬" : parent.current ? parent.modelData.name : (parent.index + 1)
-                            color: parent.doneStep ? Theme.accent : Theme.fg
-                            font.family: parent.doneStep ? Theme.iconFont : Theme.font
+                            text: (pill.passed ? "󰄬 " : "") + pill.modelData.label
+                                  + (pill.modelData.id === "rotate" && pill.current ? " " + Math.min(win.captured.length + 1, 4) + "/4" : "")
+                            color: pill.passed ? Theme.accent : Theme.fg
+                            font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 1
-                            elide: Text.ElideRight
                         }
                     }
                 }
             }
 
-            // Corps : illustration + niveau à bulle + texte
+            // Illustration + niveau à bulle + textes
             Row {
                 width: parent.width
-                spacing: 22
+                spacing: 20
 
-                // Illustration : tablette tournée vers la position demandée
+                Illustration {}
+
                 Item {
+                    id: bubble
                     width: 120; height: 120
-                    visible: win.phase === "capture" || win.phase === "measuring"
+                    visible: Tablet.hasAccel && (win.phase === "rotate" || win.phase === "test")
+                    Rectangle { anchors.fill: parent; radius: 60; color: Theme.surface; border.width: 1; border.color: Theme.border }
+                    // Anneau de progression de la mesure automatique
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 92; height: 62; radius: 10
-                        color: Theme.surface
-                        border.width: 2
-                        border.color: Theme.accent
-                        rotation: win.steps[win.step].turn
-                        Behavior on rotation { SpringAnimation { spring: 3 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
-                        // Webcam : repère du haut de la tablette
-                        Rectangle { width: 8; height: 8; radius: 4; color: Theme.accent; anchors.horizontalCenter: parent.horizontalCenter; y: 5 }
-                    }
-                }
-
-                // Niveau à bulle : direction de la gravité mesurée en direct
-                Item {
-                    width: 120; height: 120
-                    visible: win.phase !== "done"
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 60
-                        color: Theme.surface
-                        border.width: 1
-                        border.color: Theme.border
+                        width: 120 * win.stableCount / win.stableNeeded
+                        height: width
+                        radius: width / 2
+                        color: Theme.accentSoft
+                        visible: win.phase === "rotate"
+                        Behavior on width { NumberAnimation { duration: 100 } }
                     }
                     Rectangle { anchors.centerIn: parent; width: 1; height: 100; color: Theme.border }
                     Rectangle { anchors.centerIn: parent; height: 1; width: 100; color: Theme.border }
@@ -334,7 +551,7 @@ PanelWindow {
                 }
 
                 Column {
-                    width: parent.width - 120 * (win.phase === "capture" || win.phase === "measuring" ? 2 : (win.phase === "done" ? 0 : 1)) - parent.spacing * 2
+                    width: parent.width - 140 - parent.spacing - (bubble.visible ? 120 + parent.spacing : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
 
@@ -343,14 +560,19 @@ PanelWindow {
                         wrapMode: Text.WordWrap
                         color: Theme.fg
                         font.family: Theme.font
-                        font.pixelSize: Theme.fontSize + 2
+                        font.pixelSize: Theme.fontSize + 3
                         font.weight: Font.Medium
-                        text: win.phase === "intro"
-                              ? "Cet assistant apprend comment ton capteur est monté, pour que l'écran tourne dans le bon sens."
-                            : win.phase === "capture" ? win.steps[win.step].name
-                            : win.phase === "measuring" ? "Mesure en cours… ne bouge plus"
-                            : win.phase === "verify" ? "L'écran est-il à l'endroit ?"
-                            : "Rotation étalonnée !"
+                        text: {
+                            switch (win.phase) {
+                            case "intro": return "Apprenons comment ton PC se replie et tourne.";
+                            case "fold": return Tablet.folded ? "Écran replié détecté !" : "Replie l'écran complètement derrière le clavier";
+                            case "rotate": return win.steps[win.step].name;
+                            case "direction": return "L'écran est-il à l'endroit ?";
+                            case "test": return "Essaie : tourne la tablette dans tous les sens";
+                            case "unfold": return Tablet.folded ? "Déplie l'écran pour revenir en mode PC" : "Retour en mode PC détecté !";
+                            default: return "Étalonnage terminé !";
+                            }
+                        }
                     }
                     Text {
                         width: parent.width
@@ -358,32 +580,31 @@ PanelWindow {
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize
-                        text: win.phase === "intro"
-                              ? "Replie l'écran en mode tablette si tu peux. Tu tiendras la tablette dans 4 positions ; après chaque mesure, l'écran pivote et tu confirmes qu'il est lisible.\nClavier : Entrée = valider, Espace = tourner l'affichage, Échap = quitter."
-                            : win.phase === "capture" || win.phase === "measuring" ? win.steps[win.step].hint
-                            : win.phase === "verify" ? "Si le texte est de travers ou à l'envers, touche « Tourner l'affichage » jusqu'à ce qu'il soit droit, puis valide."
-                            : "La rotation automatique utilise maintenant tes 4 positions. Tu peux relancer l'assistant à tout moment depuis Réglages → Tablette."
+                        text: {
+                            switch (win.phase) {
+                            case "intro": return "Je vais te demander de replier l'écran, puis de tenir la tablette dans 4 positions. "
+                                               + "Les mesures se font toutes seules quand tu ne bouges plus.\n"
+                                               + "Clavier : Entrée = valider ou passer, Espace = non, Échap = quitter.";
+                            case "fold": return "Ou détache le clavier si ton PC le permet. L'étape se valide dès que c'est détecté.";
+                            case "rotate": return win.steps[win.step].hint;
+                            case "direction": return "Tu tiens la tablette en portrait (tournée d'un quart de tour vers la gauche). "
+                                                   + "Si le texte est de travers ou à l'envers, réponds « Non ».";
+                            case "test": return "L'écran doit rester à l'endroit dans toutes les positions. "
+                                              + "Posée à plat, la rotation ne change pas.";
+                            case "unfold": return "Je vérifie que le PC détecte aussi le retour du clavier.";
+                            default: return "Tout fonctionne. Tu peux relancer cet assistant depuis Réglages → Tablette.";
+                            }
+                        }
                     }
                     Text {
-                        visible: win.error !== ""
+                        visible: win.message !== ""
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        color: Theme.warn
+                        color: win.messageIsError ? Theme.bad : Theme.accent
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 1
-                        text: win.error
-                    }
-                    // Barre de progression de la mesure
-                    Rectangle {
-                        visible: win.phase === "measuring"
-                        width: parent.width; height: 6; radius: 3
-                        color: Theme.surface
-                        Rectangle {
-                            height: parent.height; radius: 3
-                            width: parent.width * sampler.count / 12
-                            color: Theme.accent
-                            Behavior on width { NumberAnimation { duration: 100 } }
-                        }
+                        font.weight: Font.Medium
+                        text: win.message
                     }
                 }
             }
@@ -396,7 +617,7 @@ PanelWindow {
                 Button {
                     visible: win.phase === "intro" && Tablet.calibrated
                     text: "Effacer l'étalonnage"
-                    onClicked: win.resetCalibration()
+                    onClicked: { Settings.data.rotationCalib = ""; win.close(); }
                 }
                 Button {
                     visible: win.phase !== "done"
@@ -404,24 +625,29 @@ PanelWindow {
                     onClicked: win.close()
                 }
                 Button {
-                    visible: win.phase === "verify"
+                    visible: win.phase === "fold" || win.phase === "unfold"
+                    text: "Passer"
+                    onClicked: win.phase === "fold" ? win.startRotation() : (win.phase = "done")
+                }
+                Button {
+                    visible: win.phase === "test"
                     icon: "󰑓"
-                    text: "Tourner l'affichage"
-                    onClicked: win.rotatePreview()
+                    text: "Recommencer"
+                    onClicked: win.restart()
+                }
+                Button {
+                    visible: win.phase === "direction"
+                    text: "Non"
+                    onClicked: win.answerDirection(false)
                 }
                 Button {
                     primary: true
-                    visible: win.phase !== "measuring"
+                    visible: ["intro", "direction", "test", "done"].includes(win.phase)
                     text: win.phase === "intro" ? "Commencer"
-                        : win.phase === "capture" ? "Mesurer"
-                        : win.phase === "verify" ? "Oui, c'est à l'endroit"
+                        : win.phase === "direction" ? "Oui, à l'endroit"
+                        : win.phase === "test" ? "Enregistrer"
                         : "Terminer"
-                    onClicked: {
-                        if (win.phase === "intro") win.start();
-                        else if (win.phase === "capture") win.measure();
-                        else if (win.phase === "verify") win.confirm();
-                        else win.close();
-                    }
+                    onClicked: win.primaryAction()
                 }
             }
         }

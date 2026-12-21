@@ -57,9 +57,11 @@ Pensé pour l'ASUS ZenBook Flip 13 (UX363EA), écran tactile + stylet.
   règle udev `system/etc/udev`), ou forcée dans Réglages → Tablette (Auto / Tablette / PC).
 - **Rotation automatique** de l'écran, du tactile et du stylet (accéléromètre lu par `bin/accel-watch`),
   en mode tablette, toujours ou jamais ; verrou de rotation dans la barre.
-- **Assistant d'étalonnage** (Réglages → Tablette → Étalonner la rotation) : 4 positions mesurées,
-  l'écran pivote et on confirme qu'il est à l'endroit. La catégorie Tablette n'apparaît que si le PC
-  a un accéléromètre ou un écran repliable / clavier détachable.
+- **Assistant d'étalonnage** (lancé automatiquement au premier repli de l'écran, ou Réglages → Tablette) :
+  replier l'écran / détacher le clavier (détection vérifiée), tenir la tablette dans 4 positions
+  (mesure automatique quand elle est immobile, contrôle du quart de tour), une question sur le sens,
+  essai libre puis enregistrement, et dépliage pour vérifier le retour en mode PC. La catégorie
+  Tablette n'apparaît que si le PC a un accéléromètre ou un écran repliable / clavier détachable.
 - **Clavier tactile** en verre (Quickshell + `wtype`) : bouton dans la barre, ouverture automatique
   avec le lanceur, et sur l'écran de verrouillage. Les fenêtres remontent au-dessus.
 - **Interface agrandie** (barre, menus, textes), clavier et pavé tactile coupés écran replié,

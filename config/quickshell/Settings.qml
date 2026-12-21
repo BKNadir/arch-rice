@@ -66,6 +66,7 @@ Singleton {
             property bool tabletDisableInputs: true // clavier et pavé tactile coupés quand l'écran est replié
             property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
             property string rotationCalib: ""      // positions étalonnées (JSON [{x, y, t}]), vide = défaut
+            property bool calibrationAsked: false  // assistant déjà proposé automatiquement
         }
     }
 

@@ -33,12 +33,16 @@ Singleton {
     // --- Étalonnage ------------------------------------------------------------
     property bool calibrating: false         // assistant ouvert : il impose la rotation affichée
     property int previewTransform: 0
+    property var testPoses: null             // essai libre de l'assistant : positions pas encore enregistrées
+    readonly property bool calibTesting: calibrating && testPoses !== null
+    signal sampled()                         // nouvelle mesure de l'accéléromètre (pour l'assistant)
 
     // Positions de référence : gravité normalisée dans le plan de l'écran → rotation Hyprland
     readonly property var defaultPoses: [
         { x: 0, y: -1, t: 0 }, { x: 0, y: 1, t: 2 }, { x: -1, y: 0, t: 1 }, { x: 1, y: 0, t: 3 }
     ]
     readonly property var poses: {
+        if (testPoses) return testPoses;
         try {
             const p = JSON.parse(s.rotationCalib || "[]");
             if (Array.isArray(p) && p.length >= 2) return p;
@@ -75,7 +79,9 @@ Singleton {
     readonly property bool active: s.tabletMode === "tablette" || (s.tabletMode === "auto" && folded)
     readonly property bool rotating: !rotationLocked && hasAccel
                                      && (s.autoRotate === "toujours" || (s.autoRotate === "tablette" && active))
-    readonly property int transform: calibrating ? previewTransform : rotating ? sensorTransform : 0
+    readonly property int transform: calibTesting ? sensorTransform
+                                   : calibrating ? previewTransform
+                                   : rotating ? sensorTransform : 0
     readonly property bool portrait: transform === 1 || transform === 3
     // Clavier intégré coupé seulement si l'écran est réellement replié (jamais sur simple forçage),
     // et jamais pendant l'étalonnage (pour pouvoir répondre au clavier si le tactile est mal orienté)
@@ -83,7 +89,15 @@ Singleton {
 
     onTransformChanged: applyTimer.restart()
     onInputsOffChanged: applyTimer.restart()
-    onActiveChanged: if (!active) ShellState.oskOpen = false
+    onActiveChanged: {
+        if (!active) ShellState.oskOpen = false;
+        // Première utilisation en tablette sans étalonnage : proposer l'assistant (une seule fois)
+        else if (hasAccel && !calibrated && !s.calibrationAsked && !calibrating) {
+            s.calibrationAsked = true;
+            ShellState.closeAll();
+            ShellState.calibrationOpen = true;
+        }
+    }
 
     Timer {
         id: applyTimer
@@ -149,7 +163,9 @@ Singleton {
     Process {
         id: accel
         running: root.hasAccel && (root.calibrating || root.rotating)
-        command: [Quickshell.env("HOME") + "/.local/bin/accel-watch", root.calibrating ? "100" : "250"]
+        // QS_ACCEL_CMD : capteur simulé pour les tests (sinon le vrai lecteur)
+        command: [Quickshell.env("QS_ACCEL_CMD") || (Quickshell.env("HOME") + "/.local/bin/accel-watch"),
+                  root.calibrating ? "100" : "250"]
         stdout: SplitParser {
             onRead: line => {
                 const p = line.split(" ");
@@ -158,6 +174,7 @@ Singleton {
                 root.gy = parseFloat(p[2]);
                 root.gz = parseFloat(p[3]);
                 root.onSample();
+                root.sampled();
             }
         }
     }
