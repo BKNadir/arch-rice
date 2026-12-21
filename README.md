@@ -74,3 +74,13 @@ qs ipc call settings set accent '"violet"'
 qs ipc call wallpaper random
 qs ipc call lock lock
 ```
+
+## Claude Code avec Ollama Cloud
+
+```sh
+ollama-cloud-key                         # enregistre la clé (ollama.com/settings/keys), une seule fois
+claude-ollama                            # Claude Code sur Ollama Cloud (modèle glm-5.3-flash)
+OLLAMA_CLAUDE_MODEL=kimi-k2.7-code claude-ollama   # autre modèle
+```
+
+La clé est stockée dans `~/.config/ollama-cloud/api-key` (droits 600), jamais dans ce dépôt.
