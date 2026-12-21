@@ -1,0 +1,13 @@
+#!/bin/sh
+# Arrête toutes les instances Quickshell (une par une, par identifiant) puis en démarre une seule.
+for round in 1 2 3; do
+  ids=$(qs list --all 2>/dev/null | awk '/^Instance/{gsub(":","",$2); print $2}')
+  [ -z "$ids" ] && break
+  for id in $ids; do qs kill -i "$id" >/dev/null 2>&1; done
+  sleep 2.5
+done
+qs -d >/dev/null 2>&1
+[ -t 1 ] || exit 0
+sleep 4
+echo "instances: $(qs list --all 2>/dev/null | grep -c '^Instance')"
+qs log 2>&1 | grep -E 'WARN|ERROR' | grep -v 'crashed under\|crash information\|been restarted' | head -10

@@ -1,37 +1,24 @@
-#    _               _              
-#   | |__   __ _ ___| |__  _ __ ___ 
-#   | '_ \ / _` / __| '_ \| '__/ __|
-#  _| |_) | (_| \__ \ | | | | | (__ 
-# (_)_.__/ \__,_|___/_| |_|_|  \___|
-# 
-# -----------------------------------------------------
-# ML4W bashrc loader
-# -----------------------------------------------------
+# ~/.bashrc
+[[ $- != *i* ]] && return
 
-# DON'T CHANGE THIS FILE
+export EDITOR=nvim
+export PATH="$HOME/.local/bin:$PATH"
 
-# You can define your custom configuration by adding
-# files in ~/.config/bashrc 
-# or by creating a folder ~/.config/bashrc/custom
-# with copies of files from ~/.config/bashrc 
-# You can also create a .bashrc_custom file in your home directory
-# -----------------------------------------------------
+HISTSIZE=10000
+HISTCONTROL=ignoredups
 
-# -----------------------------------------------------
-# Load modular configarion
-# -----------------------------------------------------
+eval "$(oh-my-posh init bash --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
+eval "$(fzf --bash)"
 
-for f in ~/.config/bashrc/*; do 
-    if [ ! -d $f ] ;then
-        c=`echo $f | sed -e "s=.config/bashrc=.config/bashrc/custom="`
-        [[ -f $c ]] && source $c || source $f
-    fi
-done
+alias c='clear'
+alias ff='fastfetch'
+alias ls='eza -a --icons=always'
+alias ll='eza -al --icons=always'
+alias lt='eza -a --tree --level=1 --icons=always'
+alias v='$EDITOR'
+alias vim='$EDITOR'
+alias shutdown='systemctl poweroff'
+alias wifi='qs ipc call panel toggle wifi'
+alias raccourcis='qs ipc call help toggle'
 
-# -----------------------------------------------------
-# Load single customization file (if exists)
-# -----------------------------------------------------
-
-if [ -f ~/.bashrc_custom ] ;then
-    source ~/.bashrc_custom
-fi
+[[ $(tty) == *pts* ]] && fastfetch --config examples/13

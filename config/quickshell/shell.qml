@@ -7,7 +7,8 @@ import Quickshell.Io
 // Contrôle depuis Hyprland ou un terminal :
 //   qs ipc call launcher toggle | clipboard
 //   qs ipc call power toggle
-//   qs ipc call panel toggle wifi|bluetooth|audio|system|settings
+//   qs ipc call help toggle
+//   qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
 //   qs ipc call lock lock
 //   qs ipc call wallpaper random | set <chemin>
 ShellRoot {
@@ -31,6 +32,7 @@ ShellRoot {
     PolkitDialog {}
     Osd {}
     Panels {}
+    Help {}
 
     IpcHandler {
         target: "panel"
@@ -46,6 +48,11 @@ ShellRoot {
     IpcHandler {
         target: "power"
         function toggle(): void { ShellState.togglePower(); }
+    }
+
+    IpcHandler {
+        target: "help"
+        function toggle(): void { ShellState.toggleHelp(); }
     }
 
     IpcHandler {

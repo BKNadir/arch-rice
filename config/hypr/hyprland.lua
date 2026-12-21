@@ -159,7 +159,7 @@ hl.animation({ leaf = "layers",     enabled = true, speed = 2, bezier = "smooth"
 -- Flou « verre » derrière les surfaces Quickshell (zones transparentes ignorées)
 hl.layer_rule({
     name  = "qs-glass",
-    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit)$" },
+    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help)$" },
     blur  = not ui.oled,
     ignore_alpha = 0.05,
 })
@@ -172,85 +172,100 @@ hl.layer_rule({
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 -- ---------------------------------------------------------------------
---  Raccourcis — applications et interface Quickshell
+--  Raccourcis
+--  Chaque raccourci décrit porte « Catégorie|Texte » (et en option « |Touches affichées »).
+--  La fenêtre d'aide Quickshell (Super + H) lit ces descriptions via `hyprctl binds -j` :
+--  un raccourci ajouté ici avec une description y apparaît automatiquement.
 -- ---------------------------------------------------------------------
-hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(term))
-hl.bind(mod .. " + B",      hl.dsp.exec_cmd(browser))
-hl.bind(mod .. " + E",      hl.dsp.exec_cmd(files))
-
-hl.bind(mod .. " + D",               qs("launcher toggle"))
-hl.bind(mod .. " + CTRL + RETURN",   qs("launcher toggle"))
-hl.bind(mod .. " + V",               qs("launcher clipboard"))
-hl.bind(mod .. " + CTRL + Q",        qs("power toggle"))
-hl.bind(mod .. " + L",               qs("lock lock"))
-hl.bind(mod .. " + N",               qs("panel toggle wifi"))
-hl.bind(mod .. " + I",               qs("panel toggle settings"))
-hl.bind(mod .. " + SHIFT + W",       qs("wallpaper random"))
--- Redémarre Quickshell sans risque de doublon (le gestionnaire de crash peut l'avoir déjà relancé)
-hl.bind(mod .. " + SHIFT + B",       hl.dsp.exec_cmd("qs kill; sleep 2; pgrep -x quickshell >/dev/null || qs -d"))
-
--- Captures d'écran (presse-papiers + ~/Images)
-hl.bind(mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"))
-hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("grimblast --notify copysave area"))
-hl.bind("PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area"))
-
--- ---------------------------------------------------------------------
---  Raccourcis — fenêtres
--- ---------------------------------------------------------------------
-hl.bind(mod .. " + Q",         hl.dsp.window.close())
-hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.kill())
-hl.bind(mod .. " + F",         hl.dsp.window.fullscreen())
-hl.bind(mod .. " + T",         hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mod .. " + J",         hl.dsp.layout("togglesplit"))
-hl.bind(mod .. " + K",         hl.dsp.layout("swapsplit"))
-hl.bind(mod .. " + G",         hl.dsp.group.toggle())
-hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
-
-for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }))
+local function d(text, opts)
+    local o = { description = text }
+    for k, v in pairs(opts or {}) do o[k] = v end
+    return o
 end
 
-hl.bind(mod .. " + SHIFT + right", hl.dsp.window.resize({ x = 100,  y = 0,    relative = true }), { repeating = true })
-hl.bind(mod .. " + SHIFT + left",  hl.dsp.window.resize({ x = -100, y = 0,    relative = true }), { repeating = true })
-hl.bind(mod .. " + SHIFT + down",  hl.dsp.window.resize({ x = 0,    y = 100,  relative = true }), { repeating = true })
-hl.bind(mod .. " + SHIFT + up",    hl.dsp.window.resize({ x = 0,    y = -100, relative = true }), { repeating = true })
+-- Applications
+hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(term),    d("Applications|Terminal"))
+hl.bind(mod .. " + B",      hl.dsp.exec_cmd(browser), d("Applications|Navigateur"))
+hl.bind(mod .. " + E",      hl.dsp.exec_cmd(files),   d("Applications|Fichiers"))
 
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- Interface Quickshell
+hl.bind(mod .. " + D",               qs("launcher toggle"),       d("Interface|Lanceur d'applications"))
+hl.bind(mod .. " + CTRL + RETURN",   qs("launcher toggle"))
+hl.bind(mod .. " + V",               qs("launcher clipboard"),    d("Interface|Historique du presse-papiers"))
+hl.bind(mod .. " + H",               qs("help toggle"),           d("Interface|Aide : raccourcis clavier"))
+hl.bind(mod .. " + N",               qs("panel toggle wifi"),     d("Interface|Menu Wi-Fi"))
+hl.bind(mod .. " + I",               qs("panel toggle settings"), d("Interface|Réglages de l'interface"))
+hl.bind(mod .. " + SHIFT + W",       qs("wallpaper random"),      d("Interface|Fond d'écran au hasard"))
+hl.bind(mod .. " + L",               qs("lock lock"),             d("Interface|Verrouiller la session"))
+hl.bind(mod .. " + CTRL + Q",        qs("power toggle"),          d("Interface|Menu d'alimentation"))
+-- Redémarre Quickshell : arrête chaque instance (y compris celle relancée par le gestionnaire de crash) puis en démarre une
+hl.bind(mod .. " + SHIFT + B",       hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
+        d("Interface|Redémarrer l'interface"))
 
--- ---------------------------------------------------------------------
---  Raccourcis — workspaces (rangée de chiffres AZERTY belge)
--- ---------------------------------------------------------------------
+-- Captures d'écran (presse-papiers + ~/Images)
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("grimblast --notify copysave area"),   d("Captures|Zone de l'écran"))
+hl.bind("PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area"),   d("Captures|Zone de l'écran"))
+hl.bind(mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"), d("Captures|Écran entier"))
+
+-- Fenêtres
+hl.bind(mod .. " + Q",         hl.dsp.window.close(),                     d("Fenêtres|Fermer"))
+hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      d("Fenêtres|Forcer la fermeture"))
+hl.bind(mod .. " + F",         hl.dsp.window.fullscreen(),                d("Fenêtres|Plein écran"))
+hl.bind(mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), d("Fenêtres|Flottante / en mosaïque"))
+hl.bind(mod .. " + J",         hl.dsp.layout("togglesplit"),              d("Fenêtres|Changer l'orientation de la division"))
+hl.bind(mod .. " + K",         hl.dsp.layout("swapsplit"),                d("Fenêtres|Échanger les deux côtés"))
+hl.bind(mod .. " + G",         hl.dsp.group.toggle(),                     d("Fenêtres|Grouper en onglets"))
+
+for i, dir in ipairs({ "left", "right", "up", "down" }) do
+    hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }),
+            i == 1 and d("Fenêtres|Changer de fenêtre|Super + ← ↑ → ↓") or nil)
+end
+
+local step = 100
+local resizes = { right = { step, 0 }, left = { -step, 0 }, down = { 0, step }, up = { 0, -step } }
+local first = true
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    local v = resizes[dir]
+    hl.bind(mod .. " + SHIFT + " .. dir, hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }),
+            first and d("Fenêtres|Redimensionner|Super + Shift + ← ↑ → ↓", { repeating = true }) or { repeating = true })
+    first = false
+end
+
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   d("Fenêtres|Déplacer à la souris", { mouse = true }))
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), d("Fenêtres|Redimensionner à la souris", { mouse = true }))
+
+-- Workspaces (rangée de chiffres AZERTY belge)
 local wsKeys = { "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft",
                  "section", "egrave", "exclam", "ccedilla", "agrave" }
 
 for i, key in ipairs(wsKeys) do
-    hl.bind(mod .. " + " .. key,             hl.dsp.focus({ workspace = tostring(i) }))
-    hl.bind(mod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = tostring(i) }))
+    hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = tostring(i) }),
+            i == 1 and d("Workspaces|Aller au workspace 1 à 10|Super + & … à") or nil)
+    hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = tostring(i) }),
+            i == 1 and d("Workspaces|Y envoyer la fenêtre|Super + Shift + & … à") or nil)
 end
 
-hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }))
-hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }))
-hl.bind(mod .. " + mouse_down",  hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }),   d("Workspaces|Suivant"))
+hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }),   d("Workspaces|Précédent"))
+hl.bind(mod .. " + mouse_down",  hl.dsp.focus({ workspace = "e+1" }),   d("Workspaces|Parcourir à la molette|Super + Molette"))
 hl.bind(mod .. " + mouse_up",    hl.dsp.focus({ workspace = "e-1" }))
-hl.bind(mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }))
+hl.bind(mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), d("Workspaces|Premier workspace vide"))
 
--- ---------------------------------------------------------------------
---  Touches multimédia (actives aussi écran verrouillé)
--- ---------------------------------------------------------------------
+-- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
 
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), rep)
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), d("Multimédia|Volume|Vol+ / Vol−", rep))
 hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      rep)
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     lck)
-hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   lck)
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q s +10%"),                        rep)
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     d("Multimédia|Couper le son", lck))
+hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   d("Multimédia|Couper le micro", lck))
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q s +10%"),                        d("Multimédia|Luminosité|Lum+ / Lum−", rep))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q s 10%-"),                        rep)
-hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),                           lck)
+hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),                           d("Multimédia|Lecture / pause", lck))
 hl.bind("XF86AudioPause",        hl.dsp.exec_cmd("playerctl pause"),                                lck)
-hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),                                 lck)
-hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),                             lck)
+hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),                                 d("Multimédia|Piste suivante", lck))
+hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),                             d("Multimédia|Piste précédente", lck))
 
 -- Verrouiller à la fermeture du capot
-hl.bind("switch:on:Lid Switch", qs("lock lock"), lck)
+hl.bind("switch:on:Lid Switch", qs("lock lock"), d("Système|Verrouiller|Fermer le capot", lck))
+hl.bind(mod .. " + SHIFT + R",  hl.dsp.reload_config(), d("Système|Recharger la config Hyprland"))

@@ -9,6 +9,15 @@ Column {
     spacing: 10
 
     // --- Composants locaux -------------------------------------------------
+    component PageHint: Text {
+        width: root.width
+        bottomPadding: 2
+        wrapMode: Text.WordWrap
+        color: Theme.fgDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontSize - 2
+    }
+
     component Section: Text {
         width: root.width
         topPadding: 8
@@ -131,179 +140,253 @@ Column {
     // --- En-tête -----------------------------------------------------------
     PanelHeader { icon: "󰒓"; title: "Réglages" }
 
-    // --- Apparence ---------------------------------------------------------
-    Section { text: "Apparence" }
+    // --- Catégories ----------------------------------------------------------
+    readonly property var tabs: [
+        { id: "apparence",  icon: "󰏘", label: "Thème",      page: pageTheme },
+        { id: "animations", icon: "󰖌", label: "Animations", page: pageAnim },
+        { id: "fenetres",   icon: "󰖯", label: "Fenêtres",   page: pageWindows },
+        { id: "barre",      icon: "󰍜", label: "Barre",      page: pageBar },
+        { id: "oled",       icon: "󰹑", label: "OLED",       page: pageOled }
+    ]
+    readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === ShellState.settingsTab))
+    property int previousIndex: tabIndex
 
-    // Couleur d'accent : pastilles ; la sélection est entourée d'un anneau qui glisse
+    Segmented {
+        width: root.width
+        options: root.tabs
+        currentIndex: root.tabIndex
+        onSelected: i => {
+            root.previousIndex = root.tabIndex;
+            ShellState.settingsTab = root.tabs[i].id;
+        }
+    }
+
+    // Page de la catégorie : glisse depuis la droite ou la gauche selon le sens de navigation
     Item {
         width: root.width
-        height: 44
+        implicitHeight: page.item?.implicitHeight ?? 0
+        height: implicitHeight
+        clip: true
 
-        readonly property real cell: width / Settings.accentNames.length
-        readonly property int idx: Math.max(0, Settings.accentNames.indexOf(root.s.accent))
-
-        Rectangle {
-            id: ring
-            width: 36
-            height: 36
-            radius: 18
-            y: 4
-            x: parent.cell * parent.idx + (parent.cell - width) / 2
-            color: "transparent"
-            border.width: 2
-            border.color: Theme.fg
-            Behavior on x { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+        Loader {
+            id: page
+            width: parent.width
+            sourceComponent: root.tabs[root.tabIndex].page
+            onLoaded: {
+                const dir = root.tabIndex >= root.previousIndex ? 1 : -1;
+                item.opacity = 0;
+                item.x = dir * 36;
+                slideIn.restart();
+            }
         }
 
-        Row {
-            anchors.fill: parent
-            Repeater {
-                model: Settings.accentNames
-                delegate: MouseArea {
-                    id: dot
-                    required property string modelData
-                    width: parent.parent.cell
-                    height: 44
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.s.accent = modelData
+        ParallelAnimation {
+            id: slideIn
+            NumberAnimation { target: page.item; property: "opacity"; to: 1; duration: Theme.med; easing.type: Easing.OutCubic }
+            SpringAnimation { target: page.item; property: "x"; to: 0; spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk); epsilon: 0.3 }
+        }
+    }
 
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 26
-                        height: 26
-                        radius: 13
-                        scale: dot.containsMouse ? 1.15 : 1
-                        Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Settings.accents[dot.modelData][0] }
-                            GradientStop { position: 1; color: Settings.accents[dot.modelData][1] }
+    Component {
+        id: pageTheme
+        Column {
+            width: root.width
+            spacing: 10
+            PageHint { text: "Couleur d'accent, transparence et formes de l'interface." }
+            // Couleur d'accent : pastilles ; la sélection est entourée d'un anneau qui glisse
+            Item {
+                width: root.width
+                height: 44
+
+                readonly property real cell: width / Settings.accentNames.length
+                readonly property int idx: Math.max(0, Settings.accentNames.indexOf(root.s.accent))
+
+                Rectangle {
+                    id: ring
+                    width: 36
+                    height: 36
+                    radius: 18
+                    y: 4
+                    x: parent.cell * parent.idx + (parent.cell - width) / 2
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.fg
+                    Behavior on x { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+                }
+
+                Row {
+                    anchors.fill: parent
+                    Repeater {
+                        model: Settings.accentNames
+                        delegate: MouseArea {
+                            id: dot
+                            required property string modelData
+                            width: parent.parent.cell
+                            height: 44
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.s.accent = modelData
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 26
+                                height: 26
+                                radius: 13
+                                scale: dot.containsMouse ? 1.15 : 1
+                                Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: Settings.accents[dot.modelData][0] }
+                                    GradientStop { position: 1; color: Settings.accents[dot.modelData][1] }
+                                }
+                            }
                         }
                     }
                 }
             }
+
+            SliderRow {
+                icon: "󰂵"
+                label: "Opacité du verre"
+                enabled: !root.s.oled
+                opacity: enabled ? 1 : 0.4
+                value: (root.s.transparency - 0.3) / 0.65
+                valueText: Math.round(root.s.transparency * 100) + "%"
+                onMoved: v => root.s.transparency = Math.round((0.3 + v * 0.65) * 100) / 100
+            }
+
+            SliderRow {
+                icon: "󰢡"
+                label: "Arrondis"
+                value: (root.s.radius - 8) / 24
+                valueText: root.s.radius + " px"
+                onMoved: v => root.s.radius = Math.round(8 + v * 24)
+            }
+
+            SliderRow {
+                icon: "󰛖"
+                label: "Taille du texte"
+                value: (root.s.textScale - 0.85) / 0.4
+                valueText: Math.round(root.s.textScale * 100) + "%"
+                onMoved: v => root.s.textScale = Math.round((0.85 + v * 0.4) * 20) / 20
+            }
         }
     }
 
-    SliderRow {
-        icon: "󰂵"
-        label: "Opacité du verre"
-        enabled: !root.s.oled
-        opacity: enabled ? 1 : 0.4
-        value: (root.s.transparency - 0.3) / 0.65
-        valueText: Math.round(root.s.transparency * 100) + "%"
-        onMoved: v => root.s.transparency = Math.round((0.3 + v * 0.65) * 100) / 100
+    Component {
+        id: pageAnim
+        Column {
+            width: root.width
+            spacing: 10
+            PageHint { text: "Vitesse des animations et effet de verre derrière les surfaces." }
+            Segmented {
+                width: root.width
+                readonly property var modes: ["liquide", "rapide", "aucune"]
+                options: [
+                    { icon: "󰖌", label: "Liquides" },
+                    { icon: "󱐋", label: "Rapides" },
+                    { icon: "󰜺", label: "Aucune" }
+                ]
+                currentIndex: Math.max(0, modes.indexOf(root.s.animations))
+                onSelected: i => root.s.animations = modes[i]
+            }
+
+            SwitchRow {
+                icon: "󰃟"
+                label: "Effet verre (réfraction)"
+                hint: "Flou avec réfraction derrière les surfaces"
+                enabled: !root.s.oled
+                checked: root.s.glassBlur
+                onToggled: root.s.glassBlur = !root.s.glassBlur
+            }
+        }
     }
 
-    SliderRow {
-        icon: "󰢡"
-        label: "Arrondis"
-        value: (root.s.radius - 8) / 24
-        valueText: root.s.radius + " px"
-        onMoved: v => root.s.radius = Math.round(8 + v * 24)
+    Component {
+        id: pageWindows
+        Column {
+            width: root.width
+            spacing: 10
+            PageHint { text: "Comportement et espacement des fenêtres." }
+            SwitchRow {
+                icon: "󰖲"
+                label: "Fenêtres élastiques"
+                hint: "Les fenêtres ondulent quand on les déplace"
+                checked: root.s.wobble
+                onToggled: root.s.wobble = !root.s.wobble
+            }
+            SliderRow {
+                icon: "󰕰"
+                label: "Espacement des fenêtres"
+                value: root.s.gaps / 24
+                valueText: root.s.gaps + " px"
+                onMoved: v => root.s.gaps = Math.round(v * 24)
+            }
+            SwitchRow {
+                icon: "󰌵"
+                label: "Assombrir les fenêtres inactives"
+                checked: root.s.dimInactive
+                onToggled: root.s.dimInactive = !root.s.dimInactive
+            }
+        }
     }
 
-    SliderRow {
-        icon: "󰛖"
-        label: "Taille du texte"
-        value: (root.s.textScale - 0.85) / 0.4
-        valueText: Math.round(root.s.textScale * 100) + "%"
-        onMoved: v => root.s.textScale = Math.round((0.85 + v * 0.4) * 20) / 20
+    Component {
+        id: pageBar
+        Column {
+            width: root.width
+            spacing: 10
+            PageHint { text: "Informations affichées dans la barre du haut." }
+            SwitchRow {
+                icon: "󰎈"
+                label: "Morceau en cours"
+                checked: root.s.showMedia
+                onToggled: root.s.showMedia = !root.s.showMedia
+            }
+            SwitchRow {
+                icon: "󰥔"
+                label: "Secondes dans l'horloge"
+                checked: root.s.clockSeconds
+                onToggled: root.s.clockSeconds = !root.s.clockSeconds
+            }
+            SwitchRow {
+                icon: "󰁹"
+                label: "Pourcentage de batterie"
+                checked: root.s.batteryPercent
+                onToggled: root.s.batteryPercent = !root.s.batteryPercent
+            }
+        }
     }
 
-    // --- Effets ------------------------------------------------------------
-    Section { text: "Animations et effets" }
-
-    Segmented {
-        width: root.width
-        readonly property var modes: ["liquide", "rapide", "aucune"]
-        options: [
-            { icon: "󰖌", label: "Liquides" },
-            { icon: "󱐋", label: "Rapides" },
-            { icon: "󰜺", label: "Aucune" }
-        ]
-        currentIndex: Math.max(0, modes.indexOf(root.s.animations))
-        onSelected: i => root.s.animations = modes[i]
-    }
-
-    SwitchRow {
-        icon: "󰃟"
-        label: "Effet verre (réfraction)"
-        hint: "Flou avec réfraction derrière les surfaces"
-        enabled: !root.s.oled
-        checked: root.s.glassBlur
-        onToggled: root.s.glassBlur = !root.s.glassBlur
-    }
-
-    SwitchRow {
-        icon: "󰖲"
-        label: "Fenêtres élastiques"
-        hint: "Les fenêtres ondulent quand on les déplace"
-        checked: root.s.wobble
-        onToggled: root.s.wobble = !root.s.wobble
-    }
-
-    SliderRow {
-        icon: "󰕰"
-        label: "Espacement des fenêtres"
-        value: root.s.gaps / 24
-        valueText: root.s.gaps + " px"
-        onMoved: v => root.s.gaps = Math.round(v * 24)
-    }
-
-    // --- Barre -------------------------------------------------------------
-    Section { text: "Barre" }
-
-    SwitchRow {
-        icon: "󰎈"
-        label: "Morceau en cours"
-        checked: root.s.showMedia
-        onToggled: root.s.showMedia = !root.s.showMedia
-    }
-    SwitchRow {
-        icon: "󰥔"
-        label: "Secondes dans l'horloge"
-        checked: root.s.clockSeconds
-        onToggled: root.s.clockSeconds = !root.s.clockSeconds
-    }
-    SwitchRow {
-        icon: "󰁹"
-        label: "Pourcentage de batterie"
-        checked: root.s.batteryPercent
-        onToggled: root.s.batteryPercent = !root.s.batteryPercent
-    }
-
-    // --- OLED --------------------------------------------------------------
-    Section { text: "Écran OLED" }
-
-    SwitchRow {
-        icon: "󰹑"
-        label: "Mode OLED"
-        hint: "Noir pur, sans transparence (économise l'énergie)"
-        checked: root.s.oled
-        onToggled: root.s.oled = !root.s.oled
-    }
-    SwitchRow {
-        icon: "󰆾"
-        label: "Décalage anti-marquage"
-        hint: "Déplace la barre de quelques pixels régulièrement"
-        enabled: root.s.oled
-        checked: root.s.pixelShift
-        onToggled: root.s.pixelShift = !root.s.pixelShift
-    }
-    SwitchRow {
-        icon: "󰸉"
-        label: "Fond d'écran noir"
-        enabled: root.s.oled
-        checked: root.s.blackWallpaper
-        onToggled: root.s.blackWallpaper = !root.s.blackWallpaper
-    }
-    SwitchRow {
-        icon: "󰌵"
-        label: "Assombrir les fenêtres inactives"
-        checked: root.s.dimInactive
-        onToggled: root.s.dimInactive = !root.s.dimInactive
+    Component {
+        id: pageOled
+        Column {
+            width: root.width
+            spacing: 10
+            PageHint { text: "Options pour les écrans OLED : noir pur et protection contre le marquage." }
+            SwitchRow {
+                icon: "󰹑"
+                label: "Mode OLED"
+                hint: "Noir pur, sans transparence (économise l'énergie)"
+                checked: root.s.oled
+                onToggled: root.s.oled = !root.s.oled
+            }
+            SwitchRow {
+                icon: "󰆾"
+                label: "Décalage anti-marquage"
+                hint: "Déplace la barre de quelques pixels régulièrement"
+                enabled: root.s.oled
+                checked: root.s.pixelShift
+                onToggled: root.s.pixelShift = !root.s.pixelShift
+            }
+            SwitchRow {
+                icon: "󰸉"
+                label: "Fond d'écran noir"
+                enabled: root.s.oled
+                checked: root.s.blackWallpaper
+                onToggled: root.s.blackWallpaper = !root.s.blackWallpaper
+            }
+        }
     }
 
     // --- Actions -----------------------------------------------------------

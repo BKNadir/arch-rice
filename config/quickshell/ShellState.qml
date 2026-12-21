@@ -7,13 +7,16 @@ Singleton {
     property bool launcherOpen: false
     property string launcherMode: "apps"   // "apps" | "clip"
     property bool powerOpen: false
-    property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings"
+    property bool helpOpen: false          // fenêtre d'aide des raccourcis
+    property string settingsTab: "apparence"  // catégorie affichée dans les réglages
+    property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"
     property bool locked: false
     property bool dnd: false               // ne pas déranger : masque les notifications non critiques
 
     function closeAll(): void {
         launcherOpen = false;
         powerOpen = false;
+        helpOpen = false;
         panel = "";
     }
 
@@ -30,6 +33,12 @@ Singleton {
         const reopen = !powerOpen;
         closeAll();
         powerOpen = reopen;
+    }
+
+    function toggleHelp(): void {
+        const reopen = !helpOpen;
+        closeAll();
+        helpOpen = reopen;
     }
 
     function togglePanel(name: string): void {

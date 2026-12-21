@@ -99,6 +99,11 @@ Singleton {
     // qs ipc call settings set oled true   |   qs ipc call settings toggle oled
     IpcHandler {
         target: "settings"
+        // Ouvre les réglages sur une catégorie : apparence | animations | fenetres | barre | oled
+        function open(tab: string): void {
+            if (tab !== "") ShellState.settingsTab = tab;
+            if (ShellState.panel !== "settings") ShellState.togglePanel("settings");
+        }
         function set(key: string, value: string): void {
             if (!(key in adapter)) return;
             let v = value;

@@ -14,6 +14,7 @@ réfraction, animations à ressort.
 | `config/gtk-3.0`, `gtk-4.0`, `qt6ct` | Thèmes des applications |
 | `config/pacman/makepkg.conf` | Pas de paquets `-debug` pour les builds AUR |
 | `home/` | `.zshrc`, `.bashrc` |
+| `bin/qs-restart` | Redémarre Quickshell proprement (une seule instance), lié dans `~/.local/bin` |
 | `system/etc/greetd` | Écran de connexion (tuigreet → `start-hyprland`) |
 | `packages/` | Listes des paquets officiels et AUR |
 
@@ -35,7 +36,9 @@ cd ~/dotfiles
   (égaliseur animé), tray / réseau / Bluetooth / son / batterie / alimentation.
 - **Menus** : Wi-Fi, Bluetooth, Son (sorties débranchées masquées), Système (luminosité, batterie,
   mode d'énergie, ne pas déranger), Lecteur (MPRIS + détection PipeWire), Réglages.
-- **Réglages** : couleur d'accent, opacité du verre, arrondis, taille du texte, animations
+- **Aide** (`Super + H`) : fenêtre listant tous les raccourcis par catégorie, avec recherche.
+  Elle lit les descriptions des raccourcis de `hyprland.lua` (`Catégorie|Texte[|Touches]`).
+- **Réglages**, en cinq catégories (Thème, Animations, Fenêtres, Barre, OLED) : couleur d'accent, opacité du verre, arrondis, taille du texte, animations
   (liquides / rapides / aucune), effet verre, fenêtres élastiques, espacements, options de la barre,
   **mode OLED** (noir pur, décalage anti-marquage, fond noir, assombrissement des fenêtres inactives).
   Enregistrés dans `config/quickshell/settings.json`.
@@ -47,6 +50,7 @@ cd ~/dotfiles
 | Touches | Action |
 |---|---|
 | `Super + Entrée` | Terminal |
+| `Super + H` | **Aide : tous les raccourcis** |
 | `Super + D` | Lanceur |
 | `Super + V` | Presse-papiers |
 | `Super + N` | Menu Wi-Fi |
@@ -63,6 +67,8 @@ cd ~/dotfiles
 ```sh
 qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
 qs ipc call launcher toggle | clipboard
+qs ipc call help toggle
+qs ipc call settings open oled      # apparence | animations | fenetres | barre | oled
 qs ipc call settings toggle oled
 qs ipc call settings set accent '"violet"'
 qs ipc call wallpaper random

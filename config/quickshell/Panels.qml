@@ -20,6 +20,7 @@ PanelWindow {
     visible: card.shown
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
     anchors { top: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore   // ne pas réserver d'espace : les fenêtres restent collées à la barre
     margins { top: 4 }
     implicitHeight: 720
     color: "transparent"

@@ -36,6 +36,9 @@ install_links() {
     for f in "$DOT"/home/.[!.]*; do
         link "$f" "$HOME/$(basename "$f")"
     done
+    for f in "$DOT"/bin/*; do
+        link "$f" "$HOME/.local/bin/$(basename "$f")"
+    done
 }
 
 install_packages() {

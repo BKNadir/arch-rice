@@ -1,37 +1,40 @@
-#            _              
-#    _______| |__  _ __ ___ 
-#   |_  / __| '_ \| '__/ __|
-#  _ / /\__ \ | | | | | (__ 
-# (_)___|___/_| |_|_|  \___|
-#                           
-# -----------------------------------------------------
-# ML4W zshrc loader
-# -----------------------------------------------------
+# ~/.zshrc
 
-# DON'T CHANGE THIS FILE
-
-# You can define your custom configuration by adding
-# files in ~/.config/zshrc 
-# or by creating a folder ~/.config/zshrc/custom
-# with copies of files from ~/.config/zshrc 
-# -----------------------------------------------------
-
-# -----------------------------------------------------
-# Load modular configarion
-# -----------------------------------------------------
-
-for f in ~/.config/zshrc/*; do 
-    if [ ! -d $f ] ;then
-        c=`echo $f | sed -e "s=.config/zshrc=.config/zshrc/custom="`
-        [[ -f $c ]] && source $c || source $f
-    fi
-done
-
-# -----------------------------------------------------
-# Load single customization file (if exists)
-# -----------------------------------------------------
-
-if [ -f ~/.zshrc_custom ] ;then
-    source ~/.zshrc_custom
-fi
+export EDITOR=nvim
 export PATH="$HOME/.local/bin:$PATH"
+
+# --- oh-my-zsh -------------------------------------------------------
+export ZSH="$HOME/.oh-my-zsh"
+plugins=(
+    git sudo archlinux
+    zsh-autosuggestions fast-syntax-highlighting
+    copyfile copybuffer dirhistory
+)
+source "$ZSH/oh-my-zsh.sh"
+
+# --- Historique et recherche floue (Ctrl+R) ---------------------------
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+setopt appendhistory hist_ignore_dups
+source <(fzf --zsh)
+
+# --- Invite -------------------------------------------------------------
+eval "$(oh-my-posh init zsh --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
+
+# --- Alias -----------------------------------------------------------
+alias c='clear'
+alias ff='fastfetch'
+alias ls='eza -a --icons=always'
+alias ll='eza -al --icons=always'
+alias lt='eza -a --tree --level=1 --icons=always'
+alias v='$EDITOR'
+alias vim='$EDITOR'
+alias shutdown='systemctl poweroff'
+alias update-grub='sudo grub-mkconfig -o /boot/grub/grub.cfg'
+alias wifi='qs ipc call panel toggle wifi'
+alias raccourcis='qs ipc call help toggle'
+alias dots='cd ~/dotfiles && git status -sb'
+
+# --- Accueil dans les terminaux graphiques ------------------------------
+[[ $(tty) == *pts* ]] && fastfetch --config examples/13
