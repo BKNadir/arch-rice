@@ -1,0 +1,128 @@
+import QtQuick
+
+// Petite fenêtre de confirmation affichée par-dessus un menu (ShellState.confirm).
+// Entrée = confirmer, Échap = annuler ; un clic à côté annule aussi.
+Item {
+    id: root
+
+    readonly property var req: ShellState.confirm
+    property var shownReq: null           // conservé pendant l'animation de fermeture
+    onReqChanged: if (req) { shownReq = req; box.forceActiveFocus(); }
+
+    visible: scrim.opacity > 0.01
+    enabled: req !== null
+
+    function cancel(): void { ShellState.confirm = null; }
+    function accept(): void {
+        const r = ShellState.confirm;
+        ShellState.confirm = null;
+        if (r && r.action) r.action();
+    }
+
+    // Voile sur le menu
+    Rectangle {
+        id: scrim
+        anchors.fill: parent
+        radius: Theme.radiusLg
+        color: Qt.rgba(0, 0, 0, 0.45)
+        opacity: root.req ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
+        MouseArea { anchors.fill: parent; onClicked: root.cancel() }
+    }
+
+    Glass {
+        id: box
+        strong: true
+        anchors.centerIn: parent
+        width: parent.width - 40
+        height: col.implicitHeight + 36
+        radius: Theme.radius + 4
+        focus: true
+        opacity: root.req ? 1 : 0
+        scale: root.req ? 1 : 0.9
+        Behavior on opacity { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
+        Behavior on scale { SpringAnimation { spring: 4.5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk); epsilon: 0.005 } }
+        Keys.onReturnPressed: root.accept()
+        Keys.onEnterPressed: root.accept()
+        Keys.onEscapePressed: root.cancel()
+        MouseArea { anchors.fill: parent }   // ne pas annuler en cliquant dans la fenêtre
+
+        Column {
+            id: col
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 18
+            spacing: 10
+
+            Row {
+                spacing: 10
+                Rectangle {
+                    width: 30; height: 30; radius: 15
+                    color: Qt.rgba(1, 0.56, 0.64, 0.18)
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰩹"
+                        color: Theme.bad
+                        font.family: Theme.iconFont
+                        font.pixelSize: 15
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.shownReq?.title ?? ""
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize + 1
+                    font.weight: Font.DemiBold
+                }
+            }
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: root.shownReq?.text ?? ""
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 1
+            }
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+                topPadding: 4
+
+                Repeater {
+                    model: [
+                        { label: "Annuler", danger: false },
+                        { label: root.shownReq?.button ?? "Supprimer", danger: true }
+                    ]
+                    delegate: MouseArea {
+                        id: btn
+                        required property var modelData
+                        width: lbl.implicitWidth + 28
+                        height: Theme.touch ? 42 : 34
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: modelData.danger ? root.accept() : root.cancel()
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: btn.modelData.danger ? Theme.bad : (btn.containsMouse ? Theme.surfaceHi : Theme.surface)
+                            opacity: btn.modelData.danger && !btn.containsMouse ? 0.88 : 1
+                            scale: btn.pressed ? 0.95 : 1
+                            Behavior on scale { SpringAnimation { spring: 6 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+                        }
+                        Text {
+                            id: lbl
+                            anchors.centerIn: parent
+                            text: btn.modelData.label
+                            color: btn.modelData.danger ? "#1a0a0e" : Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize - 1
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

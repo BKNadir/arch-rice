@@ -16,6 +16,11 @@ Singleton {
     property string settingsTab: "apparence"  // catégorie affichée dans les réglages
     property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"
     property bool locked: false
+    // Petite fenêtre de confirmation dans les menus : { title, text, button, action }
+    property var confirm: null
+    function askConfirm(title: string, text: string, button: string, action: var): void {
+        confirm = { title: title, text: text, button: button, action: action };
+    }
     property bool dnd: false               // ne pas déranger : masque les notifications non critiques
 
     function closeAll(): void {

@@ -49,6 +49,11 @@ PanelWindow {
         originY: 0
         Behavior on height { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
 
+        ConfirmDialog {
+            z: 10
+            anchors.fill: parent
+        }
+
         Flickable {
             anchors.fill: parent
             anchors.margins: 16
@@ -81,6 +86,12 @@ PanelWindow {
                 SpringAnimation { target: loader.item; property: "y"; to: 0; spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) }
             }
         }
+    }
+
+    // Fermer le menu annule une confirmation en cours
+    Connections {
+        target: ShellState
+        function onPanelChanged() { if (ShellState.panel === "") ShellState.confirm = null; }
     }
 
     Component { id: wifi; WifiPanel {} }

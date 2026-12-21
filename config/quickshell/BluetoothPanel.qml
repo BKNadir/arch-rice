@@ -79,12 +79,14 @@ Column {
             trailing: modelData.connected ? "󰄬" : ""
             active: modelData.connected
             busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
-            onClicked: mouse => {
-                if (mouse.button === Qt.RightButton && modelData.paired)
-                    modelData.forget();
-                else
-                    root.activate(modelData);
+            removable: modelData.paired
+            onRemoveRequested: {
+                const dev = modelData;
+                ShellState.askConfirm("Supprimer l'appareil ?",
+                    "« " + root.label(dev) + " » sera oublié. Il faudra l'appairer de nouveau pour le reconnecter.",
+                    "Supprimer", () => dev.forget());
             }
+            onClicked: root.activate(modelData)
         }
     }
 
@@ -116,7 +118,7 @@ Column {
         visible: root.enabled
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
-        text: "Clic : connecter / appairer · Clic droit : oublier"
+        text: "Clic : connecter / appairer"
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 3

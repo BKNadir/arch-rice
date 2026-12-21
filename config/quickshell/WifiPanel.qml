@@ -121,12 +121,14 @@ Column {
                 trailing: entry.modelData.connected ? "󰄬" : root.secured(entry.modelData) ? "󰌾" : ""
                 active: entry.modelData.connected
                 busy: entry.modelData.stateChanging
-                onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton && entry.modelData.known)
-                        entry.modelData.forget();
-                    else
-                        root.activate(entry.modelData);
+                removable: entry.modelData.known
+                onRemoveRequested: {
+                    const net = entry.modelData;
+                    ShellState.askConfirm("Oublier ce réseau ?",
+                        "« " + net.name + " » et son mot de passe seront supprimés de ce PC.",
+                        "Oublier", () => net.forget());
                 }
+                onClicked: root.activate(entry.modelData)
             }
 
             // Saisie du mot de passe
@@ -180,7 +182,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 4
-        text: "Clic : connecter / déconnecter · Clic droit : oublier"
+        text: "Clic : connecter / déconnecter"
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 3

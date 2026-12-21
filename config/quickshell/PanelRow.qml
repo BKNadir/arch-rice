@@ -10,6 +10,8 @@ MouseArea {
     property string trailing: ""
     property bool active: false
     property bool busy: false
+    property bool removable: false       // poubelle à droite : suppression en deux appuis
+    signal removeRequested()
 
     width: parent ? parent.width : 300
     implicitHeight: 46
@@ -71,7 +73,7 @@ MouseArea {
 
     Column {
         anchors.left: iconBubble.right
-        anchors.right: trailingText.left
+        anchors.right: trash.visible ? trash.left : trailingText.left
         anchors.leftMargin: 12
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
@@ -94,6 +96,37 @@ MouseArea {
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2
+        }
+    }
+
+    // Poubelle : demande la suppression (confirmée par une petite fenêtre)
+    MouseArea {
+        id: trash
+        visible: root.removable
+        anchors.right: trailingText.left
+        anchors.rightMargin: root.trailing !== "" ? 6 : 0
+        anchors.verticalCenter: parent.verticalCenter
+        width: Theme.touch ? 38 : 30
+        height: width
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.removeRequested()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: trash.containsMouse || trash.pressed ? Qt.rgba(1, 0.56, 0.64, 0.18) : "transparent"
+            scale: trash.pressed ? 0.88 : 1
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
+            Behavior on scale { SpringAnimation { spring: 6 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+        }
+        Text {
+            anchors.centerIn: parent
+            text: "󰩹"
+            color: trash.containsMouse || trash.pressed ? Theme.bad : Theme.fgDim
+            font.family: Theme.iconFont
+            font.pixelSize: 15
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
         }
     }
 
