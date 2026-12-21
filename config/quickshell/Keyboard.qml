@@ -20,36 +20,82 @@ Item {
     property bool ctrl: false
     property bool alt: false
 
-    readonly property real unit: Math.min(64 * Theme.ts, (width - 9 * gapX) / 10)
+    // Width of the widest row, in key units: every key scales from it (native layouts have wider rows).
+    readonly property real cols: {
+        let m = 1;
+        function widthOf(row) {
+            let wsum = 0;
+            for (let i = 0; i < row.length; i++) {
+                const k = row[i];
+                wsum += (typeof k === "string" ? 1 : (k.w !== undefined ? k.w : 1));
+            }
+            return wsum;
+        }
+        if (!layers || !layers.abc) return 10;
+        const rows2 = layers.abc.concat(layers.sym);
+        rows2.push(bottomRow, functionRow);
+        for (let i = 0; i < rows2.length; i++) m = Math.max(m, widthOf(rows2[i]));
+        return m;
+    }
+    readonly property real unit: Math.min(64 * Theme.ts, (width - (cols - 1) * gapX) / cols)
     readonly property real keyH: Math.round(Math.max(44, Math.min(58 * Theme.ts, unit * 0.92)))
     readonly property real gapX: 6
     readonly property real gapY: 7
 
     implicitHeight: rows.implicitHeight
 
-    readonly property var layers: ({
-        "abc": [
-            "a z e r t y u i o p".split(" "),
-            "q s d f g h j k l m".split(" "),
-            [{ act: "shift", w: 1.5 }, "w", "x", "c", "v", "b", "n", "'", { k: "BackSpace", label: "󰭜", w: 1.5, rep: true }]
-        ],
-        "num": [
+    // Layout per interface language: AZERTY for French, QWERTZ for German, QWERTY otherwise,
+    // and native rows for Cyrillic, Greek, Hebrew and Arabic interfaces ("sym" adapts per language).
+    function buildLayers(): var {
+        const back = { k: "BackSpace", label: "󰭜", w: 1.5, rep: true };
+        const shift = { act: "shift", w: 1.5 };
+        const num = [
             "1 2 3 4 5 6 7 8 9 0".split(" "),
             ["@", "#", "€", "&", "-", "_", "(", ")", "\"", "/"],
-            [{ act: "layer", to: "sym", label: "=\\<", w: 1.5 }, "!", "?", ":", ";", "%", "+", "*", { k: "BackSpace", label: "󰭜", w: 1.5, rep: true }]
-        ],
-        "sym": [
-            "é è ê à ç ù â ô î ë".split(" "),
+            [{ act: "layer", to: "sym", label: "=\\<", w: 1.5 }, "!", "?", ":", ";", "%", "+", "*", back]
+        ];
+        const sym = [
             ["[", "]", "{", "}", "<", ">", "|", "\\", "~", "^"],
-            [{ act: "layer", to: "num", label: "123", w: 1.5 }, "$", "£", "=", "`", "°", "§", "µ", { k: "BackSpace", label: "󰭜", w: 1.5, rep: true }]
-        ]
-    })
+            [{ act: "layer", to: "num", label: "123", w: 1.5 }, "$", "£", "=", "`", "°", "§", "µ", back]
+        ];
+        const latin2 = "a s d f g h j k l".split(" ");
+        const latin3 = [shift].concat("z x c v b n m".split(" "), [back]);
+        const qwerty = {
+            abc: ["a z e r t y u i o p".split(" "), latin2, latin3],
+            sym: ["á à é è í ì ó ò ú ù".split(" ")].concat([sym]), num: num
+        };
+        const native = {
+            ru: ["й ц у к е н г ш щ з х".split(" "), "ф ы в а п р о л д ж э".split(" "),
+                 [shift].concat("я ч с м и т ь б ю".split(" "), [back])],
+            uk: ["й ц у к е н г ш щ з х".split(" "), "ф і в а п р о л д ж".split(" "),
+                 [shift].concat("я ч с м и т ь б ю".split(" "), [back])],
+            el: ["ς ε ρ τ υ θ ι ο π".split(" "), "α σ δ φ γ η ξ κ λ".split(" "),
+                 [shift].concat("ζ χ ψ ω β ν μ".split(" "), [back])],
+            he: [["/", "'", "ק", "ר", "א", "ט", "ו", "ן", "ם", "פ"],
+                 ["ש", "ד", "ג", "כ", "ע", "י", "ח", "ל", "ך", "ף"],
+                 [shift].concat(["ז", "ס", "ב", "ה", "נ", "מ", "צ", "ת", "ץ"], [back])],
+            ar: ["ض ص ث ق ف غ ع ه خ ح".split(" "), "ش س ي ب ل ا ت ن م ك".split(" "),
+                 [shift].concat("ظ ط ذ ر و ز د ج".split(" "), [back])]
+        };
+        switch (I18n.lang) {
+        case "fr":
+            return { abc: ["a z e r t y u i o p".split(" "), "q s d f g h j k l m".split(" "),
+                           [shift].concat("w x c v b n".split(" "), ["'"], [back])],
+                     sym: ["é è ê à ç ù â ô î ë".split(" ")].concat([sym]), num: num };
+        case "de":
+            return { abc: ["q w e r t z u i o p".split(" "), latin2, latin3],
+                     sym: ["ä ö ü ß á à é è ú ù".split(" ")].concat([sym]), num: num };
+        default:
+            return native[I18n.lang] ?? qwerty;
+        }
+    }
+    readonly property var layers: buildLayers()
 
     readonly property var functionRow: [
-        { k: "Escape", label: "Échap", w: 1.3 },
-        { k: "Tab", label: "Tab ⇥", w: 1.3 },
-        { act: "ctrl", label: "Ctrl", w: 1.2 },
-        { act: "alt", label: "Alt", w: 1.2 },
+        { k: "Escape", label: I18n.t("Échap"), w: 1.3 },
+        { k: "Tab", label: I18n.t("Tab ⇥"), w: 1.3 },
+        { act: "ctrl", label: I18n.t("Ctrl"), w: 1.2 },
+        { act: "alt", label: I18n.t("Alt"), w: 1.2 },
         { k: "Left", label: "←", rep: true },
         { k: "Down", label: "↓", rep: true },
         { k: "Up", label: "↑", rep: true },

@@ -18,16 +18,16 @@ Column {
         if (!seconds || seconds <= 0) return "";
         const h = Math.floor(seconds / 3600);
         const m = Math.round((seconds % 3600) / 60);
-        return h > 0 ? h + " h " + (m < 10 ? "0" : "") + m : m + " min";
+        return h > 0 ? I18n.t("%1 h %2", [h, (m < 10 ? "0" : "") + m]) : I18n.t("%1 min", [m]);
     }
 
     readonly property string batState: {
         if (!bat) return "";
         switch (bat.state) {
-        case UPowerDeviceState.Charging: return "En charge" + (duration(bat.timeToFull) ? " · plein dans " + duration(bat.timeToFull) : "");
-        case UPowerDeviceState.FullyCharged: return "Chargée";
-        case UPowerDeviceState.Discharging: return "Sur batterie" + (duration(bat.timeToEmpty) ? " · " + duration(bat.timeToEmpty) + " restantes" : "");
-        default: return "Branchée";
+        case UPowerDeviceState.Charging: return I18n.t("En charge") + (duration(bat.timeToFull) ? " · " + I18n.t("plein dans %1", [duration(bat.timeToFull)]) : "");
+        case UPowerDeviceState.FullyCharged: return I18n.t("Chargée");
+        case UPowerDeviceState.Discharging: return I18n.t("Sur batterie") + (duration(bat.timeToEmpty) ? " · " + I18n.t("%1 restantes", [duration(bat.timeToEmpty)]) : "");
+        default: return I18n.t("Branchée");
         }
     }
 
@@ -52,7 +52,7 @@ Column {
         Quickshell.execDetached(["brightnessctl", "-q", "s", Math.round(brightness * 100) + "%"]);
     }
 
-    PanelHeader { icon: "󰒓"; title: "Système"; controlPage: "systeme" }
+    PanelHeader { icon: "󰒓"; title: I18n.t("Système"); controlPage: "systeme" }
 
     // Luminosité
     Row {
@@ -89,7 +89,7 @@ Column {
         visible: root.bat?.isLaptopBattery ?? false
         cursorShape: Qt.ArrowCursor
         icon: root.bat?.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
-        title: "Batterie · " + Math.round(root.pct) + "%"
+        title: I18n.t("Batterie · ") + Math.round(root.pct) + "%"
         subtitle: root.batState
     }
 
@@ -101,7 +101,16 @@ Column {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: "󰂛   Ne pas déranger"
+            text: "󰂛"
+            color: Theme.fg
+            font.family: Theme.iconFont
+            font.pixelSize: Theme.fontSize
+        }
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 36
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.t("Ne pas déranger")
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
@@ -120,9 +129,9 @@ Column {
         width: root.width
         readonly property var profiles: [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
         options: [
-            { icon: "󰌪", label: "Économie" },
-            { icon: "󰾅", label: "Équilibré" },
-            { icon: "󰓅", label: "Performance" }
+            { icon: "󰌪", label: I18n.t("Économie") },
+            { icon: "󰾅", label: I18n.t("Équilibré") },
+            { icon: "󰓅", label: I18n.t("Performance") }
         ]
         currentIndex: Math.max(0, profiles.indexOf(PowerProfiles.profile))
         onSelected: i => PowerProfiles.profile = profiles[i]
@@ -135,11 +144,11 @@ Column {
 
         Repeater {
             model: [
-                { icon: "󰌾", tip: "Verrouiller", run: () => ShellState.lock() },
-                { icon: "󰒓", tip: "Réglages", run: () => ShellState.togglePanel("settings") },
-                { icon: "󰙵", tip: "Centre de contrôle", run: () => ShellState.openControl("") },
-                { icon: "󰌌", tip: "Raccourcis", run: () => ShellState.toggleHelp() },
-                { icon: "⏻", tip: "Alimentation", run: () => ShellState.togglePower() }
+                { icon: "󰌾", tip: I18n.t("Verrouiller"), run: () => ShellState.lock() },
+                { icon: "󰒓", tip: I18n.t("Réglages"), run: () => ShellState.togglePanel("settings") },
+                { icon: "󰙵", tip: I18n.t("Centre de contrôle"), run: () => ShellState.openControl("") },
+                { icon: "󰌌", tip: I18n.t("Raccourcis"), run: () => ShellState.toggleHelp() },
+                { icon: "⏻", tip: I18n.t("Alimentation"), run: () => ShellState.togglePower() }
             ]
             delegate: MouseArea {
                 id: b

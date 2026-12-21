@@ -27,6 +27,7 @@ cliphist
 wl-clipboard
 grim
 slurp
+hyprsunset
 wtype
 jq
 python
@@ -42,6 +43,8 @@ ttf-firacode-nerd
 ttf-jetbrains-mono-nerd
 otf-font-awesome
 noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
 zsh
 zsh-completions
 eza

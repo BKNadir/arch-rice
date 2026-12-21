@@ -31,10 +31,10 @@ PanelWindow {
 
     // --- Étapes de rotation -----------------------------------------------------
     readonly property var steps: [
-        { name: "Paysage",          turn: 0,    hint: "Tiens la tablette droite devant toi, webcam en haut, comme pour lire." },
-        { name: "Portrait",         turn: -90,  hint: "Tourne-la d'un quart de tour vers la gauche (sens inverse des aiguilles d'une montre)." },
-        { name: "Paysage inversé",  turn: -180, hint: "Encore un quart de tour vers la gauche : la webcam est maintenant en bas." },
-        { name: "Portrait inversé", turn: -270, hint: "Encore un quart de tour vers la gauche." }
+        { name: "Paysage",          turn: 0,    hint: I18n.t("Tiens la tablette droite devant toi, webcam en haut, comme pour lire.") },
+        { name: "Portrait",         turn: -90,  hint: I18n.t("Tourne-la d'un quart de tour vers la gauche (sens inverse des aiguilles d'une montre).") },
+        { name: I18n.t("Paysage inversé"),  turn: -180, hint: I18n.t("Encore un quart de tour vers la gauche : la webcam est maintenant en bas.") },
+        { name: I18n.t("Portrait inversé"), turn: -270, hint: I18n.t("Encore un quart de tour vers la gauche.") }
     ]
 
     // intro | fold | rotate | direction | test | unfold | done
@@ -129,16 +129,16 @@ PanelWindow {
         const a = captured[0];
         const dot0 = nx * a.x + ny * a.y;
         if (step === 1 || step === 3) {
-            if (dot0 > 0.6) return "Tu es encore dans la position de départ : tourne d'un quart de tour vers la gauche.";
-            if (dot0 < -0.6) return "C'est un demi-tour : reviens d'un quart de tour.";
+            if (dot0 > 0.6) return I18n.t("Tu es encore dans la position de départ : tourne d'un quart de tour vers la gauche.");
+            if (dot0 < -0.6) return I18n.t("C'est un demi-tour : reviens d'un quart de tour.");
             if (step === 3) {
                 const b = captured[1];
-                if (nx * b.x + ny * b.y > 0.6) return "C'est la position « Portrait » déjà mesurée : continue de tourner vers la gauche.";
+                if (nx * b.x + ny * b.y > 0.6) return I18n.t("C'est la position « Portrait » déjà mesurée : continue de tourner vers la gauche.");
             }
             return "";
         }
         // step 2 : à l'opposé de la première position
-        if (dot0 > -0.6) return "Continue de tourner vers la gauche jusqu'à avoir la webcam en bas.";
+        if (dot0 > -0.6) return I18n.t("Continue de tourner vers la gauche jusqu'à avoir la webcam en bas.");
         return "";
     }
 
@@ -147,7 +147,7 @@ PanelWindow {
         const x = Tablet.gx, y = Tablet.gy, z = Tablet.gz;
         if (!vectorOk(x, y, z)) {
             clearStability();
-            setMessage("Tiens la tablette plus droite (pas à plat).", false);
+            setMessage(I18n.t("Tiens la tablette plus droite (pas à plat)."), false);
             return;
         }
         const ip = Math.hypot(x, y), nx = x / ip, ny = y / ip;
@@ -163,18 +163,18 @@ PanelWindow {
         const moving = w.some(v => v[0] * nx + v[1] * ny < 0.995);
         if (moving) {
             stableCount = 0;
-            setMessage("Tiens la tablette immobile…", false);
+            setMessage(I18n.t("Tiens la tablette immobile…"), false);
             return;
         }
         stableCount++;
-        setMessage("Ne bouge plus…", false);
+        setMessage(I18n.t("Ne bouge plus…"), false);
         if (stableCount >= stableNeeded) capture(nx, ny);
     }
 
     function capture(nx: real, ny: real): void {
         captured = captured.concat([{ x: Math.round(nx * 1000) / 1000, y: Math.round(ny * 1000) / 1000 }]);
         clearStability();
-        setMessage("Position « " + steps[step].name + " » enregistrée", false);
+        setMessage(I18n.t("Position « %1 » enregistrée", [I18n.t(steps[step].name)]), false);
         justCaptured = true;
         afterCapture.restart();
     }
@@ -214,7 +214,7 @@ PanelWindow {
             // Mauvais sens : on essaie l'autre ; si l'utilisateur dit encore non, on revient au premier
             direction = direction === 1 ? 3 : 1;
             Tablet.previewTransform = direction;
-            setMessage("J'ai tourné l'affichage dans l'autre sens.", false);
+            setMessage(I18n.t("J'ai tourné l'affichage dans l'autre sens."), false);
         }
     }
 
@@ -223,7 +223,7 @@ PanelWindow {
         interval: 30000
         onTriggered: {
             Tablet.previewTransform = 0;
-            win.setMessage("Pas de réponse : affichage remis à l'endroit. Mesure à nouveau la position Portrait.", true);
+            win.setMessage(I18n.t("Pas de réponse : affichage remis à l'endroit. Mesure à nouveau la position Portrait."), true);
             win.step = 1;
             win.captured = win.captured.slice(0, 1);
             win.phase = "rotate";
@@ -367,7 +367,7 @@ PanelWindow {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                text: (win.phase === "fold" ? Tablet.folded : !Tablet.folded) ? "󰄬 détecté" : "en attente…"
+                text: (win.phase === "fold" ? Tablet.folded : !Tablet.folded) ? "󰄬 " + I18n.t("détecté") : I18n.t("en attente…")
                 color: (win.phase === "fold" ? Tablet.folded : !Tablet.folded) ? Theme.good : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 2
@@ -462,15 +462,15 @@ PanelWindow {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
-                        text: "Étalonnage du mode tablette"
+                        text: I18n.t("Étalonnage du mode tablette")
                         color: Theme.fg
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize + 5
                         font.weight: Font.DemiBold
                     }
                     Text {
-                        text: (Tablet.hasSwitch ? "Clavier repliable détecté" : "Pas de détection du clavier")
-                              + " · " + (Tablet.hasAccel ? "accéléromètre " + Tablet.accelName : "pas d'accéléromètre")
+                        text: (Tablet.hasSwitch ? I18n.t("Clavier repliable détecté") : I18n.t("Pas de détection du clavier"))
+                              + " · " + (Tablet.hasAccel ? I18n.t("accéléromètre %1", [Tablet.accelName]) : I18n.t("pas d'accéléromètre"))
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 2
@@ -484,10 +484,10 @@ PanelWindow {
                 spacing: 6
                 Repeater {
                     model: [
-                        { id: "fold", label: "Clavier", show: Tablet.hasSwitch },
-                        { id: "rotate", label: "Positions", show: Tablet.hasAccel },
-                        { id: "test", label: "Essai", show: Tablet.hasAccel },
-                        { id: "unfold", label: "Clavier", show: Tablet.hasSwitch }
+                        { id: "fold", label: I18n.t("Clavier"), show: Tablet.hasSwitch },
+                        { id: "rotate", label: I18n.t("Positions"), show: Tablet.hasAccel },
+                        { id: "test", label: I18n.t("Essai"), show: Tablet.hasAccel },
+                        { id: "unfold", label: I18n.t("Clavier"), show: Tablet.hasSwitch }
                     ].filter(p => p.show)
                     delegate: Rectangle {
                         id: pill
@@ -564,13 +564,13 @@ PanelWindow {
                         font.weight: Font.Medium
                         text: {
                             switch (win.phase) {
-                            case "intro": return "Apprenons comment ton PC se replie et tourne.";
-                            case "fold": return Tablet.folded ? "Écran replié détecté !" : "Replie l'écran complètement derrière le clavier";
-                            case "rotate": return win.steps[win.step].name;
-                            case "direction": return "L'écran est-il à l'endroit ?";
-                            case "test": return "Essaie : tourne la tablette dans tous les sens";
-                            case "unfold": return Tablet.folded ? "Déplie l'écran pour revenir en mode PC" : "Retour en mode PC détecté !";
-                            default: return "Étalonnage terminé !";
+                            case "intro": return I18n.t("Apprenons comment ton PC se replie et tourne.");
+                            case "fold": return Tablet.folded ? I18n.t("Écran replié détecté !") : I18n.t("Replie l'écran complètement derrière le clavier");
+                            case "rotate": return I18n.t(win.steps[win.step].name);
+                            case "direction": return I18n.t("L'écran est-il à l'endroit ?");
+                            case "test": return I18n.t("Essaie : tourne la tablette dans tous les sens");
+                            case "unfold": return Tablet.folded ? I18n.t("Déplie l'écran pour revenir en mode PC") : I18n.t("Retour en mode PC détecté !");
+                            default: return I18n.t("Étalonnage terminé !");
                             }
                         }
                     }
@@ -582,17 +582,14 @@ PanelWindow {
                         font.pixelSize: Theme.fontSize
                         text: {
                             switch (win.phase) {
-                            case "intro": return "Je vais te demander de replier l'écran, puis de tenir la tablette dans 4 positions. "
-                                               + "Les mesures se font toutes seules quand tu ne bouges plus.\n"
-                                               + "Clavier : Entrée = valider ou passer, Espace = non, Échap = quitter.";
-                            case "fold": return "Ou détache le clavier si ton PC le permet. L'étape se valide dès que c'est détecté.";
+                            case "intro": return I18n.t("Je vais te demander de replier l'écran, puis de tenir la tablette dans 4 positions. Les mesures se font toutes seules quand tu ne bouges plus.") + I18n.t("\n")
+                                               + I18n.t("Clavier : Entrée = valider ou passer, Espace = non, Échap = quitter.");
+                            case "fold": return I18n.t("Ou détache le clavier si ton PC le permet. L'étape se valide dès que c'est détecté.");
                             case "rotate": return win.steps[win.step].hint;
-                            case "direction": return "Tu tiens la tablette en portrait (tournée d'un quart de tour vers la gauche). "
-                                                   + "Si le texte est de travers ou à l'envers, réponds « Non ».";
-                            case "test": return "L'écran doit rester à l'endroit dans toutes les positions. "
-                                              + "Posée à plat, la rotation ne change pas.";
-                            case "unfold": return "Je vérifie que le PC détecte aussi le retour du clavier.";
-                            default: return "Tout fonctionne. Tu peux relancer cet assistant depuis Réglages → Tablette.";
+                            case "direction": return I18n.t("Tu tiens la tablette en portrait (tournée d'un quart de tour vers la gauche). Si le texte est de travers ou à l'envers, réponds « Non ».");
+                            case "test": return I18n.t("L'écran doit rester à l'endroit dans toutes les positions. Posée à plat, la rotation ne change pas.");
+                            case "unfold": return I18n.t("Je vérifie que le PC détecte aussi le retour du clavier.");
+                            default: return I18n.t("Tout fonctionne. Tu peux relancer cet assistant depuis Réglages → Tablette.");
                             }
                         }
                     }
@@ -616,35 +613,35 @@ PanelWindow {
 
                 Button {
                     visible: win.phase === "intro" && Tablet.calibrated
-                    text: "Effacer l'étalonnage"
+                    text: I18n.t("Effacer l'étalonnage")
                     onClicked: { Settings.data.rotationCalib = ""; win.close(); }
                 }
                 Button {
                     visible: win.phase !== "done"
-                    text: "Annuler"
+                    text: I18n.t("Annuler")
                     onClicked: win.close()
                 }
                 Button {
                     visible: win.phase === "fold" || win.phase === "unfold"
-                    text: "Passer"
+                    text: I18n.t("Passer")
                     onClicked: win.phase === "fold" ? win.startRotation() : (win.phase = "done")
                 }
                 Button {
                     visible: win.phase === "test"
                     icon: "󰑓"
-                    text: "Recommencer"
+                    text: I18n.t("Recommencer")
                     onClicked: win.restart()
                 }
                 Button {
                     visible: win.phase === "direction"
-                    text: "Non"
+                    text: I18n.t("Non")
                     onClicked: win.answerDirection(false)
                 }
                 Button {
                     primary: true
                     visible: ["intro", "direction", "test", "done"].includes(win.phase)
                     text: win.phase === "intro" ? "Commencer"
-                        : win.phase === "direction" ? "Oui, à l'endroit"
+                        : win.phase === "direction" ? I18n.t("Oui, à l'endroit")
                         : win.phase === "test" ? "Enregistrer"
                         : "Terminer"
                     onClicked: win.primaryAction()

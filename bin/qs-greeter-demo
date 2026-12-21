@@ -1,0 +1,17 @@
+#!/bin/sh
+# Launches the arch-rice session manager (greeter) preview in a floating window,
+# without logging out of the current session.
+#   qs-greeter-demo                 only the sessions really installed
+#   qs-greeter-demo --with-samples  also shows sample KDE / GNOME / Xfce entries
+#                                   (fixtures only, nothing is installed)
+dir="$(dirname "$(readlink -f "$0")")/../config/quickshell-greeter"
+if [ "${1:-}" = "--with-samples" ]; then
+    export QS_GREETER_SESSIONS_DIR="$dir/examples/sessions"
+fi
+# A previous preview instance must not linger next to the new one.
+for id in $(qs list --all 2>/dev/null | awk -v p="$dir/shell.qml" '
+    /^Instance/ { id=$2; sub(":", "", id) }
+    /Config path:/ && index($0, p) { print id }'); do
+    qs kill -i "$id" >/dev/null 2>&1
+done
+exec qs -p "$dir"

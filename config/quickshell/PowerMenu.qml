@@ -20,11 +20,11 @@ PanelWindow {
     WlrLayershell.namespace: "qs-power"
 
     readonly property var actions: [
-        { key: Qt.Key_V, icon: "󰌾", label: "Verrouiller", run: () => ShellState.lock() },
-        { key: Qt.Key_D, icon: "󰍃", label: "Déconnexion", run: () => Hyprland.dispatch("hl.dsp.exit()") },
-        { key: Qt.Key_S, icon: "󰒲", label: "Veille", run: () => { ShellState.lock(); Quickshell.execDetached(["sh", "-c", "sleep 1; systemctl suspend"]); } },
-        { key: Qt.Key_R, icon: "󰜉", label: "Redémarrer", run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
-        { key: Qt.Key_E, icon: "󰐥", label: "Éteindre", run: () => Quickshell.execDetached(["systemctl", "poweroff"]) }
+        { key: Qt.Key_V, icon: "󰌾", label: I18n.t("Verrouiller"), run: () => ShellState.lock() },
+        { key: Qt.Key_D, icon: "󰍃", label: I18n.t("Déconnexion"), run: () => Hyprland.dispatch("hl.dsp.exit()") },
+        { key: Qt.Key_S, icon: "󰒲", label: I18n.t("Veille"), run: () => { ShellState.lock(); Quickshell.execDetached(["sh", "-c", "sleep 1; systemctl suspend"]); } },
+        { key: Qt.Key_R, icon: "󰜉", label: I18n.t("Redémarrer"), run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
+        { key: Qt.Key_E, icon: "󰐥", label: I18n.t("Éteindre"), run: () => Quickshell.execDetached(["systemctl", "poweroff"]) }
     ]
 
     function trigger(a: var): void {

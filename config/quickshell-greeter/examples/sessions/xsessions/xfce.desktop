@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Xfce Session
+Comment=Xfce4 Session (X11)
+Exec=startxfce4
+Type=Application

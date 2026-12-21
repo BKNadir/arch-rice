@@ -39,9 +39,10 @@ Column {
                 const cat = p.length > 1 ? p[0] : "Divers";
                 const text = p.length > 1 ? p[1] : p[0];
                 const keys = p.length > 2 ? p[2] : root.caps(b);
-                if (!by[cat]) { by[cat] = { name: cat, rows: [] }; order.push(by[cat]); }
-                const row = by[cat].rows.find(r => r.text === text);
-                if (row) row.keys.push(keys); else by[cat].rows.push({ text: text, keys: [keys] });
+                const hy = I18n.parts(b.description);
+                if (!by[cat]) { by[cat] = { name: hy.cat, rows: [] }; order.push(by[cat]); }
+                const row = by[cat].rows.find(r => r.text === hy.text);
+                if (row) row.keys.push(keys); else by[cat].rows.push({ text: hy.text, keys: [keys] });
             }
             root.categories = order;
         }
@@ -59,7 +60,7 @@ Column {
             id: cat
             required property var modelData
             width: root.w
-            title: I18n.t(modelData.name)
+            title: modelData.name
             Repeater {
                 model: modelData.rows
                 CcRow {

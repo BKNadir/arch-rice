@@ -26,7 +26,7 @@ Column {
         onTriggered: root.player?.positionChanged()
     }
 
-    PanelHeader { icon: "󰎈"; title: "Lecteur" }
+    PanelHeader { icon: "󰎈"; title: I18n.t("Lecteur") }
 
     // ---- Pochette + infos ----
     Item {
@@ -211,7 +211,7 @@ Column {
         spacing: 6
 
         Text {
-            text: "Cette application ne fournit pas de commandes de lecture."
+            text: I18n.t("Cette application ne fournit pas de commandes de lecture.")
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2

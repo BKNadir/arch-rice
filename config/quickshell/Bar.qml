@@ -208,7 +208,7 @@ PanelWindow {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: clock.date.toLocaleString(Qt.locale(), "ddd d MMM")
+                text: clock.date.toLocaleString(Qt.locale(I18n.locale), "ddd d MMM")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize

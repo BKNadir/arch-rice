@@ -45,7 +45,7 @@ Column {
         target: root.pending
         ignoreUnknownSignals: true
         function onConnectionFailed(reason) {
-            root.error = reason === ConnectionFailReason.NoSecrets ? "Mot de passe incorrect" : "Échec de la connexion";
+            root.error = reason === ConnectionFailReason.NoSecrets ? I18n.t("Mot de passe incorrect") : I18n.t("Échec de la connexion");
         }
         function onConnectedChanged() {
             if (root.pending?.connected) { root.pending = null; root.error = ""; }
@@ -66,7 +66,7 @@ Column {
 
     PanelHeader {
         icon: "󰤨"
-        title: "Wi-Fi"
+        title: I18n.t("Wi-Fi")
         controlPage: "reseau"
         embedded: root.embedded
         hasToggle: true
@@ -77,8 +77,8 @@ Column {
     PanelRow {
         visible: root.wired !== null
         icon: "󰈀"
-        title: "Ethernet"
-        subtitle: "Connecté"
+        title: I18n.t("Ethernet")
+        subtitle: I18n.t("Connecté")
         active: true
         cursorShape: Qt.ArrowCursor
     }
@@ -89,7 +89,7 @@ Column {
         horizontalAlignment: Text.AlignHCenter
         topPadding: 10
         bottomPadding: 10
-        text: root.wifiDev === null ? "Aucune carte Wi-Fi" : "Wi-Fi désactivé"
+        text: root.wifiDev === null ? I18n.t("Aucune carte Wi-Fi") : I18n.t("Wi-Fi désactivé")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -100,7 +100,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 10
-        text: "Recherche des réseaux…"
+        text: I18n.t("Recherche des réseaux…")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -118,18 +118,18 @@ Column {
             PanelRow {
                 icon: root.signalIcon(entry.modelData)
                 title: entry.modelData.name
-                subtitle: entry.modelData.connected ? "Connecté"
-                        : entry.modelData.known ? "Enregistré"
-                        : root.secured(entry.modelData) ? "Sécurisé" : "Ouvert"
+                subtitle: entry.modelData.connected ? I18n.t("Connecté")
+                        : entry.modelData.known ? I18n.t("Enregistré")
+                        : root.secured(entry.modelData) ? I18n.t("Sécurisé") : I18n.t("Ouvert")
                 trailing: entry.modelData.connected ? "󰄬" : root.secured(entry.modelData) ? "󰌾" : ""
                 active: entry.modelData.connected
                 busy: entry.modelData.stateChanging
                 removable: entry.modelData.known
                 onRemoveRequested: {
                     const net = entry.modelData;
-                    ShellState.askConfirm("Oublier ce réseau ?",
-                        "« " + net.name + " » et son mot de passe seront supprimés de ce PC.",
-                        "Oublier", () => net.forget());
+                    ShellState.askConfirm(I18n.t("Oublier ce réseau ?"),
+                        I18n.t("« %1 » et son mot de passe seront supprimés de ce PC.", [net.name]),
+                        I18n.t("Oublier"), () => net.forget());
                 }
                 onClicked: root.activate(entry.modelData)
             }
@@ -162,7 +162,7 @@ Column {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: psk.text === ""
-                        text: "Mot de passe puis Entrée"
+                        text: I18n.t("Mot de passe puis Entrée")
                         color: Theme.fgDim
                         font: psk.font
                     }
@@ -185,7 +185,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 4
-        text: "Clic : connecter / déconnecter"
+        text: I18n.t("Clic : connecter / déconnecter")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 3

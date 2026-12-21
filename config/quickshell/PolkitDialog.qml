@@ -43,12 +43,10 @@ Scope {
                 width: parent.width - 40
                 spacing: 12
 
-                Text {
-                    text: "󰒃  Authentification requise"
-                    color: Theme.accent
-                    font.family: Theme.iconFont
-                    font.pixelSize: Theme.fontSize + 4
-                    font.bold: true
+                Row {
+                    spacing: 10
+                    Text { text: "󰒃"; color: Theme.accent; font.family: Theme.iconFont; font.pixelSize: Theme.fontSize + 4; font.bold: true }
+                    Text { text: I18n.t("Authentification requise"); color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSize + 4; font.bold: true }
                 }
 
                 Text {
@@ -95,7 +93,7 @@ Scope {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: input.text === ""
-                            text: root.flow?.inputPrompt || "Mot de passe"
+                            text: root.flow?.inputPrompt || I18n.t("Mot de passe")
                             color: Theme.fgDim
                             font: input.font
                         }
@@ -108,8 +106,8 @@ Scope {
 
                     Repeater {
                         model: [
-                            { label: "Annuler", primary: false },
-                            { label: "Valider", primary: true }
+                            { label: I18n.t("Annuler"), primary: false },
+                            { label: I18n.t("Valider"), primary: true }
                         ]
 
                         delegate: MouseArea {

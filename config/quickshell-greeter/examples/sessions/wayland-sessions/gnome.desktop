@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=GNOME
+Comment=GNOME Desktop (Wayland)
+Exec=/usr/bin/gnome-session
+DesktopNames=GNOME
+Type=Application

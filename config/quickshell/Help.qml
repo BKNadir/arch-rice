@@ -51,7 +51,7 @@ PanelWindow {
         if (b.modmask & 8) out.push("Alt");
         if (b.modmask & 1) out.push("Shift");
         const k = b.key;
-        out.push(keyNames[k] ?? (k.length === 1 ? k.toUpperCase() : k));
+        out.push(I18n.t(keyNames[k] ?? (k.length === 1 ? k.toUpperCase() : k)));
         return out;
     }
 
@@ -63,16 +63,17 @@ PanelWindow {
             if (!b.has_description || !b.description) continue;
             const parts = b.description.split("|");
             const cat = parts.length > 1 ? parts[0] : "Divers";
-            const text = parts.length > 1 ? parts[1] : parts[0];
+            const rawText = parts.length > 1 ? parts[1] : parts[0];
             const keys = parts.length > 2 ? parts[2].split(" + ") : caps(b);
+            const hy = I18n.parts(b.description);
             if (!byName[cat]) {
-                byName[cat] = { name: cat, icon: icons[cat] ?? "󰌌", rows: [] };
+                byName[cat] = { name: hy.cat, icon: icons[cat] ?? "󰌌", rows: [] };
                 order.push(byName[cat]);
             }
             // Même action sur plusieurs raccourcis : une seule ligne, plusieurs combinaisons
-            const row = byName[cat].rows.find(r => r.text === text);
+            const row = byName[cat].rows.find(r => r.text === hy.text);
             if (row) row.keys.push(keys);
-            else byName[cat].rows.push({ text: text, keys: [keys] });
+            else byName[cat].rows.push({ text: hy.text, keys: [keys] });
         }
         categories = order;
     }
@@ -183,14 +184,14 @@ PanelWindow {
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text {
-                            text: "Raccourcis clavier"
+                            text: I18n.t("Raccourcis clavier")
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize + 5
                             font.weight: Font.DemiBold
                         }
                         Text {
-                            text: "Super = touche Windows · Échap pour fermer"
+                            text: I18n.t("Super = touche Windows · Échap pour fermer")
                             color: Theme.fgDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 2
@@ -241,7 +242,7 @@ PanelWindow {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: search.text === ""
-                            text: "Rechercher un raccourci…"
+                            text: I18n.t("Rechercher un raccourci…")
                             color: Theme.fgDim
                             font: search.font
                         }
@@ -419,7 +420,7 @@ PanelWindow {
                 visible: win.filtered.length === 0 && win.categories.length > 0
                 width: parent.width - 48
                 horizontalAlignment: Text.AlignHCenter
-                text: "Aucun raccourci ne correspond à « " + win.query + " »"
+                text: I18n.t("Aucun raccourci ne correspond à « ") + win.query + " »"
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize

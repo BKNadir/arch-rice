@@ -89,7 +89,7 @@ Singleton {
     readonly property bool active: (player !== null && (playing || (player.trackTitle ?? "") !== "")) || fallbackActive
 
     readonly property string title: player ? (player.trackTitle || player.identity || "Lecture") : fallbackApp
-    readonly property string artist: player ? (player.trackArtist ?? "") : "Lecture audio"
+    readonly property string artist: player ? (player.trackArtist ?? "") : I18n.t("Lecture audio")
     readonly property string artUrl: player?.trackArtUrl ?? ""
     readonly property string source: player ? (player.identity ?? "") : fallbackApp
 

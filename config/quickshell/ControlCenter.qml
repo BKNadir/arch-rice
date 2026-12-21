@@ -197,7 +197,8 @@ PanelWindow {
                     }
                     Text {
                         id: navIcon
-                        x: 14
+                        anchors.left: parent.left
+                        anchors.leftMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         text: item.modelData.icon
                         color: item.current ? Theme.accent : Theme.fg

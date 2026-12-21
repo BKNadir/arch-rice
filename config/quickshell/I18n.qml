@@ -57,4 +57,18 @@ Singleton {
         if (args) for (let i = 0; i < args.length; i++) r = r.split("%" + (i + 1)).join(String(args[i]));
         return r;
     }
+
+    // Hyprland bind description "Category|Text[|key hints]": lookup the full string first
+    // (dictionaries store it whole), then fall back to translating the parts separately.
+    function parts(desc: string): var {
+        const tr = t(desc);
+        const p = desc.split("|");
+        const cat = p.length > 1 ? p[0] : "Divers";
+        const text = p.length > 1 ? p[1] : p[0];
+        if (tr !== desc && tr.includes("|")) {
+            const q = tr.split("|");
+            return { cat: q[0], text: q.length > 1 ? q[1] : text };
+        }
+        return { cat: t(cat), text: t(text) };
+    }
 }

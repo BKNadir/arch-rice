@@ -9,6 +9,7 @@ réfraction, animations à ressort.
 | Dossier | Rôle |
 |---|---|
 | `config/quickshell` | Toute l'interface : barre, lanceur, menus, notifications, verrouillage, réglages |
+| `config/quickshell/i18n` | Dictionnaires de traduction de l'interface (`<langue>.json`, le texte français sert de clé) |
 | `config/hypr` | `hyprland.lua` + `qs-settings.lua` (généré par le panneau Réglages) |
 | `config/kitty`, `zshrc`, `bashrc`, `ohmyposh`, `fastfetch`, `nvim`, `vim` | Terminal et shell |
 | `config/gtk-3.0`, `gtk-4.0`, `qt6ct` | Thèmes des applications |
@@ -66,6 +67,25 @@ les applications personnelles s'installent à part.
   (liquides / rapides / aucune), effet verre, fenêtres élastiques, espacements, options de la barre,
   **mode OLED** (noir pur, décalage anti-marquage, fond noir, assombrissement des fenêtres inactives).
   Enregistrés dans `config/quickshell/settings.json`.
+- **Centre de contrôle** (`Super + I`, icône dédiée dans la barre, bouton dans chaque menu,
+  entrée du lanceur, ou `qs ipc call control open <page>`) : grande fenêtre en verre avec
+  catégories latérales et recherche dans tous les réglages. Réseau et Internet (Wi-Fi, Ethernet,
+  VPN, mode avion, détails de connexion), Bluetooth, Son, Écran (luminosité, résolution,
+  éclairage nocturne via `hyprsunset`, veille), Fond d'écran & Apparence (thème, galerie
+  `~/wallpaper`, icônes, curseur, police), Notifications, Énergie & Batterie, Clavier/souris/tactile,
+  Tablette, Applications par défaut et au démarrage, Région & langue, Date & heure, Comptes &
+  sécurité (mot de passe, verrouillage, pare-feu), Stockage, Mises à jour (pacman, AUR, Flatpak),
+  Confidentialité, Raccourcis clavier, Accessibilité, et Système / À propos.
+- **Zone de notification** : icônes des applications d'arrière-plan dans la barre, tiroir
+  déroulant pour les icônes cachées (clic du milieu), ordre réorganisable — dans la barre et
+  dans le centre de contrôle (Barre → Zone de notification).
+- **Interface traduite** (`config/quickshell/I18n.qml`) : 27 langues, choisies dans le centre de
+  contrôle (Région & langue) ou automatiques depuis `LANG`, changement immédiat sans redémarrage.
+  Le français est la langue source : `I18n.t("texte français")` consulte
+  `config/quickshell/i18n/<langue>.json`. Arabe et hébreu passent l'interface en droite-à-gauche.
+  La fenêtre d'aide et le centre de contrôle traduisent aussi les descriptions des raccourcis
+  (`Catégorie|Texte`) de `hyprland.lua`. Le clavier tactile suit la langue : AZERTY (fr),
+  QWERTZ (de), QWERTY (autres), rangées natives en cyrillique, grec, hébreu et arabe.
 - Lanceur d'applications, historique du presse-papiers, notifications, OSD du volume,
   écran de verrouillage (PAM), agent polkit, gestion de l'inactivité, fond d'écran (`~/wallpaper`).
 
@@ -107,7 +127,8 @@ qs ipc call tablet calibrate         # assistant d'étalonnage
 | `Super + D` | Lanceur |
 | `Super + V` | Presse-papiers |
 | `Super + N` | Menu Wi-Fi |
-| `Super + I` | Réglages de l'interface |
+| `Super + I` | **Centre de contrôle (tous les réglages)** |
+| `Super + Shift + I` | Réglages rapides de l'interface |
 | `Super + L` | Verrouiller |
 | `Super + Ctrl + Q` | Menu d'alimentation |
 | `Super + Shift + W` | Fond d'écran au hasard |
@@ -119,6 +140,8 @@ qs ipc call tablet calibrate         # assistant d'étalonnage
 
 ```sh
 qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
+qs ipc call control toggle
+qs ipc call control open reseau    # bluetooth | son | ecran | apparence … (voir ControlCenter.qml)
 qs ipc call launcher toggle | clipboard
 qs ipc call help toggle
 qs ipc call settings open oled      # apparence | animations | fenetres | barre | oled

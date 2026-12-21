@@ -52,13 +52,13 @@ Column {
     function nodeName(n): string {
         const p = n.properties ?? {};
         const nick = p["node.nick"] || n.nickname || "";
-        const pretty = { "Speaker": "Haut-parleurs", "Headphones": "Casque", "Mic": "Microphone" };
+        const pretty = { "Speaker": I18n.t("Haut-parleurs"), "Headphones": I18n.t("Casque"), "Mic": I18n.t("Microphone") };
         if (nick !== "") return pretty[nick] ?? nick;
-        return p["device.profile.description"] || n.description || n.name || "Inconnu";
+        return p["device.profile.description"] || n.description || n.name || I18n.t("Inconnu");
     }
     function appName(n): string {
         const p = n.properties ?? {};
-        return p["application.name"] || p["media.name"] || n.name || "Application";
+        return p["application.name"] || p["media.name"] || n.name || I18n.t("Application");
     }
     function volIcon(n): string {
         const v = n?.audio?.volume ?? 0;
@@ -113,10 +113,10 @@ Column {
         font.capitalization: Font.AllUppercase
     }
 
-    PanelHeader { icon: "󰕾"; title: "Son"; controlPage: "son"; embedded: root.embedded }
+    PanelHeader { icon: "󰕾"; title: I18n.t("Son"); controlPage: "son"; embedded: root.embedded }
 
     // ---- Sortie ----
-    SectionTitle { text: "Sortie" }
+    SectionTitle { text: I18n.t("Sortie") }
     VolumeLine { node: root.sink; icon: root.volIcon(root.sink) }
 
     Repeater {
@@ -133,7 +133,7 @@ Column {
     }
 
     // ---- Entrée ----
-    SectionTitle { text: "Microphone"; visible: root.source !== null }
+    SectionTitle { text: I18n.t("Microphone"); visible: root.source !== null }
     VolumeLine {
         visible: root.source !== null
         node: root.source
@@ -154,7 +154,7 @@ Column {
     }
 
     // ---- Applications ----
-    SectionTitle { text: "Applications"; visible: root.streams.length > 0 }
+    SectionTitle { text: I18n.t("Applications"); visible: root.streams.length > 0 }
 
     Repeater {
         model: root.streams

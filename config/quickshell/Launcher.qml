@@ -146,7 +146,7 @@ PanelWindow {
                     Text {
                         anchors.fill: parent
                         visible: search.text === ""
-                        text: win.clipMode ? "Rechercher dans le presse-papiers…" : "Rechercher une application…"
+                        text: win.clipMode ? I18n.t("Rechercher dans le presse-papiers…") : I18n.t("Rechercher une application…")
                         color: Theme.fgDim
                         font: search.font
                     }
