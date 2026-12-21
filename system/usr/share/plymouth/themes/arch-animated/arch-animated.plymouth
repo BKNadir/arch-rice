@@ -1,0 +1,62 @@
+[Plymouth Theme]
+Name=Arch Animated
+Description=Arch Linux logo with orbiting liquid dots
+ModuleName=two-step
+
+[two-step]
+Font=Fira Sans 12
+TitleFont=Fira Sans Light 30
+MonospaceFont=FiraCode Nerd Font 11
+ImageDir=/usr/share/plymouth/themes/arch-animated
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.382
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.382
+HorizontalAlignment=.5
+VerticalAlignment=.5
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.61
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x07080f
+BackgroundEndColor=0x07080f
+ProgressBarBackgroundColor=0x2a2f45
+ProgressBarForegroundColor=0x8ab4ff
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Installing Updates...
+SubTitle=Do not turn off your computer
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Upgrading System...
+SubTitle=Do not turn off your computer
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Upgrading Firmware...
+SubTitle=Do not turn off your computer
+
+[system-reset]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Resetting System...
+SubTitle=Do not turn off your computer

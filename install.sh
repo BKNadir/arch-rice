@@ -95,6 +95,23 @@ install_system() {
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter/i18n
 
+    info "Écran de démarrage Plymouth (logo Arch animé)"
+    sudo install -d -m755 /usr/share/plymouth/themes/arch-animated
+    sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
+    sudo install -Dm644 "$DOT/system/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
+    if [ -f /etc/mkinitcpio.conf ] && ! grep -qE '^[[:space:]]*HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
+        sudo sed -i -E 's/^(HOOKS=\(.*)\budev\b/\1udev plymouth/' /etc/mkinitcpio.conf
+    fi
+    if [ -f /etc/default/grub ] && ! grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*\bsplash\b' /etc/default/grub; then
+        sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=")([^"]*)"/\1\2 splash"/' /etc/default/grub
+    fi
+    if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then
+        sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null
+    fi
+    if command -v mkinitcpio >/dev/null; then
+        sudo mkinitcpio -P
+    fi
+
     info "Mode tablette : interrupteur « écran replié » lisible par la session"
     sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
     sudo udevadm control --reload && sudo udevadm trigger

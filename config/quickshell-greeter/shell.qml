@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import Quickshell.Services.Greetd
 
 // Entry point of the arch-rice session manager (greeter).
@@ -36,19 +37,21 @@ ShellRoot {
         }
     }
 
-    // Real greeter: a regular toplevel window covering the whole output.
-    // (cage has no wlr-layer-shell, so a layer surface would not be mapped.)
-    // Its size follows the screen explicitly: relying on cage to maximize it left a
-    // small 1280x800 window in the middle of large (4K) outputs.
-    FloatingWindow {
+    // Real greeter: fullscreen overlay layer surface, no window at all.
+    // Under greetd the greeter runs inside a minimal Hyprland session (hyprland.lua),
+    // which provides wlr-layer-shell and the display scale: the surface covers every
+    // output edge to edge, with no border, decoration or white frame around it.
+    PanelWindow {
         id: liveWin
         visible: GreeterInfo.live
-        title: "arch-rice — gestionnaire de session"
         readonly property var scr: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
         screen: scr
-        implicitWidth: scr ? scr.width : 1280
-        implicitHeight: scr ? scr.height : 800
+        anchors { top: true; bottom: true; left: true; right: true }
         color: "#07080f"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.namespace: "arch-rice-greeter"
 
         Loader {
             anchors.fill: parent

@@ -6,7 +6,7 @@ xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
 quickshell
 greetd
-cage
+plymouth
 greetd-tuigreet
 kitty
 pipewire
