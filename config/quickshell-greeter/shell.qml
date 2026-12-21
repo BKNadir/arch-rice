@@ -1,14 +1,14 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Services.Greetd
 
 // Entry point of the arch-rice session manager (greeter).
 // Preview in the current session (floating window, simulated sign-in):
 //   qs -p ~/dotfiles/config/quickshell-greeter
 // or the helper: ~/.local/bin/qs-greeter-demo
-// Under greetd it runs fullscreen and authenticates through Quickshell.Services.Greetd.
+// Under greetd it runs inside cage (kiosk compositor), which fullscreens the window,
+// and authenticates through Quickshell.Services.Greetd.
 ShellRoot {
     Component {
         id: previewGreeter
@@ -36,16 +36,15 @@ ShellRoot {
         }
     }
 
-    // Real greeter: fullscreen layer surface with exclusive keyboard focus
-    PanelWindow {
+    // Real greeter: a regular toplevel window, maximized and fullscreened by cage.
+    // (cage has no wlr-layer-shell, so a layer surface would not be mapped.)
+    FloatingWindow {
         id: liveWin
         visible: GreeterInfo.live
-        anchors { top: true; bottom: true; left: true; right: true }
+        title: "arch-rice — gestionnaire de session"
+        implicitWidth: 1280
+        implicitHeight: 800
         color: "#07080f"
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GreeterInfo.live ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        WlrLayershell.namespace: "arch-rice-greeter"
 
         Loader {
             anchors.fill: parent

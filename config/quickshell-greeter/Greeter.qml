@@ -1231,7 +1231,9 @@ FocusScope {
                     font.weight: Font.DemiBold
                 }
                 Text {
-                    text: Sessions.list.length + " " + I18n.t("Session").toLowerCase()
+                    text: Sessions.list.length === 1
+                        ? I18n.t("%1 session", [1])
+                        : I18n.t("%1 sessions", [Sessions.list.length])
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 2
@@ -1754,6 +1756,26 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // qs ipc call -i <instance> greeter pickSession | pickLanguage | power suspend|reboot|poweroff
+    //   | keyboard | selectSession <id> | close
+    IpcHandler {
+        target: "greeter"
+        function pickSession(): void { root.openSessions(); }
+        function pickLanguage(): void { root.openLanguages(); }
+        function keyboard(): void { root.oskOpen = !root.oskOpen; }
+        function power(action: string): void {
+            if (action === "suspend" || action === "reboot" || action === "poweroff") {
+                root.pendingPower = action;
+                overlayFocus.forceActiveFocus();
+            }
+        }
+        function selectSession(id: string): void {
+            const i = Sessions.list.findIndex(s => s.id === id);
+            if (i >= 0) Sessions.select(i);
+        }
+        function close(): void { root.closeModal(); }
     }
 
     // ───────────── On-screen keyboard (tablet mode) ─────────────

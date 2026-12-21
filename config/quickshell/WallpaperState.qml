@@ -15,6 +15,7 @@ Singleton {
     function set(p: string): void {
         root.path = p;
         store.setText(p);
+        GreeterSync.schedule();
     }
 
     function random(): void {
@@ -25,7 +26,7 @@ Singleton {
         id: store
         path: Quickshell.statePath("wallpaper.txt")
         printErrors: false
-        onLoaded: root.path = text().trim()
+        onLoaded: { root.path = text().trim(); GreeterSync.schedule(); }
         onLoadFailed: root.random()
     }
 

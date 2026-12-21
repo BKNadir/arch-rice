@@ -2,5 +2,6 @@
 vt = 1
 
 [default_session]
-command = "tuigreet --time --remember --asterisks --cmd start-hyprland"
+# Quickshell session manager (cage + Quickshell), with tuigreet as automatic fallback.
+command = "/usr/local/bin/arch-rice-greeter"
 user = "greeter"

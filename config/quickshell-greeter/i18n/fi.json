@@ -1,0 +1,22 @@
+{
+    "%1 session": "%1 istunto",
+    "%1 sessions": "%1 istuntoa",
+    "Action simulée (mode démo)": "Simuloitu toiminto (demotila)",
+    "Afficher le mot de passe": "Näytä salasana",
+    "Aperçu · mode démo": "Esikatselu · demotila",
+    "Aucune session trouvée": "Istuntoa ei löytynyt",
+    "Autre compte": "Toinen tili",
+    "Choisir une session": "Valitse istunto",
+    "Commande envoyée à greetd": "greetd:lle lähetetty komento",
+    "Confirmer": "Vahvista",
+    "Connexion simulée": "Simuloitu kirjautuminen",
+    "Langue": "Kieli",
+    "Masquer le mot de passe": "Piilota salasana",
+    "Mode démo : aucune session ne sera lancée": "Demotila: istuntoa ei käynnistetä",
+    "Nom d'utilisateur": "Käyttäjätunnus",
+    "Retour": "Takaisin",
+    "Saisis ton mot de passe": "Syötä salasanasi",
+    "Se connecter": "Kirjaudu sisään",
+    "Session": "Istunto",
+    "Utilisateur": "Käyttäjä"
+}

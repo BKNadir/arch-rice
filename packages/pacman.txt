@@ -6,6 +6,7 @@ xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
 quickshell
 greetd
+cage
 greetd-tuigreet
 kitty
 pipewire
@@ -21,6 +22,7 @@ power-profiles-daemon
 polkit
 gnome-keyring
 xdg-user-dirs
+xdg-utils
 brightnessctl
 playerctl
 cliphist

@@ -7,7 +7,8 @@ import Quickshell.Io
 //   I18n.t("Se connecter")            -> "Sign in" in English
 //   I18n.t("%1 résultats", [n])       -> replaces %1, %2…
 // Dictionaries: local i18n/<lang>.json first (greeter-specific strings), then the
-// DE's dictionaries in ~/.config/quickshell/i18n/<lang>.json while running in preview.
+// DE's dictionaries: read live in preview from ~/.config/quickshell/i18n/, and under greetd
+// from /var/lib/arch-rice-greeter/i18n/ (copied by arch-rice-greeter-sync).
 Singleton {
     id: root
 
@@ -43,7 +44,7 @@ Singleton {
     readonly property bool rtl: languages.find(x => x.code === lang)?.rtl ?? false
     readonly property string locale: ({ zh: "zh_CN", nb: "nb_NO", pt: "pt_PT", en: "en_GB" })[lang] ?? lang
 
-    property var base: ({})     // DE dictionaries (preview only)
+    property var base: ({})     // DE dictionaries
     property var extra: ({})    // greeter-specific strings
 
     function parse(text: string): var {
@@ -65,8 +66,12 @@ Singleton {
         id: baseFile
         path: {
             if (root.lang === "fr") return "";
-            if (Quickshell.env("QS_GREETER_LIVE") === "1") return "";
-            return (Quickshell.env("HOME") || "") + "/.config/quickshell/i18n/" + root.lang + ".json";
+            const name = "i18n/" + root.lang + ".json";
+            if (Quickshell.env("QS_GREETER_LIVE") === "1") {
+                const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/arch-rice-greeter";
+                return dir + "/" + name;
+            }
+            return (Quickshell.env("HOME") || "") + "/.config/quickshell/" + name;
         }
         watchChanges: true
         printErrors: false
@@ -75,8 +80,6 @@ Singleton {
         onLoadFailed: root.base = {}
         onPathChanged: if (path === "") root.base = {}
     }
-
-    Component.onCompleted: console.log("GREETER-DEBUG lang=" + lang + " envLANG=" + Quickshell.env("LANG") + " lc=" + Quickshell.env("LC_MESSAGES") + " setting=" + Settings.data.language)
 
     function t(s: string, args: var): string {
         let r = s;

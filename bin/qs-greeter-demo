@@ -4,7 +4,7 @@
 #   qs-greeter-demo                 only the sessions really installed
 #   qs-greeter-demo --with-samples  also shows sample KDE / GNOME / Xfce entries
 #                                   (fixtures only, nothing is installed)
-dir="$(dirname "$(readlink -f "$0")")/../config/quickshell-greeter"
+dir="$(readlink -f "$(dirname "$(readlink -f "$0")")/../config/quickshell-greeter")"
 if [ "${1:-}" = "--with-samples" ]; then
     export QS_GREETER_SESSIONS_DIR="$dir/examples/sessions"
 fi

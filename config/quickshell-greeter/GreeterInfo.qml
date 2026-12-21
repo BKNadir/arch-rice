@@ -5,12 +5,14 @@ import Quickshell.Io
 import Quickshell.Services.Greetd
 
 // Runtime information for the greeter: user, host name, wallpaper and power actions.
-// In preview mode it reads the live session values; under greetd it will read the files
-// prepared in /var/lib/arch-rice-greeter/.
+// In preview mode it reads the live session values; under greetd it reads the files
+// prepared by arch-rice-greeter-sync in /var/lib/arch-rice-greeter/.
 Singleton {
     id: root
 
-    readonly property bool live: Greetd.available && Quickshell.env("QS_GREETER_DEMO") !== "1"
+    // Live under greetd (GREETD_SOCK is set); QS_GREETER_FORCE_LIVE is a debugging aid.
+    readonly property bool live: (Greetd.available || Quickshell.env("QS_GREETER_FORCE_LIVE") === "1")
+                                 && Quickshell.env("QS_GREETER_DEMO") !== "1"
     property string user: ""
     property string hostname: ""
     property string wallpaper: ""
@@ -32,12 +34,13 @@ Singleton {
         command: ["sh", "-c",
             'set -u\n' +
             'home="${HOME:-/root}"\n' +
+            'dir="${QS_GREETER_STATE_DIR:-/var/lib/arch-rice-greeter}"\n' +
             'live="${QS_GREETER_LIVE:-0}"\n' +
             'if [ "$live" = 1 ]; then\n' +
             '  user=""\n' +
-            '  [ -r /var/lib/arch-rice-greeter/last-user ] && user=$(head -n1 /var/lib/arch-rice-greeter/last-user)\n' +
+            '  [ -r "$dir/last-user" ] && user=$(head -n1 "$dir/last-user")\n' +
             '  wall=""\n' +
-            '  for f in /var/lib/arch-rice-greeter/wallpaper /var/lib/arch-rice-greeter/wallpaper.*; do [ -f "$f" ] && wall="$f" && break; done\n' +
+            '  for f in "$dir/wallpaper" "$dir"/wallpaper.*; do [ -f "$f" ] && wall="$f" && break; done\n' +
             'else\n' +
             '  user=$(id -un 2>/dev/null || true)\n' +
             '  wall=""\n' +

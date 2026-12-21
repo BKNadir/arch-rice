@@ -1,0 +1,53 @@
+#!/bin/sh
+# arch-rice session manager (greeter), started by greetd as the `greeter` user.
+# Runs the Quickshell greeter inside cage (a kiosk Wayland compositor). If the graphical
+# greeter cannot start, falls back to tuigreet so the machine always stays usable.
+
+GREETER_DIR=/usr/share/arch-rice-greeter
+STATE_DIR=/var/lib/arch-rice-greeter
+FALLBACK="tuigreet --time --remember --asterisks --cmd start-hyprland"
+
+rt=""
+cleanup() { [ -n "$rt" ] && rm -rf "$rt"; }
+
+fallback() {
+    cleanup
+    exec $FALLBACK
+}
+
+command -v cage >/dev/null 2>&1 || fallback
+command -v qs >/dev/null 2>&1 || fallback
+[ -r "$GREETER_DIR/shell.qml" ] || fallback
+
+# greetd gives the greeter a minimal environment (HOME=/, no runtime dir): use a private
+# temporary directory for the whole session (home, Wayland socket, caches, IPC).
+rt=$(mktemp -d /tmp/arch-rice-greeter.XXXXXX 2>/dev/null) || fallback
+trap cleanup EXIT INT TERM
+mkdir -p "$rt/home" "$rt/run" "$rt/cache" "$rt/state" "$rt/config"
+chmod 700 "$rt/run"
+
+export HOME="$rt/home"
+export XDG_RUNTIME_DIR="$rt/run"
+export XDG_CACHE_HOME="$rt/cache"
+export XDG_STATE_HOME="$rt/state"
+export XDG_CONFIG_HOME="$rt/config"
+export QS_GREETER_LIVE=1
+export QS_GREETER_STATE_DIR="$STATE_DIR"
+
+# System language from locale.conf: greetd does not pass LANG to the greeter
+if [ -r /etc/locale.conf ]; then
+    LANG=""
+    . /etc/locale.conf
+    [ -n "${LANG:-}" ] && export LANG
+fi
+
+# Graphical greeter. If cage or Quickshell dies during startup, fall back to tuigreet.
+cage -s -- qs -p "$GREETER_DIR/shell.qml" &
+pid=$!
+sleep 4
+if kill -0 "$pid" 2>/dev/null; then
+    wait "$pid"
+    exit $?
+fi
+wait "$pid" 2>/dev/null
+fallback

@@ -48,6 +48,6 @@
     "touchpadTap": true,
     "transparency": 0.95,
     "trayHidden": "[]",
-    "trayOrder": "[]",
+    "trayOrder": "[\"chrome_status_icon_1\"]",
     "wobble": true
 }

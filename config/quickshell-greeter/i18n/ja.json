@@ -1,0 +1,22 @@
+{
+    "%1 session": "%1 セッション",
+    "%1 sessions": "%1 セッション",
+    "Action simulée (mode démo)": "シミュレートされた操作（デモモード）",
+    "Afficher le mot de passe": "パスワードを表示",
+    "Aperçu · mode démo": "プレビュー · デモモード",
+    "Aucune session trouvée": "セッションが見つかりません",
+    "Autre compte": "別のアカウント",
+    "Choisir une session": "セッションを選択",
+    "Commande envoyée à greetd": "greetd に送信されたコマンド",
+    "Confirmer": "確認",
+    "Connexion simulée": "シミュレートされたサインイン",
+    "Langue": "言語",
+    "Masquer le mot de passe": "パスワードを隠す",
+    "Mode démo : aucune session ne sera lancée": "デモモード：セッションは起動されません",
+    "Nom d'utilisateur": "ユーザー名",
+    "Retour": "戻る",
+    "Saisis ton mot de passe": "パスワードを入力してください",
+    "Se connecter": "サインイン",
+    "Session": "セッション",
+    "Utilisateur": "ユーザー"
+}

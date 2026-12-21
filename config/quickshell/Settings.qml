@@ -28,7 +28,7 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onAdapterUpdated: { writeAdapter(); hyprExport.restart(); }
+        onAdapterUpdated: { writeAdapter(); hyprExport.restart(); GreeterSync.schedule(); }
         onLoadFailed: writeAdapter()
 
         JsonAdapter {
@@ -191,6 +191,8 @@ Singleton {
         }
         function get(key: string): string { return JSON.stringify(adapter[key]); }
     }
+
+    Component.onCompleted: GreeterSync.schedule()
 
     function reset(): void {
         adapter.accent = "bleu";

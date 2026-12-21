@@ -65,13 +65,28 @@ install_packages() {
 }
 
 install_system() {
-    info "Écran de connexion greetd + tuigreet"
+    info "Gestionnaire de session (greeter Quickshell) et écran de connexion greetd"
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
+    sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter" /usr/local/bin/arch-rice-greeter
+    # Greeter files, outside $HOME so the `greeter` user can read them
+    sudo rm -rf /usr/share/arch-rice-greeter
+    sudo install -d -m755 /usr/share/arch-rice-greeter
+    sudo cp -r "$DOT/config/quickshell-greeter/." /usr/share/arch-rice-greeter/
+    sudo chown -R root:root /usr/share/arch-rice-greeter
+    sudo chmod -R u=rwX,go=rX /usr/share/arch-rice-greeter
+    # Appearance shared with the greeter: written by the DE (this user), read by `greeter`
+    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter
+    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter/i18n
+
     info "Mode tablette : interrupteur « écran replié » lisible par la session"
     sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
     sudo udevadm control --reload && sudo udevadm trigger
     sudo systemctl disable sddm gdm lightdm 2>/dev/null || true
     sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
+
+    info "Thème, fond d'écran et traductions du gestionnaire de session"
+    "$DOT/bin/arch-rice-greeter-sync" || true
+    printf '%s\n' "$USER" > /var/lib/arch-rice-greeter/last-user 2>/dev/null || true
 }
 
 install_user() {
@@ -92,6 +107,9 @@ install_user() {
             \( -size 3840x2160 radial-gradient:'#7aa2ff66'-'#00000000' \) -compose screen -composite \
             "$wall/arch-rice.png"
     fi
+
+    info "Synchronisation du thème pour le gestionnaire de session"
+    "$DOT/bin/arch-rice-greeter-sync" || true
 }
 
 if [ "${1:-}" = "--links" ]; then
@@ -101,6 +119,6 @@ else
     install_links
     install_system
     install_user
-    info "Terminé. Redémarre : connexion avec greetd, puis Hyprland démarre avec l'interface Quickshell."
+    info "Terminé. Redémarre : le gestionnaire de session Quickshell s'affiche, puis Hyprland démarre avec l'interface Quickshell."
     info "Raccourcis : Super + H. Réglages : clic sur l'icône des réglages dans la barre."
 fi
