@@ -49,9 +49,45 @@ install_links() {
     done
 }
 
+# Quickshell affiche un avertissement (et peut planter) si son binaire a été compilé contre une
+# autre version de Qt que celle installée : on le reconstruit alors localement avec le PKGBUILD
+# du dépôt (packages/quickshell/PKGBUILD, pkgrel 1.1).
+rebuild_quickshell_if_needed() {
+    local built qt
+    built="$(strings /usr/bin/quickshell 2>/dev/null | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+    qt="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}' | cut -d- -f1 || true)"
+    if [ -z "$built" ] || [ -z "$qt" ] || [ "$built" = "$qt" ]; then
+        return
+    fi
+    warn "Quickshell est compilé pour Qt $built mais Qt $qt est installé : reconstruction locale"
+    sudo pacman -S --needed --noconfirm cmake ninja cli11 qt6-shadertools spirv-tools \
+        vulkan-headers wayland-protocols
+    local tmp; tmp="$(mktemp -d)"
+    cp "$DOT/packages/quickshell/PKGBUILD" "$tmp/"
+    (cd "$tmp" && makepkg --noconfirm)
+    sudo pacman -U --noconfirm "$tmp"/quickshell-*.pkg.tar.zst
+    rm -rf "$tmp"
+}
+
 install_packages() {
-    info "Mise à jour et installation des paquets officiels"
-    grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt" | sudo pacman -Syu --needed -
+    info "Mise à jour du système"
+    sudo pacman -Syu
+
+    info "Installation des paquets officiels"
+    local pkgs=() p local_v repo_v
+    while read -r p; do
+        [ -z "$p" ] && continue
+        if pacman -Q "$p" >/dev/null 2>&1; then
+            local_v="$(pacman -Q "$p" | awk '{print $2}')"
+            repo_v="$(pacman -Si "$p" 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')"
+            if [ -n "$repo_v" ] && [ "$(vercmp "$local_v" "$repo_v")" -gt 0 ]; then
+                warn "$p $local_v est plus récent que le dépôt ($repo_v) : conservé"
+                continue
+            fi
+        fi
+        pkgs+=("$p")
+    done < <(grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt")
+    printf '%s\n' "${pkgs[@]}" | sudo pacman -S --needed -
 
     if ! command -v yay >/dev/null; then
         info "Installation de yay"
@@ -116,6 +152,7 @@ if [ "${1:-}" = "--links" ]; then
     install_links
 else
     install_packages
+    rebuild_quickshell_if_needed
     install_links
     install_system
     install_user
