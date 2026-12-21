@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Launches the XDG autostart entries (~/.config/autostart, /etc/xdg/autostart) at Hyprland start,
+# like a full desktop environment would. Entries with Hidden=true are skipped, as well as
+# entries limited to other desktops (OnlyShowIn / NotShowIn) and those whose TryExec is missing.
+# User entries override system entries with the same file name.
+set -u
+declare -A seen=()
+for dir in "${XDG_CONFIG_HOME:-$HOME/.config}/autostart" /etc/xdg/autostart; do
+    [ -d "$dir" ] || continue
+    for f in "$dir"/*.desktop; do
+        [ -f "$f" ] || continue
+        name=${f##*/}
+        [ -n "${seen[$name]:-}" ] && continue
+        seen[$name]=1
+        get() { sed -n "/^\[Desktop Entry\]/,/^\[/{s/^$1=//p}" "$f" | head -1; }
+        [ "$(get Hidden)" = true ] && continue
+        only=$(get OnlyShowIn); not=$(get NotShowIn)
+        if [ -n "$only" ] && [[ ";$only" != *";Hyprland;"* ]]; then continue; fi
+        if [[ ";$not" == *";Hyprland;"* ]]; then continue; fi
+        try=$(get TryExec)
+        if [ -n "$try" ] && ! command -v "$try" >/dev/null; then continue; fi
+        gio launch "$f" >/dev/null 2>&1 &
+    done
+done
+exit 0

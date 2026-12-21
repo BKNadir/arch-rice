@@ -13,6 +13,24 @@ local files   = "nautilus"
 local function qs(args) return hl.dsp.exec_cmd("qs ipc call " .. args) end
 
 -- ---------------------------------------------------------------------
+--  Réglages du DE (générés par Quickshell : Réglages / Centre de contrôle)
+-- ---------------------------------------------------------------------
+local ui = {
+    accent = "8ab4ff", accent2 = "c4a7ff", glass = true, wobble = false,
+    gaps = 8, rounding = 14, animations = "liquide", oled = false, dim_inactive = false,
+    kb_layout = "be", kb_variant = "", repeat_rate = 25, repeat_delay = 600, numlock = true,
+    tap = true, natural_scroll = false, dwt = true, touchpad_speed = 0,
+    mouse_speed = 0, mouse_accel = "adaptive", mouse_natural = false,
+    display_mode = "1920x1080", display_scale = 1, cursor_size = 24, cursor_theme = "Bibata-Modern-Ice",
+}
+do
+    local ok, loaded = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-settings.lua")
+    if ok and type(loaded) == "table" then
+        for k, v in pairs(loaded) do ui[k] = v end
+    end
+end
+
+-- ---------------------------------------------------------------------
 --  Écran
 -- ---------------------------------------------------------------------
 hl.monitor({
@@ -28,7 +46,7 @@ hl.monitor({
 --  Quickshell (Tablet.qml) appelle qs_tablet({ transform = 0..3, inputs_off = bool }) via
 --  `hyprctl eval` et enregistre l'état dans qs-tablet-state.lua, relu ici au rechargement.
 -- ---------------------------------------------------------------------
-local internal = { output = "eDP-1", mode = "1920x1080", position = "0x0", scale = 1 }
+local internal = { output = "eDP-1", mode = ui.display_mode, position = "0x0", scale = ui.display_scale }
 local builtin_inputs = { "at-translated-set-2-keyboard", "asue140a:00-04f3:3134-touchpad",
                          "asue140a:00-04f3:3134-mouse", "asue140a:00-04f3:3134-keyboard" }
 
@@ -41,7 +59,9 @@ function qs_tablet(st)
         tablet      = { output = internal.output, transform = t },
     } })
     for _, name in ipairs(builtin_inputs) do
-        hl.device({ name = name, enabled = not st.inputs_off })
+        local dev = { name = name, enabled = not st.inputs_off }
+        if name:find("touchpad", 1, true) then dev.sensitivity = ui.touchpad_speed end
+        hl.device(dev)
     end
 end
 
@@ -53,10 +73,10 @@ end
 -- ---------------------------------------------------------------------
 --  Environnement
 -- ---------------------------------------------------------------------
-hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Ice")
-hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("XCURSOR_THEME", ui.cursor_theme)
+hl.env("XCURSOR_SIZE", tostring(ui.cursor_size))
+hl.env("HYPRCURSOR_THEME", ui.cursor_theme)
+hl.env("HYPRCURSOR_SIZE", tostring(ui.cursor_size))
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
@@ -71,24 +91,11 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd("qs")
-    hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- agent d'appairage Bluetooth
+    hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
+    hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
-
--- ---------------------------------------------------------------------
---  Réglages de l'interface (générés par le panneau « Réglages » de Quickshell)
--- ---------------------------------------------------------------------
-local ui = {
-    accent = "8ab4ff", accent2 = "c4a7ff", glass = true, wobble = false,
-    gaps = 8, rounding = 14, animations = "liquide", oled = false, dim_inactive = false,
-}
-do
-    local ok, loaded = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-settings.lua")
-    if ok and type(loaded) == "table" then
-        for k, v in pairs(loaded) do ui[k] = v end
-    end
-end
 
 -- ---------------------------------------------------------------------
 --  Apparence
@@ -157,11 +164,20 @@ hl.config({
     },
 
     input = {
-        kb_layout = "be",
-        numlock_by_default = true,
+        kb_layout = ui.kb_layout,
+        kb_variant = ui.kb_variant,
+        repeat_rate = ui.repeat_rate,
+        repeat_delay = ui.repeat_delay,
+        numlock_by_default = ui.numlock,
         follow_mouse = 1,
-        sensitivity = 0,
-        touchpad = { natural_scroll = false },
+        sensitivity = ui.mouse_speed,
+        accel_profile = ui.mouse_accel,
+        natural_scroll = ui.mouse_natural,
+        touchpad = {
+            natural_scroll = ui.natural_scroll,
+            tap_to_click = ui.tap,
+            disable_while_typing = ui.dwt,
+        },
     },
     -- Écran tactile : glisser à 3 doigts change de workspace
     gestures = { workspace_swipe_touch = true },
@@ -191,7 +207,7 @@ hl.animation({ leaf = "layers",     enabled = true, speed = 2, bezier = "smooth"
 -- Flou « verre » derrière les surfaces Quickshell (zones transparentes ignorées)
 hl.layer_rule({
     name  = "qs-glass",
-    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help|osk)$" },
+    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help|osk|control)$" },
     blur  = not ui.oled,
     ignore_alpha = 0.05,
 })
@@ -226,7 +242,8 @@ hl.bind(mod .. " + CTRL + RETURN",   qs("launcher toggle"))
 hl.bind(mod .. " + V",               qs("launcher clipboard"),    d("Interface|Historique du presse-papiers"))
 hl.bind(mod .. " + H",               qs("help toggle"),           d("Interface|Aide : raccourcis clavier"))
 hl.bind(mod .. " + N",               qs("panel toggle wifi"),     d("Interface|Menu Wi-Fi"))
-hl.bind(mod .. " + I",               qs("panel toggle settings"), d("Interface|Réglages de l'interface"))
+hl.bind(mod .. " + I",               qs("control toggle"),        d("Interface|Centre de contrôle (tous les réglages)"))
+hl.bind(mod .. " + SHIFT + I",       qs("panel toggle settings"), d("Interface|Réglages rapides de l'interface"))
 hl.bind(mod .. " + SHIFT + W",       qs("wallpaper random"),      d("Interface|Fond d'écran au hasard"))
 hl.bind(mod .. " + L",               qs("lock lock"),             d("Interface|Verrouiller la session"))
 hl.bind(mod .. " + CTRL + Q",        qs("power toggle"),          d("Interface|Menu d'alimentation"))

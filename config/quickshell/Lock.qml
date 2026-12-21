@@ -79,7 +79,7 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDateTime(clock.date, "HH:mm")
+                    text: Qt.formatDateTime(clock.date, Settings.data.clock24h ? "HH:mm" : "h:mm AP")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: 96
@@ -88,7 +88,7 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: clock.date.toLocaleString(Qt.locale(), "dddd d MMMM")
+                    text: clock.date.toLocaleString(Qt.locale(I18n.locale), "dddd d MMMM")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: 20

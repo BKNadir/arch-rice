@@ -6,6 +6,7 @@ import Quickshell.Services.Pipewire
 // Menu Son : volume de sortie / entrée, choix des périphériques, volume par application.
 Column {
     id: root
+    property bool embedded: false   // affiché dans le centre de contrôle
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
@@ -112,7 +113,7 @@ Column {
         font.capitalization: Font.AllUppercase
     }
 
-    PanelHeader { icon: "󰕾"; title: "Son" }
+    PanelHeader { icon: "󰕾"; title: "Son"; controlPage: "son"; embedded: root.embedded }
 
     // ---- Sortie ----
     SectionTitle { text: "Sortie" }

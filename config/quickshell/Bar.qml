@@ -200,7 +200,7 @@ PanelWindow {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: clock.date.toLocaleString(Qt.locale(), Settings.data.clockSeconds ? "HH:mm:ss" : "HH:mm")
+                text: clock.date.toLocaleString(Qt.locale(I18n.locale), (Settings.data.clock24h ? "HH:mm" : "h:mm") + (Settings.data.clockSeconds ? ":ss" : "") + (Settings.data.clock24h ? "" : " AP"))
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 1
@@ -266,38 +266,10 @@ PanelWindow {
             anchors.rightMargin: 6
             spacing: 2
 
-            // Tray
-            Repeater {
-                model: SystemTray.items
-
-                delegate: MouseArea {
-                    id: trayItem
-                    required property var modelData
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: Math.round(28 * Theme.ts)
-                    implicitHeight: Math.round(28 * Theme.ts)
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: Qt.PointingHandCursor
-
-                    onClicked: mouse => {
-                        if ((mouse.button === Qt.RightButton || modelData.onlyMenu) && modelData.hasMenu) {
-                            const p = trayItem.mapToItem(null, 0, trayItem.height + 8);
-                            modelData.display(bar, p.x, p.y);
-                        } else {
-                            modelData.activate();
-                        }
-                    }
-
-                    IconImage {
-                        anchors.centerIn: parent
-                        implicitSize: Math.round(16 * Theme.ts)
-                        source: trayItem.modelData.icon
-                        scale: trayItem.containsMouse ? 1.15 : 1
-                        Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
-                    }
-                }
+            // Tray : réorganisable, icônes cachables dans un tiroir
+            Tray {
+                anchors.verticalCenter: parent.verticalCenter
+                barWindow: bar
             }
 
             Rectangle {
@@ -343,7 +315,7 @@ PanelWindow {
                     : strength > 0.25 ? "󰤢" : "󰤟"
                 iconColor: (wired || wifi) ? Theme.fg : Theme.fgDim
                 active: ShellState.panel === "wifi"
-                onClicked: ShellState.togglePanel("wifi")
+                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("reseau") : ShellState.togglePanel("wifi")
             }
 
             // Bluetooth
@@ -356,7 +328,7 @@ PanelWindow {
                 icon: !adapter?.enabled ? "󰂲" : connectedCount > 0 ? "󰂱" : "󰂯"
                 iconColor: adapter?.enabled ? Theme.fg : Theme.fgDim
                 active: ShellState.panel === "bluetooth"
-                onClicked: ShellState.togglePanel("bluetooth")
+                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("bluetooth") : ShellState.togglePanel("bluetooth")
             }
 
             // Son
@@ -375,6 +347,8 @@ PanelWindow {
                 onClicked: mouse => {
                     if (mouse.button === Qt.MiddleButton && sink?.audio)
                         sink.audio.muted = !sink.audio.muted;
+                    else if (mouse.button === Qt.RightButton)
+                        ShellState.openControl("son");
                     else
                         ShellState.togglePanel("audio");
                 }
@@ -400,7 +374,15 @@ PanelWindow {
                 iconColor: charging ? Theme.good : pct <= 15 ? Theme.bad : pct <= 30 ? Theme.warn : Theme.fg
                 label: Settings.data.batteryPercent ? Math.round(pct) + "%" : ""
                 active: ShellState.panel === "system"
-                onClicked: ShellState.togglePanel("system")
+                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("energie") : ShellState.togglePanel("system")
+            }
+
+            // Centre de contrôle
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "󰒓"
+                active: ShellState.controlOpen
+                onClicked: ShellState.controlOpen ? (ShellState.controlOpen = false) : ShellState.openControl("")
             }
 
             // Alimentation

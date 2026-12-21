@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Default applications for the DE control center.
+
+  qs-defaults list              JSON: categories with current default and candidate apps
+  qs-defaults set <cat> <id>    make <id>.desktop the default for every MIME type of <cat>
+  qs-defaults apps              JSON: every visible application (for the autostart picker)
+"""
+import configparser
+import json
+import os
+import subprocess
+import sys
+
+CATEGORIES = {
+    "web": ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"],
+    "mail": ["x-scheme-handler/mailto"],
+    "files": ["inode/directory"],
+    "music": ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/aac"],
+    "video": ["video/mp4", "video/x-matroska", "video/webm", "video/x-msvideo", "video/quicktime"],
+    "images": ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"],
+    "pdf": ["application/pdf"],
+    "text": ["text/plain"],
+    "archive": ["application/zip", "application/x-tar", "application/x-7z-compressed"],
+}
+
+
+def app_dirs():
+    home = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+    dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+    seen = []
+    for d in [home] + dirs + [os.path.expanduser("~/.local/share/flatpak/exports/share"),
+                              "/var/lib/flatpak/exports/share"]:
+        p = os.path.join(d, "applications")
+        if os.path.isdir(p) and p not in seen:
+            seen.append(p)
+    return seen
+
+
+def load_apps():
+    apps = {}
+    lang = (os.environ.get("LANG") or "en").split(".")[0]
+    for d in app_dirs():
+        for root, _, files in os.walk(d):
+            for f in files:
+                if not f.endswith(".desktop"):
+                    continue
+                desktop_id = os.path.relpath(os.path.join(root, f), d).replace("/", "-")
+                if desktop_id in apps:
+                    continue  # earlier directories win (user overrides system)
+                cp = configparser.ConfigParser(interpolation=None, strict=False)
+                try:
+                    cp.read(os.path.join(root, f), encoding="utf-8")
+                    e = cp["Desktop Entry"]
+                except Exception:
+                    continue
+                if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true":
+                    continue
+                name = e.get(f"Name[{lang}]") or e.get(f"Name[{lang.split('_')[0]}]") or e.get("Name", desktop_id)
+                apps[desktop_id] = {
+                    "id": desktop_id,
+                    "name": name,
+                    "icon": e.get("Icon", ""),
+                    "mimes": [m for m in e.get("MimeType", "").split(";") if m],
+                    "comment": e.get(f"Comment[{lang.split('_')[0]}]") or e.get("Comment", ""),
+                }
+    return apps
+
+
+def current_default(mime):
+    try:
+        return subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True,
+                              text=True, timeout=5).stdout.strip()
+    except Exception:
+        return ""
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
+    apps = load_apps()
+    if cmd == "list":
+        out = {}
+        for cat, mimes in CATEGORIES.items():
+            cands = [a for a in apps.values() if any(m in a["mimes"] for m in mimes)]
+            cands.sort(key=lambda a: a["name"].lower())
+            out[cat] = {
+                "current": current_default(mimes[0]),
+                "apps": [{"id": a["id"], "name": a["name"], "icon": a["icon"]} for a in cands],
+            }
+        print(json.dumps(out))
+    elif cmd == "set" and len(sys.argv) == 4:
+        cat, app = sys.argv[2], sys.argv[3]
+        mimes = CATEGORIES.get(cat, [])
+        if not mimes or app not in apps:
+            sys.exit(1)
+        subprocess.run(["xdg-mime", "default", app] + mimes, check=False)
+        if cat == "web":
+            subprocess.run(["xdg-settings", "set", "default-web-browser", app], check=False)
+    elif cmd == "apps":
+        print(json.dumps(sorted(({"id": a["id"], "name": a["name"], "comment": a["comment"]} for a in apps.values()),
+                                key=lambda a: a["name"].lower())))
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

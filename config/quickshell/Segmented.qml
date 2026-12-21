@@ -62,7 +62,8 @@ Rectangle {
                     spacing: 1
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: seg.modelData.icon
+                        text: seg.modelData.icon ?? ""
+                        visible: text !== ""
                         color: seg.isCurrent ? Theme.accentInk : Theme.fg
                         font.family: Theme.iconFont
                         font.pixelSize: 15

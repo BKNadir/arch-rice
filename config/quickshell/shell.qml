@@ -36,6 +36,8 @@ ShellRoot {
     Help {}
     Osk {}
     OskHandle {}
+    ControlCenter {}
+    NightLight {}
     Calibration {}
 
     IpcHandler {

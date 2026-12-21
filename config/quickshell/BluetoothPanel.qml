@@ -5,6 +5,7 @@ import Quickshell.Bluetooth
 // Menu Bluetooth : activer/désactiver, recherche, appairage, connexion.
 Column {
     id: root
+    property bool embedded: false   // affiché dans le centre de contrôle
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool enabled: adapter?.enabled ?? false
@@ -66,6 +67,8 @@ Column {
     PanelHeader {
         icon: "󰂯"
         title: "Bluetooth"
+        controlPage: "bluetooth"
+        embedded: root.embedded
         hasToggle: root.adapter !== null
         checked: root.enabled
         onToggled: root.adapter.enabled = !root.adapter.enabled

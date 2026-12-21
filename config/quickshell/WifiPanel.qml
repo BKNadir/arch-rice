@@ -5,6 +5,7 @@ import Quickshell.Networking
 // Menu Wi-Fi : activer/désactiver, liste des réseaux, connexion avec mot de passe.
 Column {
     id: root
+    property bool embedded: false   // affiché dans le centre de contrôle
 
     readonly property var devices: Networking.devices.values
     readonly property var wifiDev: devices.find(d => d.type === DeviceType.Wifi) ?? null
@@ -66,6 +67,8 @@ Column {
     PanelHeader {
         icon: "󰤨"
         title: "Wi-Fi"
+        controlPage: "reseau"
+        embedded: root.embedded
         hasToggle: true
         checked: Networking.wifiEnabled
         onToggled: Networking.wifiEnabled = !Networking.wifiEnabled

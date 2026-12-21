@@ -67,6 +67,51 @@ Singleton {
             property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
             property string rotationCalib: ""      // positions étalonnées (JSON [{x, y, t}]), vide = défaut
             property bool calibrationAsked: false  // assistant déjà proposé automatiquement
+
+            // Langue et horloge
+            property string language: "auto"      // auto (langue du système) | fr | en | …
+            property bool clock24h: true
+
+            // Inactivité (minutes, 0 = jamais)
+            property int idleLock: 10
+            property int idleScreenOff: 11
+            property int idleSuspend: 30
+            property bool lockOnSuspend: true
+
+            // Clavier
+            property string kbLayout: "be"
+            property string kbVariant: ""
+            property int repeatRate: 25            // répétitions par seconde
+            property int repeatDelay: 600          // ms avant répétition
+            property bool numlock: true
+
+            // Pavé tactile et souris
+            property bool touchpadTap: true
+            property bool naturalScroll: false
+            property bool touchpadDwt: true        // désactivé pendant la frappe
+            property real touchpadSpeed: 0         // -1 … 1
+            property real mouseSpeed: 0            // -1 … 1
+            property string mouseAccel: "adaptive" // adaptive | flat
+            property bool mouseNatural: false
+
+            // Écran interne
+            property string displayMode: "1920x1080"
+            property real displayScale: 1
+            property bool nightLight: false
+            property int nightTemp: 4000           // kelvins
+
+            // Notifications
+            property bool notifySound: false
+
+            // Zone de notification : ordre et icônes cachées (listes JSON d'identifiants)
+            property string trayOrder: "[]"
+            property string trayHidden: "[]"
+
+            // Accessibilité et thèmes des applications
+            property int cursorSize: 24
+            property string iconTheme: "Papirus"
+            property string cursorTheme: "Bibata-Modern-Ice"
+            property bool appsDark: true           // applications GTK / Qt en sombre
         }
     }
 
@@ -87,9 +132,29 @@ Singleton {
                 + "    animations = \"" + adapter.animations + "\",\n"
                 + "    oled = " + adapter.oled + ",\n"
                 + "    dim_inactive = " + adapter.dimInactive + ",\n"
+                + "    kb_layout = " + JSON.stringify(adapter.kbLayout) + ",\n"
+                + "    kb_variant = " + JSON.stringify(adapter.kbVariant) + ",\n"
+                + "    repeat_rate = " + adapter.repeatRate + ",\n"
+                + "    repeat_delay = " + adapter.repeatDelay + ",\n"
+                + "    numlock = " + adapter.numlock + ",\n"
+                + "    tap = " + adapter.touchpadTap + ",\n"
+                + "    natural_scroll = " + adapter.naturalScroll + ",\n"
+                + "    dwt = " + adapter.touchpadDwt + ",\n"
+                + "    touchpad_speed = " + adapter.touchpadSpeed.toFixed(2) + ",\n"
+                + "    mouse_speed = " + adapter.mouseSpeed.toFixed(2) + ",\n"
+                + "    mouse_accel = " + JSON.stringify(adapter.mouseAccel) + ",\n"
+                + "    mouse_natural = " + adapter.mouseNatural + ",\n"
+                + "    display_mode = " + JSON.stringify(adapter.displayMode) + ",\n"
+                + "    display_scale = " + adapter.displayScale + ",\n"
+                + "    cursor_size = " + adapter.cursorSize + ",\n"
+                + "    cursor_theme = " + JSON.stringify(adapter.cursorTheme) + ",\n"
                 + "}\n";
             hyprFile.setText(lua);
             reloadHypr.running = true;
+            applyTheme.running = false;
+            applyTheme.command = [Quickshell.env("HOME") + "/.local/bin/qs-apply-theme", adapter.iconTheme,
+                                  adapter.cursorTheme, String(adapter.cursorSize), adapter.appsDark ? "dark" : "light"];
+            applyTheme.running = true;
         }
     }
 
@@ -99,6 +164,8 @@ Singleton {
         printErrors: false
         blockLoading: false
     }
+
+    Process { id: applyTheme }
 
     Process {
         id: reloadHypr
@@ -146,6 +213,8 @@ Singleton {
         adapter.tabletUi = true;
         adapter.tabletDisableInputs = true;
         adapter.oskAuto = true;
+        adapter.clock24h = true;
+        adapter.cursorSize = 24;
         // rotationCalib est conservé : l'étalonnage dépend du matériel, pas des goûts
     }
 }

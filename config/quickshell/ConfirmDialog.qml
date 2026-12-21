@@ -5,14 +5,20 @@ import QtQuick
 Item {
     id: root
 
-    readonly property var req: ShellState.confirm
+    // Une seule fenêtre répond : celle du centre de contrôle quand il est ouvert, sinon celle des menus
+    property string host: "panel"
+    readonly property var req: (ShellState.controlOpen ? "control" : "panel") === host ? ShellState.confirm : null
     property var shownReq: null           // conservé pendant l'animation de fermeture
     onReqChanged: if (req) { shownReq = req; box.forceActiveFocus(); }
 
     visible: scrim.opacity > 0.01
     enabled: req !== null
 
-    function cancel(): void { ShellState.confirm = null; }
+    function cancel(): void {
+        const r = ShellState.confirm;
+        ShellState.confirm = null;
+        if (r && r.cancel) r.cancel();
+    }
     function accept(): void {
         const r = ShellState.confirm;
         ShellState.confirm = null;

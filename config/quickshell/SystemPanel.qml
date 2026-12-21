@@ -52,7 +52,7 @@ Column {
         Quickshell.execDetached(["brightnessctl", "-q", "s", Math.round(brightness * 100) + "%"]);
     }
 
-    PanelHeader { icon: "󰒓"; title: "Système" }
+    PanelHeader { icon: "󰒓"; title: "Système"; controlPage: "systeme" }
 
     // Luminosité
     Row {
@@ -137,13 +137,14 @@ Column {
             model: [
                 { icon: "󰌾", tip: "Verrouiller", run: () => ShellState.lock() },
                 { icon: "󰒓", tip: "Réglages", run: () => ShellState.togglePanel("settings") },
+                { icon: "󰙵", tip: "Centre de contrôle", run: () => ShellState.openControl("") },
                 { icon: "󰌌", tip: "Raccourcis", run: () => ShellState.toggleHelp() },
                 { icon: "⏻", tip: "Alimentation", run: () => ShellState.togglePower() }
             ]
             delegate: MouseArea {
                 id: b
                 required property var modelData
-                width: (root.width - 24) / 4
+                width: (root.width - 32) / 5
                 height: 44
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor

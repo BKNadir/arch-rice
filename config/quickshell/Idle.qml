@@ -4,23 +4,31 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // Gestion de l'inactivité (remplace hypridle). Respecte les inhibiteurs (vidéo plein écran, etc.).
-//   10 min : verrouillage  |  11 min : écran éteint  |  30 min : mise en veille
+// Délais en minutes, réglables dans le centre de contrôle (Énergie) ; 0 = jamais.
 Scope {
+    readonly property var s: Settings.data
+
     IdleMonitor {
-        timeout: 600
+        enabled: s.idleLock > 0
+        timeout: Math.max(1, s.idleLock) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) ShellState.lock()
     }
 
     IdleMonitor {
-        timeout: 660
+        enabled: s.idleScreenOff > 0
+        timeout: Math.max(1, s.idleScreenOff) * 60
         respectInhibitors: true
         onIsIdleChanged: Hyprland.dispatch(`hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`)
     }
 
     IdleMonitor {
-        timeout: 1800
+        enabled: s.idleSuspend > 0
+        timeout: Math.max(1, s.idleSuspend) * 60
         respectInhibitors: true
-        onIsIdleChanged: if (isIdle) Quickshell.execDetached(["systemctl", "suspend"])
+        onIsIdleChanged: if (isIdle) {
+            if (s.lockOnSuspend) ShellState.lock();
+            Quickshell.execDetached(["sh", "-c", "sleep 1; systemctl suspend"]);
+        }
     }
 }

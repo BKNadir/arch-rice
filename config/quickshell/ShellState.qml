@@ -16,10 +16,25 @@ Singleton {
     property string settingsTab: "apparence"  // catégorie affichée dans les réglages
     property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"
     property bool locked: false
+    // Centre de contrôle : ouvert, page affichée
+    property bool controlOpen: false
+    property string controlPage: "reseau"
+    function openControl(page: string): void {
+        if (page) controlPage = page;
+        panel = "";
+        launcherOpen = false;
+        controlOpen = true;
+    }
+    // Liste de choix avec recherche (centre de contrôle) : { title, items: [{ value, label, hint }], current, onPick }
+    property var pick: null
+    function askPick(title: string, items: var, current: var, onPick: var): void {
+        pick = { title: title, items: items, current: current, onPick: onPick };
+    }
+
     // Petite fenêtre de confirmation dans les menus : { title, text, button, action }
     property var confirm: null
-    function askConfirm(title: string, text: string, button: string, action: var): void {
-        confirm = { title: title, text: text, button: button, action: action };
+    function askConfirm(title: string, text: string, button: string, action: var, onCancel: var): void {
+        confirm = { title: title, text: text, button: button, action: action, cancel: onCancel ?? null };
     }
     property bool dnd: false               // ne pas déranger : masque les notifications non critiques
 

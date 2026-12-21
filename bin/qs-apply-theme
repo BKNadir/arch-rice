@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Applique aux applications les thèmes choisis dans le centre de contrôle du DE.
+#   qs-apply-theme <thème d'icônes> <thème de curseur> <taille du curseur> <dark|light>
+# GTK (gsettings + settings.ini), Qt (qt6ct), curseur de Hyprland. Ne réécrit que ce qui change.
+set -u
+icons="${1:-Papirus}" cursor="${2:-Bibata-Modern-Ice}" size="${3:-24}" scheme="${4:-dark}"
+dark=$([ "$scheme" = dark ] && echo true || echo false)
+
+if command -v gsettings >/dev/null; then
+    g() { [ "$(gsettings get org.gnome.desktop.interface "$1")" = "$2" ] || gsettings set org.gnome.desktop.interface "$1" "$2"; }
+    g icon-theme "'$icons'"
+    g cursor-theme "'$cursor'"
+    g cursor-size "$size"
+    g color-scheme "$([ "$dark" = true ] && echo "'prefer-dark'" || echo "'default'")"
+fi
+
+ini() {   # ini <fichier> <clé> <valeur>
+    local f="$1" k="$2" v="$3"
+    [ -f "$f" ] || return 0
+    if grep -q "^$k=" "$f"; then
+        grep -qx "$k=$v" "$f" || sed -i "s|^$k=.*|$k=$v|" "$f"
+    else
+        sed -i "/^\[Settings\]/a $k=$v" "$f"
+    fi
+}
+for v in 3.0 4.0; do
+    f="$HOME/.config/gtk-$v/settings.ini"
+    ini "$f" gtk-icon-theme-name "$icons"
+    ini "$f" gtk-cursor-theme-name "$cursor"
+    ini "$f" gtk-cursor-theme-size "$size"
+    ini "$f" gtk-application-prefer-dark-theme "$dark"
+done
+
+q="$HOME/.config/qt6ct/qt6ct.conf"
+[ -f "$q" ] && { grep -qx "icon_theme=$icons" "$q" || sed -i "s|^icon_theme=.*|icon_theme=$icons|" "$q"; }
+
+command -v hyprctl >/dev/null && hyprctl setcursor "$cursor" "$size" >/dev/null 2>&1
+exit 0

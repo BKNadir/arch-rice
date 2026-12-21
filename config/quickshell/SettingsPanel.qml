@@ -6,6 +6,8 @@ Column {
     id: root
 
     readonly property var s: Settings.data
+    // Dans le centre de contrôle : une seule catégorie, sans en-tête ni onglets
+    property string fixedTab: ""
     spacing: 10
 
     // --- Composants locaux -------------------------------------------------
@@ -138,7 +140,7 @@ Column {
     }
 
     // --- En-tête -----------------------------------------------------------
-    PanelHeader { icon: "󰒓"; title: "Réglages" }
+    PanelHeader { visible: root.fixedTab === ""; icon: "󰒓"; title: "Réglages" }
 
     // --- Catégories ----------------------------------------------------------
     // La catégorie Tablette n'apparaît que si le PC a un accéléromètre ou un écran repliable / clavier détachable
@@ -151,10 +153,11 @@ Column {
         { id: "tablette",   icon: "󰓶", label: "Tablette",   page: pageTablet }
     ]
     readonly property var tabs: Tablet.supported ? allTabs : allTabs.filter(t => t.id !== "tablette")
-    readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === ShellState.settingsTab))
+    readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === (fixedTab !== "" ? fixedTab : ShellState.settingsTab)))
     property int previousIndex: tabIndex
 
     Segmented {
+        visible: root.fixedTab === ""
         width: root.width
         options: root.tabs
         currentIndex: root.tabIndex
@@ -513,7 +516,38 @@ Column {
     }
 
     // --- Actions -----------------------------------------------------------
+    // Ouvre le centre de contrôle complet sur la catégorie affichée
+    MouseArea {
+        id: allSettings
+        visible: root.fixedTab === ""
+        width: root.width
+        height: 42
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: ShellState.openControl(({ apparence: "apparence", animations: "animations", fenetres: "fenetres",
+                                            barre: "barre", oled: "oled", tablette: "tablette" })[root.tabs[root.tabIndex].id] ?? "apparence")
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius
+            color: Theme.accentSoft
+            border.width: 1
+            border.color: Theme.accentLine
+            opacity: allSettings.containsMouse ? 1 : 0.85
+            scale: allSettings.pressed ? 0.96 : 1
+            Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+        }
+        Text {
+            anchors.centerIn: parent
+            text: "󰒓  " + I18n.t("Tous les réglages du PC")
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 1
+            font.weight: Font.DemiBold
+        }
+    }
+
     Row {
+        visible: root.fixedTab === ""
         width: root.width
         spacing: 8
         topPadding: 6
