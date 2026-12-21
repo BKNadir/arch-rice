@@ -141,6 +141,32 @@ Scope {
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize
                 }
+
+                // Mode tablette : clavier tactile qui écrit directement dans le champ
+                Glass {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: Tablet.active && Settings.data.oskAuto
+                    strong: true
+                    width: Math.min(surface.width - 40, 900)
+                    height: lockKb.implicitHeight + 24
+
+                    Keyboard {
+                        id: lockKb
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        showFunctionRow: false
+                        showHide: false
+                        onTextKey: text => {
+                            if (!root.busy) field.insert(field.cursorPosition, text);
+                        }
+                        onSpecialKey: keysym => {
+                            if (keysym === "BackSpace" && field.cursorPosition > 0)
+                                field.remove(field.cursorPosition - 1, field.cursorPosition);
+                            else if (keysym === "Return")
+                                root.tryUnlock();
+                        }
+                    }
+                }
             }
         }
     }

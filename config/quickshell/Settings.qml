@@ -58,6 +58,13 @@ Singleton {
             property bool pixelShift: true         // décale légèrement la barre (anti-marquage)
             property bool blackWallpaper: false    // fond d'écran noir
             property bool dimInactive: false       // assombrit les fenêtres inactives
+
+            // Tablette (portable convertible)
+            property string tabletMode: "auto"     // auto (écran replié) | tablette | pc
+            property string autoRotate: "tablette" // tablette | toujours | jamais
+            property bool tabletUi: true           // interface agrandie pour le tactile en mode tablette
+            property bool tabletDisableInputs: true // clavier et pavé tactile coupés quand l'écran est replié
+            property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
         }
     }
 
@@ -132,5 +139,10 @@ Singleton {
         adapter.pixelShift = true;
         adapter.blackWallpaper = false;
         adapter.dimInactive = false;
+        adapter.tabletMode = "auto";
+        adapter.autoRotate = "tablette";
+        adapter.tabletUi = true;
+        adapter.tabletDisableInputs = true;
+        adapter.oskAuto = true;
     }
 }

@@ -15,8 +15,11 @@ PanelWindow {
 
     visible: card.shown
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    implicitWidth: 640
-    implicitHeight: 500
+    implicitWidth: Theme.touch ? 720 : 640
+    implicitHeight: ShellState.oskOpen ? 440 : 500
+    // Clavier tactile ouvert : le lanceur se place en haut, sous la barre, au-dessus du clavier
+    anchors.top: ShellState.oskOpen
+    margins.top: Theme.barHeight + 24
     color: "transparent"
     mask: Region { item: card }
     exclusionMode: ExclusionMode.Ignore
@@ -73,7 +76,8 @@ PanelWindow {
     }
 
     HyprlandFocusGrab {
-        windows: [win]
+        // Le clavier tactile fait partie de la zone : le toucher ne ferme pas ce menu
+        windows: ShellState.oskOpen && ShellState.oskWindow ? [win, ShellState.oskWindow] : [win]
         active: win.open
         onCleared: win.close()
     }

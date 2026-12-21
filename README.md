@@ -14,8 +14,10 @@ réfraction, animations à ressort.
 | `config/gtk-3.0`, `gtk-4.0`, `qt6ct` | Thèmes des applications |
 | `config/pacman/makepkg.conf` | Pas de paquets `-debug` pour les builds AUR |
 | `home/` | `.zshrc`, `.bashrc` |
+| `bin/tablet-switch-watch` | Surveille l'interrupteur « écran replié » pour Quickshell |
 | `bin/qs-restart` | Redémarre Quickshell proprement (une seule instance), lié dans `~/.local/bin` |
 | `system/etc/greetd` | Écran de connexion (tuigreet → `start-hyprland`) |
+| `system/etc/udev` | Règle pour lire l'interrupteur « écran replié » (mode tablette) |
 | `packages/` | Listes des paquets officiels et AUR |
 
 Les dossiers de `config/` sont reliés à `~/.config/` par des liens symboliques : modifier
@@ -44,6 +46,26 @@ cd ~/dotfiles
   Enregistrés dans `config/quickshell/settings.json`.
 - Lanceur d'applications, historique du presse-papiers, notifications, OSD du volume,
   écran de verrouillage (PAM), agent polkit, gestion de l'inactivité, fond d'écran (`~/wallpaper`).
+
+## Mode tablette (portable convertible)
+
+Pensé pour l'ASUS ZenBook Flip 13 (UX363EA), écran tactile + stylet.
+
+- **Bascule automatique** quand l'écran est replié (interrupteur lu par `bin/tablet-switch-watch`,
+  règle udev `system/etc/udev`), ou forcée dans Réglages → Tablette (Auto / Tablette / PC).
+- **Rotation automatique** de l'écran, du tactile et du stylet (accéléromètre via `iio-sensor-proxy`),
+  en mode tablette, toujours ou jamais ; verrou de rotation dans la barre.
+- **Clavier tactile** en verre (Quickshell + `wtype`) : bouton dans la barre, ouverture automatique
+  avec le lanceur, et sur l'écran de verrouillage. Les fenêtres remontent au-dessus.
+- **Interface agrandie** (barre, menus, textes), clavier et pavé tactile coupés écran replié,
+  glisser à 3 doigts sur l'écran pour changer de workspace.
+
+```sh
+qs ipc call tablet status            # état : replié, orientation, rotation…
+qs ipc call tablet toggle | auto     # forcer / revenir à la détection automatique
+qs ipc call tablet keyboard          # afficher / masquer le clavier
+qs ipc call tablet lock              # verrouiller la rotation
+```
 
 ## Raccourcis
 

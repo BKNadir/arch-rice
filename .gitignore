@@ -3,3 +3,4 @@
 *.bak
 *~
 .dotfiles-backup-*
+config/hypr/qs-tablet-state.lua

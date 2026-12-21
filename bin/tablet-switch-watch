@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Surveille l'interrupteur « mode tablette » (SW_TABLET_MODE) du portable.
+
+Affiche « tablet 0 » ou « tablet 1 » au démarrage puis à chaque changement.
+Lu par Quickshell (Tablet.qml). Nécessite la règle udev
+/etc/udev/rules.d/70-tablet-switch.rules (accès en lecture pour l'utilisateur de la session).
+Sorties spéciales : « absent » (aucun interrupteur), « noaccess » (règle udev manquante).
+"""
+import fcntl, glob, os, struct, sys, time
+
+EV_SW, SW_TABLET_MODE = 0x05, 0x01
+EVENT = struct.Struct("llHHi")          # struct input_event (64 bits)
+
+
+def find_switch():
+    for name_file in sorted(glob.glob("/sys/class/input/event*/device/name")):
+        event = name_file.split("/")[4]
+        caps = f"/sys/class/input/{event}/device/capabilities/sw"
+        try:
+            sw = int(open(caps).read().split()[-1], 16)
+        except (OSError, ValueError, IndexError):
+            continue
+        if sw & (1 << SW_TABLET_MODE):
+            return "/dev/input/" + event
+    return None
+
+
+def say(text):
+    print(text, flush=True)
+
+
+dev = find_switch()
+if dev is None:
+    say("absent")
+    sys.exit(1)
+try:
+    fd = os.open(dev, os.O_RDONLY)
+except PermissionError:
+    say("noaccess")
+    sys.exit(2)
+
+buf = bytearray(8)
+EVIOCGSW = (2 << 30) | (len(buf) << 16) | (ord("E") << 8) | 0x1B
+fcntl.ioctl(fd, EVIOCGSW, buf)
+say(f"tablet {(buf[0] >> SW_TABLET_MODE) & 1}")
+
+while True:
+    try:
+        data = os.read(fd, EVENT.size * 64)
+    except OSError:
+        time.sleep(1)
+        continue
+    for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+        _, _, etype, code, value = EVENT.unpack_from(data, i)
+        if etype == EV_SW and code == SW_TABLET_MODE:
+            say(f"tablet {value}")

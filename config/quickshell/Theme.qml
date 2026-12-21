@@ -34,11 +34,15 @@ Singleton {
 
     readonly property string font:     "Fira Sans"
     readonly property string iconFont: "FiraCode Nerd Font"
-    readonly property int fontSize: Math.round(13 * s.textScale)
+    // Mode tablette : interface agrandie pour le doigt (ts = facteur d'échelle tactile)
+    readonly property bool touch: Tablet.active && s.tabletUi
+    readonly property real ts: touch ? 1.3 : 1
+
+    readonly property int fontSize: Math.round(13 * s.textScale * (touch ? 1.12 : 1))
 
     readonly property int radius: Math.round(s.radius * 0.64)
     readonly property int radiusLg: s.radius
-    readonly property int barHeight: Math.round(38 * Math.max(1, s.textScale))
+    readonly property int barHeight: Math.round(38 * Math.max(1, s.textScale) * ts)
     readonly property int gap: 8
 
     // Animations : multiplicateurs appliqués à toutes les durées (tk) et à tous les ressorts (sk, dk)

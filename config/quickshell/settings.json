@@ -1,6 +1,7 @@
 {
     "accent": "bleu",
     "animations": "liquide",
+    "autoRotate": "tablette",
     "batteryPercent": true,
     "blackWallpaper": false,
     "clockSeconds": false,
@@ -8,9 +9,13 @@
     "gaps": 8,
     "glassBlur": true,
     "oled": false,
+    "oskAuto": true,
     "pixelShift": true,
     "radius": 22,
     "showMedia": true,
+    "tabletDisableInputs": true,
+    "tabletMode": "auto",
+    "tabletUi": true,
     "textScale": 1,
     "transparency": 0.58,
     "wobble": false

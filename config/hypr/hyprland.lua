@@ -23,6 +23,34 @@ hl.monitor({
 })
 
 -- ---------------------------------------------------------------------
+--  Mode tablette (ASUS ZenBook Flip) : rotation de l'écran interne, du tactile et du stylet,
+--  clavier et pavé tactile désactivés quand l'écran est replié.
+--  Quickshell (Tablet.qml) appelle qs_tablet({ transform = 0..3, inputs_off = bool }) via
+--  `hyprctl eval` et enregistre l'état dans qs-tablet-state.lua, relu ici au rechargement.
+-- ---------------------------------------------------------------------
+local internal = { output = "eDP-1", mode = "1920x1080", position = "0x0", scale = 1 }
+local builtin_inputs = { "at-translated-set-2-keyboard", "asue140a:00-04f3:3134-touchpad",
+                         "asue140a:00-04f3:3134-mouse", "asue140a:00-04f3:3134-keyboard" }
+
+function qs_tablet(st)
+    local t = st.transform or 0
+    hl.monitor({ output = internal.output, mode = internal.mode, position = internal.position,
+                 scale = internal.scale, transform = t })
+    hl.config({ input = {
+        touchdevice = { output = internal.output, transform = t },
+        tablet      = { output = internal.output, transform = t },
+    } })
+    for _, name in ipairs(builtin_inputs) do
+        hl.device({ name = name, enabled = not st.inputs_off })
+    end
+end
+
+do
+    local ok, st = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-tablet-state.lua")
+    qs_tablet(ok and type(st) == "table" and st or {})
+end
+
+-- ---------------------------------------------------------------------
 --  Environnement
 -- ---------------------------------------------------------------------
 hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
@@ -124,6 +152,7 @@ hl.config({
 
     cursor = {
         no_hardware_cursors = false,
+        hide_on_touch = true,          -- le curseur se cache quand on touche l'écran
     },
 
     input = {
@@ -133,6 +162,8 @@ hl.config({
         sensitivity = 0,
         touchpad = { natural_scroll = false },
     },
+    -- Écran tactile : glisser à 3 doigts change de workspace
+    gestures = { workspace_swipe_touch = true },
 })
 
 -- Animations : ressorts pour un rendu « liquide », ou courbes vives en mode rapide
@@ -159,7 +190,7 @@ hl.animation({ leaf = "layers",     enabled = true, speed = 2, bezier = "smooth"
 -- Flou « verre » derrière les surfaces Quickshell (zones transparentes ignorées)
 hl.layer_rule({
     name  = "qs-glass",
-    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help)$" },
+    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help|osk)$" },
     blur  = not ui.oled,
     ignore_alpha = 0.05,
 })
@@ -265,6 +296,10 @@ hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),       
 hl.bind("XF86AudioPause",        hl.dsp.exec_cmd("playerctl pause"),                                lck)
 hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),                                 d("Multimédia|Piste suivante", lck))
 hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),                             d("Multimédia|Piste précédente", lck))
+
+-- Écran replié / déplié (secours si tablet-switch-watch n'a pas accès à l'interrupteur)
+hl.bind("switch:on:Intel HID switches",  qs("tablet hardware true"),  lck)
+hl.bind("switch:off:Intel HID switches", qs("tablet hardware false"), lck)
 
 -- Verrouiller à la fermeture du capot
 hl.bind("switch:on:Lid Switch", qs("lock lock"), d("Système|Verrouiller|Fermer le capot", lck))

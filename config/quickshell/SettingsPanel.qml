@@ -146,7 +146,8 @@ Column {
         { id: "animations", icon: "󰖌", label: "Animations", page: pageAnim },
         { id: "fenetres",   icon: "󰖯", label: "Fenêtres",   page: pageWindows },
         { id: "barre",      icon: "󰍜", label: "Barre",      page: pageBar },
-        { id: "oled",       icon: "󰹑", label: "OLED",       page: pageOled }
+        { id: "oled",       icon: "󰹑", label: "OLED",       page: pageOled },
+        { id: "tablette",   icon: "󰓶", label: "Tablette",   page: pageTablet }
     ]
     readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === ShellState.settingsTab))
     property int previousIndex: tabIndex
@@ -385,6 +386,75 @@ Column {
                 enabled: root.s.oled
                 checked: root.s.blackWallpaper
                 onToggled: root.s.blackWallpaper = !root.s.blackWallpaper
+            }
+        }
+    }
+
+    Component {
+        id: pageTablet
+        Column {
+            width: root.width
+            spacing: 10
+
+            PageHint {
+                text: Tablet.switchStatus === "ok"
+                      ? (Tablet.folded ? "Écran replié détecté : mode tablette." : "Écran déplié : mode PC.")
+                      : Tablet.switchStatus === "noaccess"
+                      ? "Détection de l'écran replié en attente de la règle système (voir README)."
+                      : "Détection automatique de l'écran replié indisponible."
+            }
+
+            Section { text: "Mode" }
+            Segmented {
+                width: root.width
+                readonly property var modes: ["auto", "tablette", "pc"]
+                options: [
+                    { icon: "󰁨", label: "Auto" },
+                    { icon: "󰓶", label: "Tablette" },
+                    { icon: "󰌢", label: "PC" }
+                ]
+                currentIndex: Math.max(0, modes.indexOf(root.s.tabletMode))
+                onSelected: i => root.s.tabletMode = modes[i]
+            }
+
+            Section { text: "Rotation automatique" }
+            Segmented {
+                width: root.width
+                readonly property var modes: ["tablette", "toujours", "jamais"]
+                options: [
+                    { icon: "󰓶", label: "En tablette" },
+                    { icon: "󰑵", label: "Toujours" },
+                    { icon: "󰑸", label: "Jamais" }
+                ]
+                currentIndex: Math.max(0, modes.indexOf(root.s.autoRotate))
+                onSelected: i => root.s.autoRotate = modes[i]
+            }
+            PageHint {
+                visible: !Tablet.hasAccel
+                text: "Accéléromètre indisponible : installer iio-sensor-proxy (voir README)."
+            }
+
+            Section { text: "Comportement" }
+            SwitchRow {
+                icon: "󰆽"
+                label: "Interface agrandie pour le tactile"
+                hint: "Barre, menus et textes plus grands en mode tablette"
+                checked: root.s.tabletUi
+                onToggled: root.s.tabletUi = !root.s.tabletUi
+            }
+            SwitchRow {
+                icon: "󰌌"
+                label: "Clavier tactile automatique"
+                hint: "S'ouvre avec le lanceur et l'écran de verrouillage"
+                checked: root.s.oskAuto
+                onToggled: root.s.oskAuto = !root.s.oskAuto
+            }
+            SwitchRow {
+                icon: "󰟸"
+                label: "Couper clavier et pavé tactile"
+                hint: "Quand l'écran est replié, pour éviter les appuis involontaires"
+                checked: root.s.tabletDisableInputs
+                onToggled: root.s.tabletDisableInputs = !root.s.tabletDisableInputs
             }
         }
     }

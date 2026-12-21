@@ -1,0 +1,3 @@
+# Interrupteur « mode tablette » des portables convertibles : lisible par l'utilisateur de la
+# session (lu par ~/.local/bin/tablet-switch-watch pour basculer Quickshell en mode tablette).
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Intel HID switches", TAG+="uaccess"

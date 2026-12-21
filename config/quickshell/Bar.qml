@@ -74,9 +74,9 @@ PanelWindow {
                 id: wsBox
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: wsRow.implicitWidth
-                implicitHeight: 24
+                implicitHeight: cell
 
-                readonly property int cell: 24
+                readonly property int cell: Math.round(24 * Theme.ts)
                 readonly property var workspaces: Hyprland.workspaces.values
                     .filter(w => w.id > 0)
                     .sort((a, b) => a.id - b.id)
@@ -162,7 +162,8 @@ PanelWindow {
         precision: Settings.data.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
     }
 
-    readonly property bool showMedia: Settings.data.showMedia && Media.active
+    // En portrait (tablette tournée), pas de place pour le titre du morceau
+    readonly property bool showMedia: Settings.data.showMedia && Media.active && !Tablet.portrait
 
     Glass {
         id: centerIsland
@@ -274,8 +275,8 @@ PanelWindow {
                     required property var modelData
 
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: 28
-                    implicitHeight: 28
+                    implicitWidth: Math.round(28 * Theme.ts)
+                    implicitHeight: Math.round(28 * Theme.ts)
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
@@ -291,7 +292,7 @@ PanelWindow {
 
                     IconImage {
                         anchors.centerIn: parent
-                        implicitSize: 16
+                        implicitSize: Math.round(16 * Theme.ts)
                         source: trayItem.modelData.icon
                         scale: trayItem.containsMouse ? 1.15 : 1
                         Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
@@ -305,6 +306,24 @@ PanelWindow {
                 width: 1
                 height: 14
                 color: Theme.border
+            }
+
+            // Mode tablette : clavier tactile
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Tablet.active
+                icon: "󰌌"
+                active: ShellState.oskOpen
+                onClicked: ShellState.oskOpen = !ShellState.oskOpen
+            }
+
+            // Mode tablette : verrou de la rotation automatique
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Tablet.active && Tablet.hasAccel && Settings.data.autoRotate !== "jamais"
+                icon: Tablet.rotationLocked ? "󰑸" : "󰑵"
+                active: Tablet.rotationLocked
+                onClicked: Tablet.rotationLocked = !Tablet.rotationLocked
             }
 
             // Réseau

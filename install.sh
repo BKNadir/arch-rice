@@ -59,6 +59,9 @@ install_packages() {
 install_system() {
     info "Écran de connexion greetd + tuigreet"
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
+    info "Mode tablette : interrupteur « écran replié » lisible par la session"
+    sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
+    sudo udevadm control --reload && sudo udevadm trigger
     sudo systemctl disable sddm gdm lightdm 2>/dev/null || true
     sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
 }

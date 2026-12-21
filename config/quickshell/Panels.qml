@@ -30,7 +30,8 @@ PanelWindow {
     WlrLayershell.namespace: "qs-panel"
 
     HyprlandFocusGrab {
-        windows: [win]
+        // Le clavier tactile fait partie de la zone : le toucher ne ferme pas ce menu
+        windows: ShellState.oskOpen && ShellState.oskWindow ? [win, ShellState.oskWindow] : [win]
         active: win.open
         onCleared: ShellState.panel = ""
     }
@@ -42,7 +43,7 @@ PanelWindow {
         y: 0
         x: centered ? (win.width - width) / 2 : win.width - width - Theme.gap
         Behavior on x { SpringAnimation { spring: 3.5 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
-        width: 380
+        width: Theme.touch ? 440 : 380
         height: Math.min(win.height, (loader.item?.implicitHeight ?? 0) + 32)
         originX: centered ? width / 2 : width - 60
         originY: 0
