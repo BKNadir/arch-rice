@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Agent d'appairage Bluetooth de la session (org.bluez.Agent1).
+
+Sans agent, BlueZ refuse tout appairage qui demande une confirmation
+(« No agent available for request type 2 ») : souris et claviers récents ne s'appairent pas.
+
+Comportement :
+- confirmation de code (souris, casques, téléphones) : acceptée, le code est affiché en
+  notification pour pouvoir le comparer ;
+- clavier : le code à taper sur le clavier est affiché en notification ;
+- autorisation d'un service : acceptée seulement pour un appareil appairé ;
+- l'appareil appairé est marqué « de confiance » pour qu'il se reconnecte tout seul.
+Relancé automatiquement par Hyprland au démarrage ; se réenregistre si bluetoothd redémarre.
+"""
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+AGENT_PATH = "/org/archrice/btagent"
+CAPABILITY = "KeyboardDisplay"
+
+INTROSPECTION = """
+<node>
+  <interface name="org.bluez.Agent1">
+    <method name="Release"/>
+    <method name="RequestPinCode"><arg type="o" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="DisplayPinCode"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="RequestPasskey"><arg type="o" direction="in"/><arg type="u" direction="out"/></method>
+    <method name="DisplayPasskey"><arg type="o" direction="in"/><arg type="u" direction="in"/><arg type="q" direction="in"/></method>
+    <method name="RequestConfirmation"><arg type="o" direction="in"/><arg type="u" direction="in"/></method>
+    <method name="RequestAuthorization"><arg type="o" direction="in"/></method>
+    <method name="AuthorizeService"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="Cancel"/>
+  </interface>
+</node>
+"""
+
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+
+
+def log(*a):
+    print("bt-agent:", *a, flush=True)
+
+
+def notify(title, body):
+    subprocess.Popen(["notify-send", "-a", "Bluetooth", "-i", "bluetooth", title, body])
+
+
+def device_props(path):
+    try:
+        v = bus.call_sync("org.bluez", path, "org.freedesktop.DBus.Properties", "GetAll",
+                          GLib.Variant("(s)", ("org.bluez.Device1",)),
+                          GLib.VariantType("(a{sv})"), Gio.DBusCallFlags.NONE, 2000, None)
+        return v.unpack()[0]
+    except GLib.Error:
+        return {}
+
+
+def name_of(path):
+    p = device_props(path)
+    return p.get("Alias") or p.get("Name") or path.rsplit("/", 1)[-1]
+
+
+def trust(path):
+    try:
+        bus.call_sync("org.bluez", path, "org.freedesktop.DBus.Properties", "Set",
+                      GLib.Variant("(ssv)", ("org.bluez.Device1", "Trusted", GLib.Variant("b", True))),
+                      None, Gio.DBusCallFlags.NONE, 2000, None)
+    except GLib.Error as e:
+        log("trust:", e.message)
+
+
+def reject(inv, msg="Refusé"):
+    inv.return_dbus_error("org.bluez.Error.Rejected", msg)
+
+
+def on_call(_conn, _sender, _path, _iface, method, params, inv):
+    args = params.unpack()
+    log(method, *args)
+    if method in ("Release", "Cancel"):
+        inv.return_value(None)
+    elif method == "RequestConfirmation":
+        dev, passkey = args
+        notify(f"Appairage : {name_of(dev)}", f"Code : {passkey:06d}")
+        trust(dev)
+        inv.return_value(None)
+    elif method == "RequestAuthorization":
+        trust(args[0])
+        inv.return_value(None)
+    elif method == "DisplayPasskey":
+        dev, passkey, _entered = args
+        notify(f"Appairage : {name_of(dev)}", f"Tape {passkey:06d} sur le clavier puis Entrée")
+        inv.return_value(None)
+    elif method == "DisplayPinCode":
+        dev, pin = args
+        notify(f"Appairage : {name_of(dev)}", f"Tape {pin} sur le clavier puis Entrée")
+        inv.return_value(None)
+    elif method == "AuthorizeService":
+        if device_props(args[0]).get("Paired"):
+            inv.return_value(None)
+        else:
+            reject(inv)
+    elif method in ("RequestPinCode", "RequestPasskey"):
+        # Appareils anciens sans écran : code par défaut le plus courant
+        inv.return_value(GLib.Variant("(s)", ("0000",)) if method == "RequestPinCode"
+                         else GLib.Variant("(u)", (0,)))
+    else:
+        reject(inv, "Méthode inconnue")
+
+
+def register(*_):
+    try:
+        bus.call_sync("org.bluez", "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
+                      GLib.Variant("(os)", (AGENT_PATH, CAPABILITY)), None, Gio.DBusCallFlags.NONE, 5000, None)
+        bus.call_sync("org.bluez", "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent",
+                      GLib.Variant("(o)", (AGENT_PATH,)), None, Gio.DBusCallFlags.NONE, 5000, None)
+        log("enregistré comme agent par défaut")
+    except GLib.Error as e:
+        if "AlreadyExists" in e.message:
+            return
+        log("enregistrement impossible :", e.message)
+
+
+def main():
+    node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION)
+    bus.register_object(AGENT_PATH, node.interfaces[0], on_call, None, None)
+    # bluetoothd présent maintenant ou plus tard (redémarrage du service) : s'enregistrer
+    Gio.bus_watch_name_on_connection(bus, "org.bluez", Gio.BusNameWatcherFlags.NONE, register, None)
+    try:
+        GLib.MainLoop().run()
+    except KeyboardInterrupt:
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

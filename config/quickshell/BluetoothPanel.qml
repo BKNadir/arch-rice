@@ -41,8 +41,25 @@ Column {
         } else if (d.paired) {
             d.connect();
         } else {
+            // Appairage : adaptateur appairable, appareil de confiance (reconnexion automatique),
+            // puis connexion dès que l'appairage réussit. Les confirmations sont gérées par bt-agent.
+            if (root.adapter) root.adapter.pairable = true;
             d.trusted = true;
+            root.pairing = d;
             d.pair();
+        }
+    }
+
+    property var pairing: null
+    Connections {
+        target: root.pairing
+        function onPairedChanged() {
+            const d = root.pairing;
+            if (d && d.paired) {
+                root.pairing = null;
+                d.trusted = true;
+                if (!d.connected) d.connect();
+            }
         }
     }
 
@@ -98,7 +115,7 @@ Column {
         height: 38
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.adapter.discovering = !root.adapter.discovering
+        onClicked: { root.adapter.pairable = true; root.adapter.discovering = !root.adapter.discovering; }
 
         Rectangle {
             anchors.fill: parent

@@ -71,6 +71,7 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd("qs")
+    hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- agent d'appairage Bluetooth
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
