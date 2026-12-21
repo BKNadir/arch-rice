@@ -1,0 +1,12 @@
+#!/bin/sh
+# media-playing-pid <pid> : réussit (code 0) si un lecteur MPRIS appartenant à ce processus
+# est en cours de lecture. Utilisé par Super + Q dans hyprland.lua : un lecteur qui joue
+# (Tidal, Spotify, un onglet de musique…) passe en arrière-plan au lieu d'être fermé.
+pid="$1"
+[ -n "$pid" ] || exit 1
+for name in $(busctl --user list --no-legend 2>/dev/null |
+              awk -v p="$pid" '$1 ~ /^org\.mpris\.MediaPlayer2\./ && $2 == p {print $1}'); do
+    busctl --user get-property "$name" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null |
+        grep -q '"Playing"' && exit 0
+done
+exit 1

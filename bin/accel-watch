@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Lit l'accéléromètre (IIO) et affiche la gravité mesurée, sans iio-sensor-proxy.
+
+  accel-watch --probe        affiche « present <nom> » ou « absent » puis quitte
+  accel-watch [période_ms]   affiche « accel x y z » (m/s²) en continu (défaut 250 ms)
+
+Lu par Quickshell (Tablet.qml) pour la rotation automatique et l'assistant d'étalonnage.
+"""
+import glob, os, sys, time
+
+
+def find_accel():
+    for dev in sorted(glob.glob("/sys/bus/iio/devices/iio:device*")):
+        if all(os.path.exists(f"{dev}/in_accel_{a}_raw") for a in "xyz"):
+            return dev
+    return None
+
+
+def read(path, default=0.0):
+    try:
+        with open(path) as f:
+            return float(f.read().strip())
+    except (OSError, ValueError):
+        return default
+
+
+dev = find_accel()
+if dev is None:
+    print("absent", flush=True)
+    sys.exit(1)
+
+name = open(f"{dev}/name").read().strip() if os.path.exists(f"{dev}/name") else "accel"
+if "--probe" in sys.argv:
+    print(f"present {name}", flush=True)
+    sys.exit(0)
+
+period = 0.25
+for arg in sys.argv[1:]:
+    if arg.isdigit():
+        period = max(50, int(arg)) / 1000
+
+scale = read(f"{dev}/in_accel_scale", 1.0) or 1.0
+offset = read(f"{dev}/in_accel_offset", 0.0)
+while True:
+    x, y, z = ((read(f"{dev}/in_accel_{a}_raw") + offset) * scale for a in "xyz")
+    print(f"accel {x:.3f} {y:.3f} {z:.3f}", flush=True)
+    time.sleep(period)

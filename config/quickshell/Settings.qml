@@ -65,6 +65,7 @@ Singleton {
             property bool tabletUi: true           // interface agrandie pour le tactile en mode tablette
             property bool tabletDisableInputs: true // clavier et pavé tactile coupés quand l'écran est replié
             property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
+            property string rotationCalib: ""      // positions étalonnées (JSON [{x, y, t}]), vide = défaut
         }
     }
 
@@ -144,5 +145,6 @@ Singleton {
         adapter.tabletUi = true;
         adapter.tabletDisableInputs = true;
         adapter.oskAuto = true;
+        // rotationCalib est conservé : l'étalonnage dépend du matériel, pas des goûts
     }
 }

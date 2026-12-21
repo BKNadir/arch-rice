@@ -54,9 +54,24 @@ PanelWindow {
         if (item === undefined) return;
         if (clipMode)
             Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", item]);
-        else
+        else if (!restoreBackground(item))
             item.execute();
         close();
+    }
+
+    // Lecteur rangé en arrière-plan (Super + Q pendant une lecture) : on le ramène au lieu de
+    // relancer l'application (une web-app Firefox refuserait de rouvrir le même profil)
+    function restoreBackground(entry: var): bool {
+        const cls = entry.startupClass ?? "";
+        if (cls === "") return false;
+        const t = Hyprland.toplevels.values.find(w => w.lastIpcObject?.class === cls
+                                                    && (w.workspace?.name ?? "").startsWith("special:musique"));
+        if (!t) return false;
+        const sel = "class:^" + cls + "$";
+        const ws = Hyprland.focusedWorkspace?.id ?? 1;
+        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${ws}", window = "${sel}" })`);
+        Hyprland.dispatch(`hl.dsp.focus({ window = "${sel}" })`);
+        return true;
     }
 
     onOpenChanged: {

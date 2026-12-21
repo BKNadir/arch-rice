@@ -239,7 +239,26 @@ hl.bind("PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area
 hl.bind(mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"), d("Captures|Écran entier"))
 
 -- Fenêtres
-hl.bind(mod .. " + Q",         hl.dsp.window.close(),                     d("Fenêtres|Fermer"))
+-- Super + Q : un lecteur en cours de lecture (Tidal, Spotify…) n'est pas fermé mais rangé dans
+-- l'espace caché « musique » : la lecture continue. Super + M l'affiche / le masque.
+local playing_check = os.getenv("HOME") .. "/.local/bin/media-playing-pid"
+function qs_close_or_background()
+    local w = hl.get_active_window()
+    if not w then return end
+    -- io.popen + sortie texte : Hyprland récupère lui-même ses processus enfants, donc le code
+    -- de retour d'os.execute n'est pas fiable ici
+    local f = io.popen("timeout 0.5 " .. playing_check .. " " .. tostring(w.pid) .. " && echo yes")
+    local playing = f and f:read("*l") == "yes"
+    if f then f:close() end
+    if playing then
+        hl.dispatch(hl.dsp.window.move({ workspace = "special:musique", follow = false }))
+        hl.exec_cmd("notify-send -a Musique -i audio-x-generic 'Lecture en arrière-plan' 'Super + M pour réafficher le lecteur'")
+    else
+        hl.dispatch(hl.dsp.window.close())
+    end
+end
+hl.bind(mod .. " + Q", qs_close_or_background, d("Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)"))
+hl.bind(mod .. " + M", hl.dsp.workspace.toggle_special("musique"), d("Fenêtres|Afficher / masquer les lecteurs en arrière-plan"))
 hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      d("Fenêtres|Forcer la fermeture"))
 hl.bind(mod .. " + F",         hl.dsp.window.fullscreen(),                d("Fenêtres|Plein écran"))
 hl.bind(mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), d("Fenêtres|Flottante / en mosaïque"))

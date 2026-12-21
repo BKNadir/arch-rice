@@ -8,7 +8,7 @@ import Quickshell.Io
 //   qs ipc call launcher toggle | clipboard
 //   qs ipc call power toggle
 //   qs ipc call help toggle
-//   qs ipc call tablet toggle | auto | lock | keyboard | status
+//   qs ipc call tablet toggle | auto | lock | keyboard | calibrate | status
 //   qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
 //   qs ipc call lock lock
 //   qs ipc call wallpaper random | set <chemin>
@@ -35,6 +35,7 @@ ShellRoot {
     Panels {}
     Help {}
     Osk {}
+    Calibration {}
 
     IpcHandler {
         target: "panel"

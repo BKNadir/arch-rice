@@ -9,6 +9,7 @@ Singleton {
     property bool powerOpen: false
     property bool helpOpen: false          // fenêtre d'aide des raccourcis
     property bool oskOpen: false           // clavier tactile (mode tablette)
+    property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
     property string settingsTab: "apparence"  // catégorie affichée dans les réglages
     property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"

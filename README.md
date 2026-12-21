@@ -15,6 +15,8 @@ réfraction, animations à ressort.
 | `config/pacman/makepkg.conf` | Pas de paquets `-debug` pour les builds AUR |
 | `home/` | `.zshrc`, `.bashrc` |
 | `bin/tablet-switch-watch` | Surveille l'interrupteur « écran replié » pour Quickshell |
+| `bin/accel-watch` | Lit l'accéléromètre pour la rotation automatique |
+| `bin/media-playing-pid` | Super + Q : un lecteur qui joue passe en arrière-plan au lieu d'être fermé |
 | `bin/qs-restart` | Redémarre Quickshell proprement (une seule instance), lié dans `~/.local/bin` |
 | `system/etc/greetd` | Écran de connexion (tuigreet → `start-hyprland`) |
 | `system/etc/udev` | Règle pour lire l'interrupteur « écran replié » (mode tablette) |
@@ -53,8 +55,11 @@ Pensé pour l'ASUS ZenBook Flip 13 (UX363EA), écran tactile + stylet.
 
 - **Bascule automatique** quand l'écran est replié (interrupteur lu par `bin/tablet-switch-watch`,
   règle udev `system/etc/udev`), ou forcée dans Réglages → Tablette (Auto / Tablette / PC).
-- **Rotation automatique** de l'écran, du tactile et du stylet (accéléromètre via `iio-sensor-proxy`),
+- **Rotation automatique** de l'écran, du tactile et du stylet (accéléromètre lu par `bin/accel-watch`),
   en mode tablette, toujours ou jamais ; verrou de rotation dans la barre.
+- **Assistant d'étalonnage** (Réglages → Tablette → Étalonner la rotation) : 4 positions mesurées,
+  l'écran pivote et on confirme qu'il est à l'endroit. La catégorie Tablette n'apparaît que si le PC
+  a un accéléromètre ou un écran repliable / clavier détachable.
 - **Clavier tactile** en verre (Quickshell + `wtype`) : bouton dans la barre, ouverture automatique
   avec le lanceur, et sur l'écran de verrouillage. Les fenêtres remontent au-dessus.
 - **Interface agrandie** (barre, menus, textes), clavier et pavé tactile coupés écran replié,
@@ -65,6 +70,7 @@ qs ipc call tablet status            # état : replié, orientation, rotation…
 qs ipc call tablet toggle | auto     # forcer / revenir à la détection automatique
 qs ipc call tablet keyboard          # afficher / masquer le clavier
 qs ipc call tablet lock              # verrouiller la rotation
+qs ipc call tablet calibrate         # assistant d'étalonnage
 ```
 
 ## Raccourcis
@@ -73,6 +79,8 @@ qs ipc call tablet lock              # verrouiller la rotation
 |---|---|
 | `Super + Entrée` | Terminal |
 | `Super + H` | **Aide : tous les raccourcis** |
+| `Super + Q` | Fermer (un lecteur qui joue, ex. Tidal, passe en arrière-plan) |
+| `Super + M` | Afficher / masquer les lecteurs en arrière-plan |
 | `Super + D` | Lanceur |
 | `Super + V` | Presse-papiers |
 | `Super + N` | Menu Wi-Fi |

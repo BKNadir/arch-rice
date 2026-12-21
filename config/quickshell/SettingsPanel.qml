@@ -141,7 +141,8 @@ Column {
     PanelHeader { icon: "󰒓"; title: "Réglages" }
 
     // --- Catégories ----------------------------------------------------------
-    readonly property var tabs: [
+    // La catégorie Tablette n'apparaît que si le PC a un accéléromètre ou un écran repliable / clavier détachable
+    readonly property var allTabs: [
         { id: "apparence",  icon: "󰏘", label: "Thème",      page: pageTheme },
         { id: "animations", icon: "󰖌", label: "Animations", page: pageAnim },
         { id: "fenetres",   icon: "󰖯", label: "Fenêtres",   page: pageWindows },
@@ -149,6 +150,7 @@ Column {
         { id: "oled",       icon: "󰹑", label: "OLED",       page: pageOled },
         { id: "tablette",   icon: "󰓶", label: "Tablette",   page: pageTablet }
     ]
+    readonly property var tabs: Tablet.supported ? allTabs : allTabs.filter(t => t.id !== "tablette")
     readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === ShellState.settingsTab))
     property int previousIndex: tabIndex
 
@@ -431,7 +433,58 @@ Column {
             }
             PageHint {
                 visible: !Tablet.hasAccel
-                text: "Accéléromètre indisponible : installer iio-sensor-proxy (voir README)."
+                text: "Aucun accéléromètre détecté : la rotation automatique est indisponible."
+            }
+
+            // Assistant d'étalonnage : apprend la position du capteur et le bon sens de rotation
+            MouseArea {
+                id: calibBtn
+                visible: Tablet.hasAccel
+                width: root.width
+                height: 54
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { ShellState.closeAll(); ShellState.calibrationOpen = true; }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    color: calibBtn.containsMouse ? Theme.accentSoft : Theme.surface
+                    border.width: 1
+                    border.color: calibBtn.containsMouse ? Theme.accentLine : Theme.border
+                    scale: calibBtn.pressed ? 0.97 : 1
+                    Behavior on color { ColorAnimation { duration: Theme.med } }
+                    Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+                }
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰑓"
+                        color: Theme.accent
+                        font.family: Theme.iconFont
+                        font.pixelSize: 18
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text {
+                            text: "Étalonner la rotation"
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            text: Tablet.calibrated ? "Étalonnée · capteur " + Tablet.accelName : "Non étalonnée · capteur " + Tablet.accelName
+                            color: Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize - 3
+                        }
+                    }
+                }
             }
 
             Section { text: "Comportement" }

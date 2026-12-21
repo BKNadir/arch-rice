@@ -3,32 +3,83 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Mode tablette du portable convertible.
-//  - Écran replié : lu par ~/.local/bin/tablet-switch-watch (interrupteur SW_TABLET_MODE),
+// Mode tablette des portables convertibles / à clavier détachable.
+//  - Écran replié / clavier détaché : ~/.local/bin/tablet-switch-watch (interrupteur SW_TABLET_MODE),
 //    avec les raccourcis « switch » de Hyprland en secours (qs ipc call tablet hardware true|false).
-//  - Orientation : accéléromètre via iio-sensor-proxy (`monitor-sensor --accel`).
-//  - Application : qs_tablet({...}) dans hyprland.lua via `hyprctl eval`, et l'état est enregistré
+//  - Orientation : ~/.local/bin/accel-watch lit l'accéléromètre (gravité x, y, z) ; la position est
+//    reconnue en comparant la gravité aux positions enregistrées par l'assistant d'étalonnage
+//    (Calibration.qml), ou à des valeurs par défaut tant qu'aucun étalonnage n'existe.
+//  - Application : qs_tablet({...}) dans hyprland.lua via `hyprctl eval` ; l'état est enregistré
 //    dans ~/.config/hypr/qs-tablet-state.lua pour survivre aux rechargements de Hyprland.
 Singleton {
     id: root
 
     readonly property var s: Settings.data
 
-    // --- État matériel -----------------------------------------------------
-    property bool folded: false            // écran replié derrière le clavier
-    property string switchStatus: "inconnu" // ok | noaccess | absent | inconnu
+    // --- Matériel ------------------------------------------------------------
+    property bool folded: false             // écran replié / clavier détaché
+    property string switchStatus: "inconnu"  // ok | noaccess | absent | inconnu
     property bool hasAccel: false
-    property string orientation: "normal"   // normal | left-up | right-up | bottom-up
-    property bool rotationLocked: false     // verrou temporaire (bouton de la barre)
+    property string accelName: ""
+    property real gx: 0                      // gravité mesurée (m/s²)
+    property real gy: 0
+    property real gz: 0
+    property bool rotationLocked: false      // verrou temporaire (bouton de la barre)
 
-    // --- État dérivé -------------------------------------------------------
+    // Le PC a-t-il de quoi faire une tablette ? (sinon la catégorie Réglages → Tablette est masquée)
+    readonly property bool hasSwitch: switchStatus === "ok" || switchStatus === "noaccess"
+    readonly property bool supported: hasAccel || hasSwitch
+
+    // --- Étalonnage ------------------------------------------------------------
+    property bool calibrating: false         // assistant ouvert : il impose la rotation affichée
+    property int previewTransform: 0
+
+    // Positions de référence : gravité normalisée dans le plan de l'écran → rotation Hyprland
+    readonly property var defaultPoses: [
+        { x: 0, y: -1, t: 0 }, { x: 0, y: 1, t: 2 }, { x: -1, y: 0, t: 1 }, { x: 1, y: 0, t: 3 }
+    ]
+    readonly property var poses: {
+        try {
+            const p = JSON.parse(s.rotationCalib || "[]");
+            if (Array.isArray(p) && p.length >= 2) return p;
+        } catch (e) {}
+        return defaultPoses;
+    }
+    readonly property bool calibrated: (s.rotationCalib || "") !== ""
+
+    // Position reconnue : -1 = indéterminée (à plat ou entre deux positions)
+    function classify(x: real, y: real, z: real): int {
+        const inPlane = Math.hypot(x, y), total = Math.hypot(x, y, z);
+        if (total < 2 || inPlane / total < 0.5) return -1;      // posée à plat (< 30° d'inclinaison)
+        let best = -1, bestDot = 0.82;                          // à moins de ~35° d'une position connue
+        for (const p of poses) {
+            const n = Math.hypot(p.x, p.y) || 1;
+            const d = (x * p.x + y * p.y) / (inPlane * n);
+            if (d > bestDot) { bestDot = d; best = p.t; }
+        }
+        return best;
+    }
+    readonly property int currentPose: classify(gx, gy, gz)
+
+    // Changement validé seulement après quelques mesures identiques (évite les basculements intempestifs)
+    property int sensorTransform: 0
+    property int candidate: -1
+    property int stableCount: 0
+    onCurrentPoseChanged: { candidate = currentPose; stableCount = 0; }
+    function onSample(): void {
+        if (candidate < 0 || candidate === sensorTransform) return;
+        if (++stableCount >= 3) sensorTransform = candidate;
+    }
+
+    // --- État dérivé ---------------------------------------------------------
     readonly property bool active: s.tabletMode === "tablette" || (s.tabletMode === "auto" && folded)
     readonly property bool rotating: !rotationLocked && hasAccel
                                      && (s.autoRotate === "toujours" || (s.autoRotate === "tablette" && active))
-    readonly property int transform: rotating ? ({ "normal": 0, "left-up": 1, "bottom-up": 2, "right-up": 3 }[orientation] ?? 0) : 0
+    readonly property int transform: calibrating ? previewTransform : rotating ? sensorTransform : 0
     readonly property bool portrait: transform === 1 || transform === 3
-    // On ne coupe le clavier intégré que si l'écran est réellement replié (jamais sur simple forçage)
-    readonly property bool inputsOff: folded && s.tabletMode !== "pc" && s.tabletDisableInputs
+    // Clavier intégré coupé seulement si l'écran est réellement replié (jamais sur simple forçage),
+    // et jamais pendant l'étalonnage (pour pouvoir répondre au clavier si le tactile est mal orienté)
+    readonly property bool inputsOff: folded && s.tabletMode !== "pc" && s.tabletDisableInputs && !calibrating
 
     onTransformChanged: applyTimer.restart()
     onInputsOffChanged: applyTimer.restart()
@@ -36,7 +87,7 @@ Singleton {
 
     Timer {
         id: applyTimer
-        interval: 120
+        interval: 80
         onTriggered: root.apply()
     }
 
@@ -56,7 +107,7 @@ Singleton {
     // Au démarrage, repartir d'un état cohérent (écran droit, clavier actif) avant les capteurs
     Component.onCompleted: applyTimer.restart()
 
-    // --- Interrupteur « écran replié » ------------------------------------
+    // --- Interrupteur « écran replié » -----------------------------------------
     Process {
         id: switchWatch
         running: true
@@ -80,34 +131,38 @@ Singleton {
         onTriggered: switchWatch.running = true
     }
 
-    // --- Accéléromètre -----------------------------------------------------
+    // --- Accéléromètre -----------------------------------------------------------
     Process {
-        id: sensor
+        id: accelProbe
         running: true
-        command: ["monitor-sensor", "--accel"]
-        stdout: SplitParser {
-            onRead: line => {
-                // « === Has accelerometer (orientation: normal) » puis
-                // « Accelerometer orientation changed: left-up »
-                const m = line.match(/orientation(?: changed)?: ([a-z-]+)/);
-                if (m) {
-                    root.hasAccel = true;
-                    root.orientation = m[1];
-                } else if (line.includes("No accelerometer")) {
-                    root.hasAccel = false;
-                }
+        command: [Quickshell.env("HOME") + "/.local/bin/accel-watch", "--probe"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim();
+                root.hasAccel = t.startsWith("present");
+                root.accelName = root.hasAccel ? t.slice(8) : "";
             }
         }
-        // Relance seulement si le capteur fonctionnait (sinon iio-sensor-proxy n'est pas installé)
-        onExited: if (root.hasAccel) sensorRestart.restart()
-    }
-    Timer {
-        id: sensorRestart
-        interval: 10000
-        onTriggered: sensor.running = true
     }
 
-    // qs ipc call tablet toggle | set true|false | hardware true|false | lock
+    // Lu seulement quand il sert : rotation active, ou assistant d'étalonnage ouvert
+    Process {
+        id: accel
+        running: root.hasAccel && (root.calibrating || root.rotating)
+        command: [Quickshell.env("HOME") + "/.local/bin/accel-watch", root.calibrating ? "100" : "250"]
+        stdout: SplitParser {
+            onRead: line => {
+                const p = line.split(" ");
+                if (p[0] !== "accel" || p.length < 4) return;
+                root.gx = parseFloat(p[1]);
+                root.gy = parseFloat(p[2]);
+                root.gz = parseFloat(p[3]);
+                root.onSample();
+            }
+        }
+    }
+
+    // qs ipc call tablet toggle | auto | set true|false | hardware true|false | lock | keyboard | calibrate | status
     IpcHandler {
         target: "tablet"
         function toggle(): void { Settings.data.tabletMode = root.active ? "pc" : "tablette"; }
@@ -119,10 +174,17 @@ Singleton {
         }
         function lock(): void { root.rotationLocked = !root.rotationLocked; }
         function keyboard(): void { ShellState.oskOpen = !ShellState.oskOpen; }
+        function calibrate(): void {
+            const reopen = !ShellState.calibrationOpen;
+            ShellState.closeAll();
+            ShellState.calibrationOpen = reopen;
+        }
         function status(): string {
             return "actif=" + root.active + " replié=" + root.folded + " interrupteur=" + root.switchStatus
-                 + " accéléromètre=" + root.hasAccel + " orientation=" + root.orientation
-                 + " rotation=" + root.transform + " clavier-coupé=" + root.inputsOff;
+                 + " accéléromètre=" + (root.hasAccel ? root.accelName : "absent")
+                 + " gravité=" + root.gx.toFixed(2) + "," + root.gy.toFixed(2) + "," + root.gz.toFixed(2)
+                 + " position=" + root.currentPose + " rotation=" + root.transform
+                 + " étalonné=" + root.calibrated + " clavier-coupé=" + root.inputsOff;
         }
     }
 }
