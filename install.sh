@@ -44,6 +44,9 @@ install_links() {
     for f in "$DOT"/bin/*; do
         link "$f" "$HOME/.local/bin/$(basename "$f")"
     done
+    for f in "$DOT"/applications/*.desktop; do
+        link "$f" "$HOME/.local/share/applications/$(basename "$f")"
+    done
 }
 
 install_packages() {

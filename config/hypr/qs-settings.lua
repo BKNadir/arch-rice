@@ -21,8 +21,8 @@ return {
     mouse_speed = 0.00,
     mouse_accel = "adaptive",
     mouse_natural = false,
-    display_mode = "1920x1080",
-    display_scale = 1.25,
+    display_mode = "3840x2160",
+    display_scale = 2,
     cursor_size = 24,
     cursor_theme = "Bibata-Modern-Ice",
 }
