@@ -11,6 +11,8 @@ Singleton {
     property bool oskOpen: false           // clavier tactile (mode tablette)
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
+    property real oskDrag: 0               // 0..1 : clavier tiré par la barre du bas (suit le doigt)
+    property bool oskDragging: false
     property string settingsTab: "apparence"  // catégorie affichée dans les réglages
     property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"
     property bool locked: false

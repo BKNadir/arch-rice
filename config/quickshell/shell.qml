@@ -35,6 +35,7 @@ ShellRoot {
     Panels {}
     Help {}
     Osk {}
+    OskHandle {}
     Calibration {}
 
     IpcHandler {

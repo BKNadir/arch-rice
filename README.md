@@ -62,7 +62,8 @@ Pensé pour l'ASUS ZenBook Flip 13 (UX363EA), écran tactile + stylet.
   (mesure automatique quand elle est immobile, contrôle du quart de tour), une question sur le sens,
   essai libre puis enregistrement, et dépliage pour vérifier le retour en mode PC. La catégorie
   Tablette n'apparaît que si le PC a un accéléromètre ou un écran repliable / clavier détachable.
-- **Clavier tactile** en verre (Quickshell + `wtype`) : bouton dans la barre, ouverture automatique
+- **Clavier tactile** en verre (Quickshell + `wtype`) : glisser vers le haut la petite barre en bas
+  de l'écran (le clavier suit le doigt), poignée pour le ranger vers le bas, bouton dans la barre, ouverture automatique
   avec le lanceur, et sur l'écran de verrouillage. Les fenêtres remontent au-dessus.
 - **Interface agrandie** (barre, menus, textes), clavier et pavé tactile coupés écran replié,
   glisser à 3 doigts sur l'écran pour changer de workspace.

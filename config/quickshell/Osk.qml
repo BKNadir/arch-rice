@@ -24,6 +24,7 @@ PanelWindow {
 
     // Lanceur ouvert en mode tablette : clavier automatique, refermé avec le lanceur
     property bool autoOpened: false
+    property real closeDrag: 0
     Connections {
         target: ShellState
         function onLauncherOpenChanged() {
@@ -54,19 +55,54 @@ PanelWindow {
         strong: true
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 2 * Theme.gap, 1180)
-        height: kb.implicitHeight + 28
+        height: kb.implicitHeight + 28 + 14
         radius: Theme.radiusLg
 
+        // Ouverture : suit le doigt tiré depuis la barre du bas (ShellState.oskDrag) ;
+        // fermeture : suit le doigt tiré vers le bas depuis la poignée (closeDrag)
         transform: Translate {
             id: slide
-            y: win.open ? 0 : panel.height + 12
-            Behavior on y { SpringAnimation { spring: 3.6 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 } }
+            y: win.open ? win.closeDrag : (panel.height + 12) * (1 - ShellState.oskDrag)
+            Behavior on y {
+                enabled: !ShellState.oskDragging && !grab.pressed
+                SpringAnimation { spring: 3.6 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 }
+            }
+        }
+
+        // Poignée : glisser vers le bas pour ranger le clavier
+        MouseArea {
+            id: grab
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 26
+            property real startY: 0
+            function sceneY(y: real): real { return mapToItem(null, 0, y).y; }
+            onPressed: mouse => { startY = sceneY(mouse.y); }
+            onPositionChanged: mouse => { win.closeDrag = Math.max(0, sceneY(mouse.y) - startY); }
+            onReleased: {
+                if (win.closeDrag > 60) { win.autoOpened = false; ShellState.oskOpen = false; }
+                win.closeDrag = 0;
+            }
+            onCanceled: win.closeDrag = 0
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 9
+                width: grab.pressed ? 130 : 110
+                height: 6
+                radius: 3
+                color: grab.pressed ? Theme.accent : Theme.fg
+                opacity: grab.pressed ? 1 : 0.45
+                Behavior on width { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+            }
         }
 
         Keyboard {
             id: kb
             anchors.fill: parent
             anchors.margins: 14
+            anchors.topMargin: 28
 
             onTextKey: (text, ctrl, alt) => {
                 // wtype lit « -x » comme une option : passer ces caractères par leur nom de touche
