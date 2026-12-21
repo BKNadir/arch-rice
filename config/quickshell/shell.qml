@@ -1,0 +1,55 @@
+//@ pragma UseQApplication
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Point d'entrée Quickshell : barre + fond d'écran par écran, et les surfaces globales.
+// Contrôle depuis Hyprland ou un terminal :
+//   qs ipc call launcher toggle | clipboard
+//   qs ipc call power toggle
+//   qs ipc call panel toggle wifi|bluetooth|audio|system|settings
+//   qs ipc call lock lock
+//   qs ipc call wallpaper random | set <chemin>
+ShellRoot {
+    Variants {
+        model: Quickshell.screens
+
+        Scope {
+            id: perScreen
+            required property var modelData
+
+            Wallpaper { screen: perScreen.modelData }
+            Bar { screen: perScreen.modelData }
+        }
+    }
+
+    Launcher {}
+    PowerMenu {}
+    Lock {}
+    Idle {}
+    Notifications {}
+    PolkitDialog {}
+    Osd {}
+    Panels {}
+
+    IpcHandler {
+        target: "panel"
+        function toggle(name: string): void { ShellState.togglePanel(name); }
+    }
+
+    IpcHandler {
+        target: "launcher"
+        function toggle(): void { ShellState.toggleLauncher("apps"); }
+        function clipboard(): void { ShellState.toggleLauncher("clip"); }
+    }
+
+    IpcHandler {
+        target: "power"
+        function toggle(): void { ShellState.togglePower(); }
+    }
+
+    IpcHandler {
+        target: "lock"
+        function lock(): void { ShellState.lock(); }
+    }
+}

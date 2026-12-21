@@ -1,0 +1,5 @@
+# Fichiers locaux / générés
+.qmlls.ini
+*.bak
+*~
+.dotfiles-backup-*

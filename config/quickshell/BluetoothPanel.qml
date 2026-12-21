@@ -1,0 +1,124 @@
+import QtQuick
+import Quickshell
+import Quickshell.Bluetooth
+
+// Menu Bluetooth : activer/désactiver, recherche, appairage, connexion.
+Column {
+    id: root
+
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property bool enabled: adapter?.enabled ?? false
+
+    spacing: 8
+
+    function label(d): string { return d.name || d.deviceName || d.address; }
+
+    function deviceIcon(d): string {
+        const i = d.icon ?? "";
+        if (i.includes("headset") || i.includes("headphone")) return "󰋋";
+        if (i.includes("audio")) return "󰓃";
+        if (i.includes("mouse")) return "󰍽";
+        if (i.includes("keyboard")) return "󰌌";
+        if (i.includes("phone")) return "󰏲";
+        if (i.includes("gaming") || i.includes("joystick")) return "󰊴";
+        if (i.includes("computer")) return "󰟀";
+        return "󰂯";
+    }
+
+    readonly property var devices: adapter
+        ? adapter.devices.values
+            .filter(d => d.paired || d.connected || (d.name && d.name.length > 0 && d.name !== d.address.replace(/:/g, "-")))
+            .slice()
+            .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || label(a).localeCompare(label(b)))
+        : []
+
+    // Arrête la recherche à la fermeture du menu
+    Component.onDestruction: if (adapter?.discovering) adapter.discovering = false
+
+    function activate(d): void {
+        if (d.connected) {
+            d.disconnect();
+        } else if (d.paired) {
+            d.connect();
+        } else {
+            d.trusted = true;
+            d.pair();
+        }
+    }
+
+    PanelHeader {
+        icon: "󰂯"
+        title: "Bluetooth"
+        hasToggle: root.adapter !== null
+        checked: root.enabled
+        onToggled: root.adapter.enabled = !root.adapter.enabled
+    }
+
+    Text {
+        visible: !root.enabled
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        topPadding: 10
+        bottomPadding: 10
+        text: root.adapter === null ? "Aucun adaptateur Bluetooth" : "Bluetooth désactivé"
+        color: Theme.fgDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontSize
+    }
+
+    Repeater {
+        model: root.enabled ? root.devices : []
+
+        delegate: PanelRow {
+            required property var modelData
+            icon: root.deviceIcon(modelData)
+            title: root.label(modelData)
+            subtitle: modelData.pairing ? "Appairage…"
+                    : modelData.connected ? "Connecté" + (modelData.batteryAvailable ? " · " + Math.round((modelData.battery > 1 ? modelData.battery : modelData.battery * 100)) + "%" : "")
+                    : modelData.paired ? "Appairé" : "Disponible"
+            trailing: modelData.connected ? "󰄬" : ""
+            active: modelData.connected
+            busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton && modelData.paired)
+                    modelData.forget();
+                else
+                    root.activate(modelData);
+            }
+        }
+    }
+
+    // Bouton de recherche
+    MouseArea {
+        id: scan
+        visible: root.enabled
+        width: parent.width
+        height: 38
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.adapter.discovering = !root.adapter.discovering
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius
+            color: scan.containsMouse ? Theme.surfaceHi : Theme.surface
+        }
+        Text {
+            anchors.centerIn: parent
+            text: root.adapter?.discovering ? "󰑐  Recherche en cours… (cliquer pour arrêter)" : "󰑐  Rechercher des appareils"
+            color: root.adapter?.discovering ? Theme.accent : Theme.fg
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize
+        }
+    }
+
+    Text {
+        visible: root.enabled
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        text: "Clic : connecter / appairer · Clic droit : oublier"
+        color: Theme.fgDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontSize - 3
+    }
+}

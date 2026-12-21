@@ -1,0 +1,180 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+
+// Menu Système : luminosité, batterie, ne pas déranger, raccourcis d'alimentation.
+Column {
+    id: root
+
+    readonly property var bat: UPower.displayDevice
+    readonly property real pct: bat ? (bat.percentage > 1 ? bat.percentage : bat.percentage * 100) : 0
+    property real brightness: 0
+    property int maxBrightness: 1
+
+    spacing: 8
+
+    function duration(seconds: real): string {
+        if (!seconds || seconds <= 0) return "";
+        const h = Math.floor(seconds / 3600);
+        const m = Math.round((seconds % 3600) / 60);
+        return h > 0 ? h + " h " + (m < 10 ? "0" : "") + m : m + " min";
+    }
+
+    readonly property string batState: {
+        if (!bat) return "";
+        switch (bat.state) {
+        case UPowerDeviceState.Charging: return "En charge" + (duration(bat.timeToFull) ? " · plein dans " + duration(bat.timeToFull) : "");
+        case UPowerDeviceState.FullyCharged: return "Chargée";
+        case UPowerDeviceState.Discharging: return "Sur batterie" + (duration(bat.timeToEmpty) ? " · " + duration(bat.timeToEmpty) + " restantes" : "");
+        default: return "Branchée";
+        }
+    }
+
+    Process {
+        id: readBrightness
+        running: true
+        command: ["sh", "-c", "brightnessctl -m"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // format : device,class,current,percent%,max
+                const f = text.trim().split(",");
+                if (f.length >= 5) {
+                    root.maxBrightness = parseInt(f[4]) || 1;
+                    root.brightness = (parseInt(f[2]) || 0) / root.maxBrightness;
+                }
+            }
+        }
+    }
+
+    function setBrightness(v: real): void {
+        brightness = Math.max(0.01, v);
+        Quickshell.execDetached(["brightnessctl", "-q", "s", Math.round(brightness * 100) + "%"]);
+    }
+
+    PanelHeader { icon: "󰒓"; title: "Système" }
+
+    // Luminosité
+    Row {
+        width: root.width
+        spacing: 10
+        Text {
+            width: 26
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: "󰃠"
+            color: Theme.fg
+            font.family: Theme.iconFont
+            font.pixelSize: 18
+        }
+        Slider {
+            width: root.width - 26 - 48 - 20
+            anchors.verticalCenter: parent.verticalCenter
+            value: root.brightness
+            onMoved: v => root.setBrightness(v)
+        }
+        Text {
+            width: 48
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignRight
+            text: Math.round(root.brightness * 100) + "%"
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize
+        }
+    }
+
+    // Batterie
+    PanelRow {
+        visible: root.bat?.isLaptopBattery ?? false
+        cursorShape: Qt.ArrowCursor
+        icon: root.bat?.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
+        title: "Batterie · " + Math.round(root.pct) + "%"
+        subtitle: root.batState
+    }
+
+    // Ne pas déranger
+    Item {
+        width: root.width
+        height: 40
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: "󰂛   Ne pas déranger"
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize
+        }
+        Toggle {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            checked: ShellState.dnd
+            onToggled: ShellState.dnd = !ShellState.dnd
+        }
+    }
+
+    // Mode d'énergie (power-profiles-daemon)
+    Segmented {
+        width: root.width
+        readonly property var profiles: [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
+        options: [
+            { icon: "󰌪", label: "Économie" },
+            { icon: "󰾅", label: "Équilibré" },
+            { icon: "󰓅", label: "Performance" }
+        ]
+        currentIndex: Math.max(0, profiles.indexOf(PowerProfiles.profile))
+        onSelected: i => PowerProfiles.profile = profiles[i]
+    }
+
+    // Raccourcis
+    Row {
+        width: root.width
+        spacing: 8
+
+        Repeater {
+            model: [
+                { icon: "󰌾", tip: "Verrouiller", run: () => ShellState.lock() },
+                { icon: "󰒓", tip: "Réglages", run: () => ShellState.togglePanel("settings") },
+                { icon: "⏻", tip: "Alimentation", run: () => ShellState.togglePower() }
+            ]
+            delegate: MouseArea {
+                id: b
+                required property var modelData
+                width: (root.width - 16) / 3
+                height: 44
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: modelData.run()
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    color: b.containsMouse ? Theme.surfaceHi : Theme.surface
+                    border.width: 1
+                    border.color: b.containsMouse ? Theme.borderHi : Theme.border
+                    scale: b.pressed ? 0.94 : 1
+                    Behavior on color { ColorAnimation { duration: Theme.med } }
+                    Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+                }
+                Column {
+                    anchors.centerIn: parent
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: b.modelData.icon
+                        color: Theme.fg
+                        font.family: Theme.iconFont
+                        font.pixelSize: 16
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: b.modelData.tip
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize - 3
+                    }
+                }
+            }
+        }
+    }
+}

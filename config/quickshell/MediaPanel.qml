@@ -1,0 +1,266 @@
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Widgets
+import Quickshell.Services.Pipewire
+
+// Panneau « Lecteur » : pochette, titre, progression, commandes, choix du lecteur.
+Column {
+    id: root
+
+    readonly property var player: Media.player
+    spacing: 12
+
+    function fmt(sec: real): string {
+        if (!sec || sec < 0 || !isFinite(sec)) return "0:00";
+        const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    // La position MPRIS n'est pas poussée en continu : on la rafraîchit chaque seconde
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.player?.isPlaying ?? false
+        triggeredOnStart: true
+        onTriggered: root.player?.positionChanged()
+    }
+
+    PanelHeader { icon: "󰎈"; title: "Lecteur" }
+
+    // ---- Pochette + infos ----
+    Item {
+        width: root.width
+        height: 116
+
+        ClippingRectangle {
+            id: art
+            width: 116
+            height: 116
+            radius: Theme.radius
+            color: Theme.surface
+
+            Image {
+                id: cover
+                anchors.fill: parent
+                source: Media.artUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                visible: status === Image.Ready
+                opacity: visible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.slow } }
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: cover.status !== Image.Ready
+                text: "󰝚"
+                color: Theme.accent
+                font.family: Theme.iconFont
+                font.pixelSize: 44
+            }
+
+            // Pulsation douce de la pochette pendant la lecture
+            scale: Media.playing ? 1 : 0.94
+            Behavior on scale { SpringAnimation { spring: 3 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
+        }
+
+        Column {
+            anchors.left: art.right
+            anchors.leftMargin: 16
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+
+            Text {
+                width: parent.width
+                text: Media.source
+                color: Theme.accent
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 0.6
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: Media.title
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize + 3
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: Media.artist
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: root.player?.trackAlbum ?? ""
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 2
+                elide: Text.ElideRight
+            }
+            Equalizer {
+                visible: Media.soundActive
+                bars: 6
+                implicitHeight: 16
+            }
+        }
+    }
+
+    // ---- Progression ----
+    Column {
+        width: root.width
+        spacing: 2
+        visible: (root.player?.lengthSupported ?? false) && (root.player?.length ?? 0) > 0
+
+        Slider {
+            width: parent.width
+            value: root.player ? root.player.position / Math.max(1, root.player.length) : 0
+            onMoved: v => { if (root.player?.canSeek) root.player.position = v * root.player.length; }
+        }
+        Item {
+            width: parent.width
+            height: 14
+            Text {
+                text: root.fmt(root.player?.position ?? 0)
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+            }
+            Text {
+                anchors.right: parent.right
+                text: root.fmt(root.player?.length ?? 0)
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+            }
+        }
+    }
+
+    // ---- Commandes ----
+    Row {
+        visible: root.player !== null
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 18
+
+        component Ctrl: MouseArea {
+            id: c
+            property string icon: ""
+            property bool big: false
+            property bool can: true
+            width: big ? 56 : 42
+            height: width
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            opacity: can ? 1 : 0.35
+            anchors.verticalCenter: parent.verticalCenter
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: c.big ? "transparent" : (c.containsMouse ? Theme.surfaceHi : "transparent")
+                gradient: c.big ? grad : null
+                scale: c.pressed ? 0.88 : c.containsMouse ? 1.08 : 1
+                Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
+                Gradient {
+                    id: grad
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.accent }
+                    GradientStop { position: 1; color: Theme.accent2 }
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                text: c.icon
+                color: c.big ? Theme.accentInk : Theme.fg
+                font.family: Theme.iconFont
+                font.pixelSize: c.big ? 26 : 20
+            }
+        }
+
+        Ctrl {
+            icon: (root.player?.shuffle ?? false) ? "󰒝" : "󰒞"
+            can: root.player?.shuffleSupported ?? false
+            onClicked: if (can) root.player.shuffle = !root.player.shuffle
+        }
+        Ctrl { icon: "󰒮"; can: root.player?.canGoPrevious ?? false; onClicked: Media.previous() }
+        Ctrl { icon: Media.playing ? "󰏤" : "󰐊"; big: true; can: root.player?.canTogglePlaying ?? false; onClicked: Media.togglePlaying() }
+        Ctrl { icon: "󰒭"; can: root.player?.canGoNext ?? false; onClicked: Media.next() }
+        Ctrl {
+            icon: "󰆍"
+            can: root.player?.canRaise ?? false
+            onClicked: { if (can) { root.player.raise(); ShellState.panel = ""; } }
+        }
+    }
+
+    // ---- Application sans MPRIS : volume de son flux ----
+    Column {
+        visible: root.player === null && Media.fallbackNode !== null
+        width: root.width
+        spacing: 6
+
+        Text {
+            text: "Cette application ne fournit pas de commandes de lecture."
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 2
+            width: parent.width
+            wrapMode: Text.Wrap
+        }
+        PwObjectTracker { objects: [Media.fallbackNode] }
+        Slider {
+            width: parent.width
+            value: Media.fallbackNode?.audio?.volume ?? 0
+            onMoved: v => { if (Media.fallbackNode?.audio) Media.fallbackNode.audio.volume = v; }
+        }
+    }
+
+    // ---- Choix du lecteur (si plusieurs) ----
+    Flow {
+        visible: Media.players.length > 1
+        width: root.width
+        spacing: 6
+
+        Repeater {
+            model: Media.players
+            delegate: MouseArea {
+                id: chip
+                required property var modelData
+                readonly property bool current: modelData === Media.player
+                width: chipText.implicitWidth + 24
+                height: 28
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Media.pinned = modelData
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 14
+                    color: chip.current ? Theme.accentSoft : (chip.containsMouse ? Theme.surfaceHi : Theme.surface)
+                    border.width: 1
+                    border.color: chip.current ? Theme.accentLine : Theme.border
+                    Behavior on color { ColorAnimation { duration: Theme.med } }
+                }
+                Text {
+                    id: chipText
+                    anchors.centerIn: parent
+                    text: (chip.modelData.isPlaying ? "󰐊 " : "") + (chip.modelData.identity || "Lecteur")
+                    color: chip.current ? Theme.accent : Theme.fg
+                    font.family: Theme.iconFont
+                    font.pixelSize: Theme.fontSize - 2
+                }
+            }
+        }
+    }
+}

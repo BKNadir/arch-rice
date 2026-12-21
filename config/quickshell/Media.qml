@@ -1,0 +1,99 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+
+// Détection de la lecture audio :
+//  1. MPRIS (Spotify, Firefox, VLC, mpv…) : titre, artiste, pochette, commandes.
+//  2. En secours, PipeWire : n'importe quelle application qui émet du son (nom de l'appli).
+// Fournit aussi le niveau sonore en temps réel (pour l'égaliseur animé de la barre).
+Singleton {
+    id: root
+
+    // ---- MPRIS ----
+    readonly property var players: Mpris.players.values
+    property var pinned: null    // lecteur choisi à la main dans le panneau
+    readonly property var player: {
+        if (pinned && players.includes(pinned)) return pinned;
+        return players.find(p => p.isPlaying)
+            ?? players.find(p => (p.trackTitle ?? "") !== "")
+            ?? null;
+    }
+    readonly property bool playing: player?.isPlaying ?? false
+
+    // ---- PipeWire : flux de lecture et niveau sonore ----
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null)
+
+    PwObjectTracker { objects: [root.sink].concat(root.streams) }
+
+    PwNodePeakMonitor {
+        id: sinkPeak
+        node: root.sink
+        enabled: root.sink !== null
+    }
+
+    // Un moniteur par flux pour savoir quelle application joue réellement
+    Variants {
+        id: streamPeaks
+        model: root.streams
+        PwNodePeakMonitor {
+            required property var modelData
+            node: modelData
+            enabled: true
+        }
+    }
+
+    readonly property real level: sinkPeak.peak
+    readonly property bool soundActive: level > 0.002
+
+    function loudestStream() {
+        let best = null, max = 0.002;
+        const inst = streamPeaks.instances;
+        for (let i = 0; i < inst.length; i++) {
+            const m = inst[i];
+            if (m && m.peak > max) { max = m.peak; best = m.modelData; }
+        }
+        // Repli : premier flux de lecture si le niveau par flux n'est pas disponible
+        return best ?? (root.streams.length > 0 ? root.streams[0] : null);
+    }
+
+    function appName(n): string {
+        const p = n?.properties ?? {};
+        return p["application.name"] || p["media.name"] || n?.name || "Audio";
+    }
+
+    // Lecture « sans MPRIS » : du son sort, mais aucun lecteur MPRIS ne joue
+    property bool fallbackActive: false
+    property string fallbackApp: ""
+    // Petit délai pour ne pas clignoter entre deux sons courts
+    Timer {
+        interval: 700
+        running: true
+        repeat: true
+        onTriggered: {
+            const s = root.soundActive ? root.loudestStream() : null;
+            if (!root.playing && s) {
+                root.fallbackActive = true;
+                root.fallbackApp = root.appName(s);
+                root.fallbackNode = s;
+            } else if (!root.soundActive || root.playing) {
+                root.fallbackActive = false;
+            }
+        }
+    }
+    property var fallbackNode: null
+
+    // Quelque chose à afficher dans la barre ?
+    readonly property bool active: (player !== null && (playing || (player.trackTitle ?? "") !== "")) || fallbackActive
+
+    readonly property string title: player ? (player.trackTitle || player.identity || "Lecture") : fallbackApp
+    readonly property string artist: player ? (player.trackArtist ?? "") : "Lecture audio"
+    readonly property string artUrl: player?.trackArtUrl ?? ""
+    readonly property string source: player ? (player.identity ?? "") : fallbackApp
+
+    function togglePlaying(): void { if (player?.canTogglePlaying) player.togglePlaying(); }
+    function next(): void { if (player?.canGoNext) player.next(); }
+    function previous(): void { if (player?.canGoPrevious) player.previous(); }
+}

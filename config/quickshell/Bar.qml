@@ -1,0 +1,397 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Widgets
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import Quickshell.Services.SystemTray
+import Quickshell.Networking
+import Quickshell.Bluetooth
+
+// Barre flottante en trois îlots de verre : [lanceur + workspaces] [horloge + média] [tray + statut]
+PanelWindow {
+    id: bar
+
+    anchors { top: true; left: true; right: true }
+    implicitHeight: Theme.barHeight + 6
+    exclusiveZone: Theme.barHeight + 6
+    color: "transparent"
+    WlrLayershell.namespace: "qs-bar"
+
+    // OLED : décalage de quelques pixels toutes les 2 minutes pour éviter le marquage
+    property real shiftX: 0
+    property real shiftY: 0
+    Timer {
+        interval: 120000
+        repeat: true
+        running: Settings.data.oled && Settings.data.pixelShift
+        onRunningChanged: if (!running) { bar.shiftX = 0; bar.shiftY = 0; }
+        onTriggered: {
+            bar.shiftX = Math.round(Math.random() * 6 - 3);
+            bar.shiftY = Math.round(Math.random() * 2 - 1);
+        }
+    }
+
+    // Seuls les îlots captent la souris ; les espaces entre eux laissent passer les clics.
+    mask: Region {
+        Region { item: leftIsland }
+        Region { item: centerIsland }
+        Region { item: rightIsland }
+    }
+
+    // =================================================================
+    //  Îlot gauche : lanceur + workspaces avec indicateur liquide
+    // =================================================================
+    Glass {
+        id: leftIsland
+        transform: Translate { x: bar.shiftX; y: bar.shiftY }
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.leftMargin: Theme.gap
+        anchors.topMargin: 6
+        height: Theme.barHeight
+        width: leftRow.implicitWidth + 12
+        radius: height / 2
+        Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
+
+        Row {
+            id: leftRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 6
+            spacing: 6
+
+            BarItem {
+                icon: "󰣇"
+                iconColor: Theme.accent
+                active: ShellState.launcherOpen && ShellState.launcherMode === "apps"
+                onClicked: ShellState.toggleLauncher("apps")
+            }
+
+            Item {
+                id: wsBox
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: wsRow.implicitWidth
+                implicitHeight: 24
+
+                readonly property int cell: 24
+                readonly property var workspaces: Hyprland.workspaces.values
+                    .filter(w => w.id > 0)
+                    .sort((a, b) => a.id - b.id)
+                readonly property int focusedIndex: Math.max(0, workspaces.findIndex(w => w.id === Hyprland.focusedWorkspace?.id))
+
+                // --- Goutte : les bords gauche et droit suivent la cible à des vitesses différentes,
+                //     ce qui étire l'indicateur pendant le déplacement puis le laisse se rétracter.
+                property real targetL: focusedIndex * (cell + wsRow.spacing)
+                property real targetR: targetL + cell
+                property bool goingRight: true
+                onTargetLChanged: goingRight = targetL > blob.l
+
+                Rectangle {
+                    id: blob
+                    property real l: wsBox.targetL
+                    property real r: wsBox.targetR
+                    Behavior on l { NumberAnimation { duration: wsBox.goingRight ? 420 * Theme.tk : 200 * Theme.tk; easing.type: Easing.OutCubic } }
+                    Behavior on r { NumberAnimation { duration: wsBox.goingRight ? 200 * Theme.tk : 420 * Theme.tk; easing.type: Easing.OutCubic } }
+
+                    x: l
+                    width: Math.max(wsBox.cell, r - l)
+                    height: wsBox.cell
+                    radius: height / 2
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.accent }
+                        GradientStop { position: 1; color: Theme.accent2 }
+                    }
+                }
+
+                Row {
+                    id: wsRow
+                    spacing: 4
+
+                    Repeater {
+                        model: wsBox.workspaces
+
+                        delegate: MouseArea {
+                            id: ws
+                            required property var modelData
+                            required property int index
+                            readonly property bool isFocused: index === wsBox.focusedIndex
+
+                            width: wsBox.cell
+                            height: wsBox.cell
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Hyprland.dispatch(`hl.dsp.focus({ workspace = "${modelData.id}" })`)
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width
+                                height: parent.height
+                                radius: height / 2
+                                color: ws.modelData.urgent ? Theme.bad : Theme.surfaceHi
+                                opacity: !ws.isFocused && (ws.containsMouse || ws.modelData.urgent) ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: Theme.med } }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: ws.modelData.id
+                                color: ws.isFocused ? Theme.accentInk : Theme.fgDim
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 1
+                                font.weight: ws.isFocused ? Font.Bold : Font.Medium
+                                scale: ws.isFocused ? 1.08 : 1
+                                Behavior on color { ColorAnimation { duration: Theme.med } }
+                                Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =================================================================
+    //  Îlot central : horloge (+ morceau en cours)
+    // =================================================================
+    SystemClock {
+        id: clock
+        precision: Settings.data.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    readonly property bool showMedia: Settings.data.showMedia && Media.active
+
+    Glass {
+        id: centerIsland
+        transform: Translate { x: bar.shiftX; y: bar.shiftY }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 6
+        height: Theme.barHeight
+        width: centerRow.implicitWidth + 32
+        radius: height / 2
+        Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
+
+        highlighted: ShellState.panel === "media"
+
+        // Clic : lecteur (si lecture) ou menu Système · clic molette : lecture/pause · molette : piste suivante/précédente
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.MiddleButton) Media.togglePlaying();
+                else ShellState.togglePanel(bar.showMedia ? "media" : "system");
+            }
+            onWheel: wheel => {
+                if (!bar.showMedia) return;
+                if (wheel.angleDelta.y < 0) Media.next(); else Media.previous();
+            }
+        }
+
+        Row {
+            id: centerRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: clock.date.toLocaleString(Qt.locale(), Settings.data.clockSeconds ? "HH:mm:ss" : "HH:mm")
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize + 1
+                font.weight: Font.Bold
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: clock.date.toLocaleString(Qt.locale(), "ddd d MMM")
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize
+            }
+
+            // Média en lecture : égaliseur animé + titre
+            Row {
+                id: media
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                clip: true
+                opacity: bar.showMedia ? 1 : 0
+                width: bar.showMedia ? implicitWidth : 0
+                visible: width > 1
+                Behavior on opacity { NumberAnimation { duration: Theme.med } }
+                Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
+
+                Rectangle { width: 1; height: 14; color: Theme.border; anchors.verticalCenter: parent.verticalCenter }
+
+                Equalizer { anchors.verticalCenter: parent.verticalCenter }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 280)
+                    elide: Text.ElideRight
+                    text: Media.title + (Media.artist !== "" ? " · " + Media.artist : "")
+                    color: Media.playing || Media.fallbackActive ? Theme.fg : Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 1
+                    Behavior on color { ColorAnimation { duration: Theme.med } }
+                }
+            }
+        }
+    }
+
+    // =================================================================
+    //  Îlot droit : tray + réseau + bluetooth + son + batterie + alimentation
+    // =================================================================
+    Glass {
+        id: rightIsland
+        transform: Translate { x: bar.shiftX; y: bar.shiftY }
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.rightMargin: Theme.gap
+        anchors.topMargin: 6
+        height: Theme.barHeight
+        width: rightRow.implicitWidth + 12
+        radius: height / 2
+        Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
+
+        Row {
+            id: rightRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            spacing: 2
+
+            // Tray
+            Repeater {
+                model: SystemTray.items
+
+                delegate: MouseArea {
+                    id: trayItem
+                    required property var modelData
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: mouse => {
+                        if ((mouse.button === Qt.RightButton || modelData.onlyMenu) && modelData.hasMenu) {
+                            const p = trayItem.mapToItem(null, 0, trayItem.height + 8);
+                            modelData.display(bar, p.x, p.y);
+                        } else {
+                            modelData.activate();
+                        }
+                    }
+
+                    IconImage {
+                        anchors.centerIn: parent
+                        implicitSize: 16
+                        source: trayItem.modelData.icon
+                        scale: trayItem.containsMouse ? 1.15 : 1
+                        Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.25 * Theme.dk) } }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: SystemTray.items.values.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 14
+                color: Theme.border
+            }
+
+            // Réseau
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property var devices: Networking.devices.values
+                readonly property var wired: devices.find(d => d.type === DeviceType.Wired && d.connected) ?? null
+                readonly property var wifiDev: devices.find(d => d.type === DeviceType.Wifi) ?? null
+                readonly property var wifi: wifiDev ? (wifiDev.networks.values.find(n => n.connected) ?? null) : null
+                readonly property real strength: wifi ? (wifi.signalStrength > 1 ? wifi.signalStrength / 100 : wifi.signalStrength) : 0
+
+                icon: wired ? "󰈀"
+                    : !Networking.wifiEnabled ? "󰤮"
+                    : !wifi ? "󰤯"
+                    : strength > 0.75 ? "󰤨"
+                    : strength > 0.5 ? "󰤥"
+                    : strength > 0.25 ? "󰤢" : "󰤟"
+                iconColor: (wired || wifi) ? Theme.fg : Theme.fgDim
+                active: ShellState.panel === "wifi"
+                onClicked: ShellState.togglePanel("wifi")
+            }
+
+            // Bluetooth
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property var adapter: Bluetooth.defaultAdapter
+                readonly property int connectedCount: Bluetooth.devices.values.filter(d => d.connected).length
+
+                visible: adapter !== null
+                icon: !adapter?.enabled ? "󰂲" : connectedCount > 0 ? "󰂱" : "󰂯"
+                iconColor: adapter?.enabled ? Theme.fg : Theme.fgDim
+                active: ShellState.panel === "bluetooth"
+                onClicked: ShellState.togglePanel("bluetooth")
+            }
+
+            // Son
+            BarItem {
+                id: vol
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property var sink: Pipewire.defaultAudioSink
+                readonly property real level: sink?.audio?.volume ?? 0
+                readonly property bool muted: sink?.audio?.muted ?? true
+
+                PwObjectTracker { objects: [vol.sink] }
+
+                icon: muted ? "󰝟" : level > 0.66 ? "󰕾" : level > 0.33 ? "󰖀" : "󰕿"
+                iconColor: muted ? Theme.fgDim : Theme.fg
+                active: ShellState.panel === "audio"
+                onClicked: mouse => {
+                    if (mouse.button === Qt.MiddleButton && sink?.audio)
+                        sink.audio.muted = !sink.audio.muted;
+                    else
+                        ShellState.togglePanel("audio");
+                }
+                onWheel: wheel => {
+                    if (!sink?.audio) return;
+                    const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+                    sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + step));
+                }
+            }
+
+            // Batterie
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property var dev: UPower.displayDevice
+                readonly property real pct: dev ? (dev.percentage > 1 ? dev.percentage : dev.percentage * 100) : 0
+                readonly property bool charging: dev?.state === UPowerDeviceState.Charging
+                                              || dev?.state === UPowerDeviceState.FullyCharged
+
+                visible: dev?.isLaptopBattery ?? false
+                icon: charging ? "󰂄"
+                    : pct > 90 ? "󰁹" : pct > 70 ? "󰂁" : pct > 50 ? "󰁿"
+                    : pct > 30 ? "󰁽" : pct > 15 ? "󰁻" : "󰂃"
+                iconColor: charging ? Theme.good : pct <= 15 ? Theme.bad : pct <= 30 ? Theme.warn : Theme.fg
+                label: Settings.data.batteryPercent ? Math.round(pct) + "%" : ""
+                active: ShellState.panel === "system"
+                onClicked: ShellState.togglePanel("system")
+            }
+
+            // Alimentation
+            BarItem {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "⏻"
+                iconColor: Theme.bad
+                active: ShellState.powerOpen
+                onClicked: ShellState.togglePower()
+            }
+        }
+    }
+}

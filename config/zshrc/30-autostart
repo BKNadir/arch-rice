@@ -1,0 +1,8 @@
+# -----------------------------------------------------
+# AUTOSTART
+# -----------------------------------------------------
+
+# Fastfetch dans les terminaux graphiques
+if [[ $(tty) == *"pts"* ]]; then
+    fastfetch --config examples/13
+fi

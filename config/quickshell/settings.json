@@ -1,0 +1,17 @@
+{
+    "accent": "bleu",
+    "animations": "liquide",
+    "batteryPercent": true,
+    "blackWallpaper": false,
+    "clockSeconds": false,
+    "dimInactive": false,
+    "gaps": 8,
+    "glassBlur": true,
+    "oled": false,
+    "pixelShift": true,
+    "radius": 22,
+    "showMedia": true,
+    "textScale": 1,
+    "transparency": 0.58,
+    "wobble": false
+}

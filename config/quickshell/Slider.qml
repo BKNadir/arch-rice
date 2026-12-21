@@ -1,0 +1,63 @@
+import QtQuick
+
+// Curseur 0..1 : remplissage dégradé qui suit la valeur avec un ressort, poignée qui grossit au survol.
+Item {
+    id: root
+
+    property real value: 0
+    property bool dimmed: false
+    signal moved(real v)
+
+    implicitHeight: 24
+
+    function clamp(v: real): real { return Math.max(0, Math.min(1, v)); }
+
+    property real shown: clamp(value)
+    Behavior on shown { enabled: !area.pressed; SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.4 * Theme.dk); epsilon: 0.001 } }
+
+    Rectangle {
+        id: track
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: area.containsMouse || area.pressed ? 10 : 6
+        radius: height / 2
+        color: Theme.surfaceHi
+        Behavior on height { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+
+        Rectangle {
+            width: Math.max(track.height, track.width * root.shown)
+            height: parent.height
+            radius: height / 2
+            opacity: root.dimmed ? 0.35 : 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.accent }
+                GradientStop { position: 1; color: Theme.accent2 }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.med } }
+        }
+    }
+
+    Rectangle {
+        width: 16
+        height: 16
+        radius: 8
+        anchors.verticalCenter: parent.verticalCenter
+        x: track.width * root.shown - width / 2
+        color: Theme.fg
+        scale: area.pressed ? 1.25 : area.containsMouse ? 1 : 0
+        Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        anchors.topMargin: -4
+        anchors.bottomMargin: -4
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onPressed: m => root.moved(root.clamp(m.x / width))
+        onPositionChanged: m => { if (pressed) root.moved(root.clamp(m.x / width)); }
+        onWheel: w => root.moved(root.clamp(root.value + (w.angleDelta.y > 0 ? 0.05 : -0.05)))
+    }
+}
