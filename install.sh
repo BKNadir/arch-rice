@@ -84,6 +84,7 @@ install_system() {
     info "Gestionnaire de session (greeter Quickshell) et écran de connexion greetd"
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
     sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter" /usr/local/bin/arch-rice-greeter
+    sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter-session" /usr/local/bin/arch-rice-greeter-session
     # Greeter files, outside $HOME so the `greeter` user can read them
     sudo rm -rf /usr/share/arch-rice-greeter
     sudo install -d -m755 /usr/share/arch-rice-greeter

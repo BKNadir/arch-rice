@@ -1,0 +1,153 @@
+#!/usr/bin/python3
+# Session wrapper for Hyprland started from the arch-rice greeter.
+#
+# greetd starts the session on the login VT as soon as the greeter exits, and the VT
+# switches back to console text until Hyprland takes over the display. Instead of a
+# terminal flash, this wrapper clears the console and shows a short welcome message in
+# the user's language (same message as the greeter's welcome screen), hides the cursor,
+# then starts the session with its output redirected to a log file so nothing overwrites
+# the message while Hyprland initializes.
+#
+# Usage (from Greeter.qml): arch-rice-greeter-session /usr/bin/start-hyprland
+import json
+import os
+import shutil
+import sys
+import unicodedata
+
+GREETER_DIR = os.environ.get("ARCH_RICE_GREETER_DIR", "/usr/share/arch-rice-greeter")
+STATE_DIR = os.environ.get("QS_GREETER_STATE_DIR", "/var/lib/arch-rice-greeter")
+
+LANGS = {
+    "fr", "en", "nl", "de", "es", "it", "pt", "pl", "cs", "sv", "da", "nb", "fi",
+    "ro", "hu", "el", "tr", "ru", "uk", "ar", "he", "hi", "id", "vi", "zh", "ja", "ko",
+}
+# Scripts whose glyphs the default Linux console font does not cover: keep the
+# console message readable by falling back to English there.
+CONSOLE_FALLBACK = {"el", "ru", "uk", "ar", "he", "hi", "zh", "ja", "ko"}
+
+# 256-color console approximations of the DE accent names
+ACCENT_COLORS = {
+    "bleu": 111, "violet": 183, "rose": 218,
+    "vert": 115, "orange": 215, "cyan": 117,
+}
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def system_lang():
+    raw = os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    if not raw:
+        try:
+            with open("/etc/locale.conf", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("LANG="):
+                        raw = line.split("=", 1)[1].strip().strip('"')
+                        break
+        except OSError:
+            pass
+    base = raw.split(".")[0].split("@")[0].split("_")[0]
+    if base in ("no", "nn"):
+        base = "nb"
+    if base in LANGS:
+        return base
+    return "en" if raw else "fr"
+
+
+def current_lang(theme):
+    lang = os.environ.get("QS_GREETER_LANG", "").strip()
+    if lang in LANGS:
+        return lang
+    lang = str(theme.get("language", "auto"))
+    if lang in LANGS:
+        return lang
+    return system_lang()
+
+
+def message(lang):
+    if lang == "fr":
+        return "Bienvenue"
+    if lang in CONSOLE_FALLBACK:
+        lang = "en"
+    for base in (os.path.join(GREETER_DIR, "i18n"), os.path.join(STATE_DIR, "i18n")):
+        data = read_json(os.path.join(base, lang + ".json"))
+        if data.get("Bienvenue"):
+            return data["Bienvenue"]
+    return "Welcome"
+
+
+def text_width(text):
+    width = 0
+    for ch in text:
+        if unicodedata.combining(ch):
+            continue
+        width += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return width
+
+
+def centered(row, text, style, cols):
+    col = max(1, (cols - text_width(text)) // 2 + 1)
+    return f"\033[{row};{col}H{style}{text}\033[0m"
+
+
+def show_welcome():
+    theme = read_json(os.path.join(STATE_DIR, "theme.json"))
+    lang = current_lang(theme)
+    hello = message(lang)
+    user = os.environ.get("USER") or ""
+    session = os.environ.get("QS_GREETER_SESSION_NAME", "")
+    accent = ACCENT_COLORS.get(str(theme.get("accent", "bleu")), 111)
+
+    cols, rows = shutil.get_terminal_size((240, 67))
+    cols = max(cols, 40)
+    rows = max(rows, 12)
+    mid = rows // 2
+    out = [
+        "\033[?25l",                 # hide cursor
+        "\033[48;5;232m",            # dark background matching the greeter
+        "\033[2J\033[H",             # clear screen
+    ]
+    out.append(centered(max(1, mid - 1), hello, f"\033[1;38;5;{accent}m", cols))
+    if user:
+        out.append(centered(mid + 1, user, "\033[38;5;250m", cols))
+    if session:
+        out.append(centered(min(rows, mid + 3), session, "\033[38;5;245m", cols))
+    sys.stdout.write("".join(out))
+    sys.stdout.flush()
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv:
+        sys.stderr.write("usage: arch-rice-greeter-session COMMAND [ARGS...]\n")
+        return 2
+
+    show_welcome()
+
+    # Keep Hyprland's startup output off the console: the welcome message stays visible
+    # until the compositor draws its first frame.
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "state")
+    log_path = os.path.join(state_home, "arch-rice", "greeter-session.log")
+    devnull = os.open(os.devnull, os.O_RDONLY)
+    try:
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    except OSError:
+        log_fd = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, 0)
+    os.dup2(log_fd, 1)
+    os.dup2(log_fd, 2)
+    os.execvp(argv[0], argv)
+    return 127
+
+
+if __name__ == "__main__":
+    sys.exit(main())

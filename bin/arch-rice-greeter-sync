@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Copies the DE appearance to the session manager (greeter) state directory:
-#   theme.json   <- ~/.config/quickshell/settings.json
-#   wallpaper.*  <- current wallpaper (copied: the greeter user cannot read $HOME)
-#   i18n/*.json  <- DE translation dictionaries
-#   last-user    <- current user name, preselected on the login screen
+#   theme.json     <- ~/.config/quickshell/settings.json
+#   wallpaper.*    <- current wallpaper (copied: the greeter user cannot read $HOME)
+#   i18n/*.json    <- DE translation dictionaries
+#   display-scale  <- monitor scale set in the DE (Hyprland settings)
+#   cursor-size / cursor-theme <- cursor settings of the DE
+#   last-user      <- current user name, preselected on the login screen
 # Called by Quickshell at startup and on every appearance change; safe to run at any time.
 set -u
 
@@ -22,8 +24,26 @@ put() { # put <src> <dst>
     cp -f "$src" "$dst.tmp" && chmod 644 "$dst.tmp" && mv -f "$dst.tmp" "$dst"
 }
 
+put_value() { # put_value <text> <dst>
+    local val="$1" dst="$2"
+    [ "$(cat "$dst" 2>/dev/null || true)" = "$val" ] && return 0
+    printf '%s\n' "$val" > "$dst.tmp" && chmod 644 "$dst.tmp" && mv -f "$dst.tmp" "$dst"
+}
+
 # Theme: appearance settings, same file the DE settings panel writes
 put "$cfg/settings.json" "$DST/theme.json"
+
+# Display scale and cursor: written by the DE in ~/.config/hypr/qs-settings.lua.
+# The greeter uses them to scale its UI like the DE (QT_SCALE_FACTOR, cursor size).
+hypr="$home/.config/hypr/qs-settings.lua"
+if [ -r "$hypr" ]; then
+    scale=$(sed -n 's/^[[:space:]]*display_scale[[:space:]]*=[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$hypr" 2>/dev/null | head -n1)
+    [ -n "$scale" ] && put_value "$scale" "$DST/display-scale"
+    csize=$(sed -n 's/^[[:space:]]*cursor_size[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$hypr" 2>/dev/null | head -n1)
+    [ -n "$csize" ] && put_value "$csize" "$DST/cursor-size"
+    ctheme=$(sed -n 's/^[[:space:]]*cursor_theme[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$hypr" 2>/dev/null | head -n1)
+    [ -n "$ctheme" ] && put_value "$ctheme" "$DST/cursor-theme"
+fi
 
 # Translation dictionaries of the DE
 if [ -d "$cfg/i18n" ]; then

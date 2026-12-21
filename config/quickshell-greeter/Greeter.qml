@@ -27,11 +27,14 @@ FocusScope {
     property string toastText: ""
     property real shakeX: 0
     property real appear: 0
+    // Welcome screen shown briefly between successful auth and the session start
+    property bool welcoming: false
+    property real welcomeAppear: 0
 
     readonly property bool demo: !root.live
     readonly property var session: Sessions.current
     readonly property real pad: Math.round(30 * Theme.ts)
-    readonly property bool modal: sessionOpen || langOpen || pendingPower !== "" || success
+    readonly property bool modal: sessionOpen || langOpen || pendingPower !== "" || success || welcoming
 
     onUsernameChanged: if (root.editingUser) userField.text = root.username
 
@@ -65,6 +68,11 @@ FocusScope {
         root.statusText = message !== "" ? message : I18n.t("Mot de passe incorrect");
         root.busy = false;
         root.password = "";
+        if (root.welcoming) {
+            root.welcoming = false;
+            launchTimer.stop();
+            welcomeAnim.stop();
+        }
         shakeAnim.restart();
         if (!root.modal) field.forceActiveFocus();
     }
@@ -75,6 +83,11 @@ FocusScope {
         let argv = s.argv.slice();
         if (s.session_type === "x11" && argv.length > 0 && argv[0] !== "startx" && argv[0] !== "/usr/bin/startx")
             argv = ["startx"].concat(argv);
+        // Hyprland: go through the session wrapper, which keeps a welcome message on the
+        // console while the compositor starts (no terminal output flash).
+        const isHyprland = [s.id, s.desktop_names || "", argv.join(" ")].join(" ").toLowerCase().includes("hyprland");
+        if (s.session_type !== "x11" && isHyprland)
+            argv = ["/usr/local/bin/arch-rice-greeter-session"].concat(argv);
         return argv;
     }
 
@@ -86,8 +99,47 @@ FocusScope {
             "XDG_SESSION_TYPE=" + (s.session_type === "x11" ? "x11" : "wayland"),
             "XDG_SESSION_DESKTOP=" + desktop,
             "XDG_CURRENT_DESKTOP=" + names.join(":"),
-            "DESKTOP_SESSION=" + s.id
+            "DESKTOP_SESSION=" + s.id,
+            // Language and session name: used for the welcome message on the console
+            "QS_GREETER_LANG=" + I18n.lang,
+            "QS_GREETER_SESSION_NAME=" + (s.name || "")
         ];
+    }
+
+    // Smooth hand-off: greetd kills the greeter as soon as launch() is called, so the
+    // welcome transition plays first, then the session wrapper keeps the same greeting
+    // on the VT while Hyprland starts.
+    function startWelcome(): void {
+        if (root.welcoming) return;
+        root.welcoming = true;
+        root.password = "";
+        root.welcomeAppear = 0;
+        welcomeAnim.restart();
+        launchTimer.restart();
+    }
+
+    function finishLaunch(): void {
+        if (!root.session) return;
+        Greetd.launch(root.launchArgv(root.session), root.launchEnv(root.session), true);
+    }
+
+    Timer {
+        id: launchTimer
+        interval: Math.round(900 * Math.max(0.4, Theme.tk))
+        onTriggered: root.finishLaunch()
+    }
+
+    SequentialAnimation {
+        id: welcomeAnim
+        running: false
+        NumberAnimation {
+            target: root
+            property: "welcomeAppear"
+            from: 0
+            to: 1
+            duration: Math.round(280 * Theme.tk)
+            easing.type: Easing.OutCubic
+        }
     }
 
     Timer {
@@ -118,7 +170,7 @@ FocusScope {
                 root.fail(I18n.t("Aucune session trouvée"));
                 return;
             }
-            Greetd.launch(root.launchArgv(root.session), root.launchEnv(root.session), true);
+            root.startWelcome();
         }
         function onError(error) {
             root.fail(error && error.length > 0 ? error : I18n.t("Échec de la connexion"));
@@ -448,18 +500,11 @@ FocusScope {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: GreeterInfo.hostname !== "" ? GreeterInfo.hostname : "arch-rice"
+                    text: GreeterInfo.hostname !== "" ? GreeterInfo.hostname : "ArchLinux"
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 1
                     font.weight: Font.DemiBold
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "arch-rice"
-                    color: Theme.fgDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSize - 2
                 }
             }
         }
@@ -1754,6 +1799,54 @@ FocusScope {
                         font.weight: Font.Medium
                     }
                 }
+            }
+        }
+    }
+
+    // ───────────── Welcome transition (real sign-in) ─────────────
+
+    // Covers the greeter right after authentication, then greetd starts the session
+    // (the session wrapper shows the same greeting on the VT during the hand-off).
+    Item {
+        id: welcomeLayer
+        anchors.fill: parent
+        visible: root.welcoming
+        z: 30
+        opacity: root.welcomeAppear
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#07080f"
+        }
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 12
+            transform: Translate { y: (1 - root.welcomeAppear) * 18 }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: I18n.t("Bienvenue")
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Math.round(64 * Theme.ts)
+                font.bold: true
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.username
+                color: Theme.accent
+                font.family: Theme.font
+                font.pixelSize: Math.round(24 * Theme.ts)
+                font.weight: Font.DemiBold
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.session !== null
+                text: root.session ? (root.session.name + " · " + (root.session.session_type === "x11" ? "X11" : "Wayland")) : ""
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Math.round(15 * Theme.ts)
             }
         }
     }

@@ -30,8 +30,10 @@ Le script récupère le dépôt dans `~/dotfiles` et lance `install.sh`, qui :
 - crée les liens de `config/`, `home/`, `bin/` et `applications/` (les fichiers existants sont
   sauvegardés dans `~/.dotfiles-backup-<date>`) ;
 - installe le gestionnaire de session Quickshell dans `/usr/share/arch-rice-greeter`, son lanceur
-  `/usr/local/bin/arch-rice-greeter` et la configuration greetd (avec repli automatique sur
-  tuigreet si l'interface graphique ne démarre pas) ;
+  `/usr/local/bin/arch-rice-greeter`, le lanceur de session
+  `/usr/local/bin/arch-rice-greeter-session` (message d'accueil sur la console pendant le
+  démarrage de Hyprland) et la configuration greetd (avec repli automatique sur tuigreet si
+  l'interface graphique ne démarre pas) ;
 - active les services (greetd, Bluetooth, NetworkManager, profils d'énergie, cache pacman) et la
   règle udev du mode tablette ;
 - règle le compte (zsh, dossiers utilisateur, fond d'écran par défaut, thème et traductions du

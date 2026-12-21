@@ -41,6 +41,53 @@ if [ -r /etc/locale.conf ]; then
     [ -n "${LANG:-}" ] && export LANG
 fi
 
+# UI scale: follow the monitor scale set in the DE (synced by arch-rice-greeter-sync), or
+# derive it from the panel density (native mode + EDID physical size) when no scale is
+# known yet, so small high-resolution panels get a scaled-up, readable interface.
+read_scale() {
+    s=""
+    [ -r "$STATE_DIR/display-scale" ] && s=$(tr -d ' \n\r' < "$STATE_DIR/display-scale" 2>/dev/null)
+    case "$s" in
+        ''|*[!0-9.]*|*.*.*) s="" ;;
+    esac
+    if [ -n "$s" ] && awk -v v="$s" 'BEGIN { exit !(v + 0 >= 0.5 && v + 0 <= 4) }'; then
+        printf '%s\n' "$s"
+        return
+    fi
+    for dir in /sys/class/drm/card*-*; do
+        [ -d "$dir" ] || continue
+        [ "$(cat "$dir/status" 2>/dev/null)" = "connected" ] || continue
+        mode=$(head -n1 "$dir/modes" 2>/dev/null)
+        w=${mode%x*}; h=${mode#*x}; h=${h%%[!0-9]*}
+        wmm=$(od -An -tu1 -j21 -N1 "$dir/edid" 2>/dev/null | tr -d ' \n')
+        hmm=$(od -An -tu1 -j22 -N1 "$dir/edid" 2>/dev/null | tr -d ' \n')
+        case "$w$h$wmm$hmm" in ''|*[!0-9]*) continue ;; esac
+        [ "$wmm" -gt 0 ] && [ "$hmm" -gt 0 ] || continue
+        awk -v w="$w" -v h="$h" -v wmm="$wmm" -v hmm="$hmm" 'BEGIN {
+            dpi = sqrt(w * w + h * h) / (sqrt(wmm * wmm + hmm * hmm) / 2.54);
+            s = int(dpi / 160 * 4 + 0.5) / 4;
+            if (s < 1) s = 1;
+            if (s > 3) s = 3;
+            printf "%g\n", s;
+        }'
+        return
+    done
+    printf '1\n'
+}
+
+scale=$(read_scale)
+export QT_SCALE_FACTOR="$scale"
+
+# Cursor: same theme as the DE, size scaled with the display
+csize=24
+[ -r "$STATE_DIR/cursor-size" ] && csize=$(tr -d ' \n\r' < "$STATE_DIR/cursor-size" 2>/dev/null)
+case "$csize" in ''|*[!0-9]*) csize=24 ;; esac
+export XCURSOR_SIZE=$(awk -v c="$csize" -v s="$scale" 'BEGIN { printf "%d", c * s + 0.5 }')
+if [ -r "$STATE_DIR/cursor-theme" ]; then
+    ctheme=$(tr -d '\n\r' < "$STATE_DIR/cursor-theme" 2>/dev/null)
+    [ -n "$ctheme" ] && [ -d "/usr/share/icons/$ctheme" ] && export XCURSOR_THEME="$ctheme"
+fi
+
 # Graphical greeter. If cage or Quickshell dies during startup, fall back to tuigreet.
 cage -s -- qs -p "$GREETER_DIR/shell.qml" &
 pid=$!

@@ -36,14 +36,18 @@ ShellRoot {
         }
     }
 
-    // Real greeter: a regular toplevel window, maximized and fullscreened by cage.
+    // Real greeter: a regular toplevel window covering the whole output.
     // (cage has no wlr-layer-shell, so a layer surface would not be mapped.)
+    // Its size follows the screen explicitly: relying on cage to maximize it left a
+    // small 1280x800 window in the middle of large (4K) outputs.
     FloatingWindow {
         id: liveWin
         visible: GreeterInfo.live
         title: "arch-rice — gestionnaire de session"
-        implicitWidth: 1280
-        implicitHeight: 800
+        readonly property var scr: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        screen: scr
+        implicitWidth: scr ? scr.width : 1280
+        implicitHeight: scr ? scr.height : 800
         color: "#07080f"
 
         Loader {
