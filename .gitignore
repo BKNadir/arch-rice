@@ -4,3 +4,4 @@
 *~
 .dotfiles-backup-*
 config/hypr/qs-tablet-state.lua
+config/gtk-3.0/bookmarks

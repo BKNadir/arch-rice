@@ -1,7 +1,4 @@
 bibata-cursor-theme-bin
-docker-desktop
 grimblast-git
-nautilus-open-any-terminal
 oh-my-posh-bin
-yay-bin
-yay-bin-debug
+nautilus-open-any-terminal

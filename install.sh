@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Installation des dotfiles (Arch Linux + Hyprland + Quickshell).
 #
-#   ./install.sh            installe les paquets, crée les liens, configure greetd
+#   ./install.sh            installe les paquets, crée les liens, configure le système
 #   ./install.sh --links    crée uniquement les liens symboliques
+#
+# Sur une machine neuve, le plus simple est bootstrap.sh (une seule commande, voir README).
+# Le script peut être relancé sans risque : il ne refait que ce qui manque.
 #
 # Les fichiers existants sont déplacés dans ~/.dotfiles-backup-<date> avant d'être remplacés.
 set -euo pipefail
+
+[ "$(id -u)" -ne 0 ] || { echo "Lance install.sh avec ton compte utilisateur, pas en root." >&2; exit 1; }
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
@@ -43,17 +48,17 @@ install_links() {
 
 install_packages() {
     info "Mise à jour et installation des paquets officiels"
-    sudo pacman -Syu --needed - < "$DOT/packages/pacman.txt"
+    grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt" | sudo pacman -Syu --needed -
 
     if ! command -v yay >/dev/null; then
         info "Installation de yay"
         local tmp; tmp="$(mktemp -d)"
         git clone https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
-        (cd "$tmp/yay-bin" && makepkg -si --noconfirm)
+        (cd "$tmp/yay-bin" && makepkg -si --noconfirm --needed)
         rm -rf "$tmp"
     fi
     info "Installation des paquets AUR"
-    grep -vE '^(yay|yay-bin)$' "$DOT/packages/aur.txt" | yay -S --needed -
+    grep -vE '^\s*(#|$)' "$DOT/packages/aur.txt" | yay -S --needed --answerdiff None --answerclean None -
 }
 
 install_system() {
@@ -66,11 +71,33 @@ install_system() {
     sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
 }
 
+install_user() {
+    info "Dossiers utilisateur (Images, Documents…)"
+    xdg-user-dirs-update || true
+
+    if [ "$(getent passwd "$USER" | cut -d: -f7)" != "/usr/bin/zsh" ]; then
+        info "Shell par défaut : zsh"
+        sudo chsh -s /usr/bin/zsh "$USER"
+    fi
+
+    # Fond d'écran : le premier de ~/wallpaper ; sans image, un dégradé est créé
+    local wall="$HOME/wallpaper"
+    if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
+        info "Fond d'écran par défaut : $wall/arch-rice.png"
+        mkdir -p "$wall"
+        magick -size 3840x2160 -define gradient:angle=135 gradient:'#1b1f3a'-'#5b3a8c' \
+            \( -size 3840x2160 radial-gradient:'#7aa2ff66'-'#00000000' \) -compose screen -composite \
+            "$wall/arch-rice.png"
+    fi
+}
+
 if [ "${1:-}" = "--links" ]; then
     install_links
 else
     install_packages
     install_links
     install_system
-    info "Terminé. Redémarre pour arriver sur greetd puis Hyprland."
+    install_user
+    info "Terminé. Redémarre : connexion avec greetd, puis Hyprland démarre avec l'interface Quickshell."
+    info "Raccourcis : Super + H. Réglages : clic sur l'icône des réglages dans la barre."
 fi

@@ -27,12 +27,32 @@ Les dossiers de `config/` sont reliés à `~/.config/` par des liens symboliques
 
 ## Installation
 
+Sur un Arch Linux fraîchement installé (base + réseau + un compte avec sudo), **une seule commande** :
+
 ```sh
-git clone <ce dépôt> ~/dotfiles
-cd ~/dotfiles
-./install.sh            # paquets + liens + greetd
-./install.sh --links    # uniquement les liens
+curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh | bash
 ```
+
+Le script installe git, récupère le dépôt dans `~/dotfiles`, puis lance `install.sh`, qui :
+
+1. installe les paquets de l'interface (`packages/pacman.txt`), yay, puis les paquets AUR
+   (`packages/aur.txt`) ;
+2. crée les liens de `config/`, `home/` et `bin/` (les fichiers existants sont sauvegardés dans
+   `~/.dotfiles-backup-<date>`) ;
+3. configure le système : greetd + tuigreet, règle udev du mode tablette, services (Bluetooth,
+   NetworkManager, profils d'énergie, nettoyage du cache pacman) ;
+4. règle le compte : zsh par défaut, dossiers utilisateur, fond d'écran par défaut si
+   `~/wallpaper` est vide.
+
+Il suffit ensuite de redémarrer. Le script peut être relancé sans risque.
+
+```sh
+~/dotfiles/install.sh            # tout (relance possible)
+~/dotfiles/install.sh --links    # uniquement les liens
+```
+
+Le dépôt ne contient que l'interface (Hyprland, Quickshell, terminal, shell, polices, thèmes) :
+les applications personnelles s'installent à part.
 
 ## Interface Quickshell
 
