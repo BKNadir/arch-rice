@@ -8,8 +8,9 @@ import Quickshell.Services.Greetd
 // Preview in the current session (floating window, simulated sign-in):
 //   qs -p ~/dotfiles/config/quickshell-greeter
 // or the helper: ~/.local/bin/qs-greeter-demo
-// Under greetd it runs inside cage (kiosk compositor), which fullscreens the window,
-// and authenticates through Quickshell.Services.Greetd.
+// Under greetd it runs inside a minimal Hyprland session (hyprland.lua) as a fullscreen
+// wlr-layer-shell surface (no window, no frame), and authenticates through
+// Quickshell.Services.Greetd.
 ShellRoot {
     Component {
         id: previewGreeter

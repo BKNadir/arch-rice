@@ -26,14 +26,18 @@ curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh
 
 Le script récupère le dépôt dans `~/dotfiles` et lance `install.sh`, qui :
 
-- installe les paquets officiels et AUR nécessaires (Hyprland, Quickshell, cage pour le greeter…) ;
+- installe les paquets officiels et AUR nécessaires (Hyprland, Quickshell, Plymouth…) ;
 - crée les liens de `config/`, `home/`, `bin/` et `applications/` (les fichiers existants sont
   sauvegardés dans `~/.dotfiles-backup-<date>`) ;
-- installe le gestionnaire de session Quickshell dans `/usr/share/arch-rice-greeter`, son lanceur
-  `/usr/local/bin/arch-rice-greeter`, le lanceur de session
-  `/usr/local/bin/arch-rice-greeter-session` (message d'accueil sur la console pendant le
-  démarrage de Hyprland) et la configuration greetd (avec repli automatique sur tuigreet si
-  l'interface graphique ne démarre pas) ;
+- installe le gestionnaire de session Quickshell dans `/usr/share/arch-rice-greeter` (avec sa
+  session Hyprland minimale `hyprland.lua` : Quickshell s'affiche en surface de couche plein
+  écran, sans fenêtre, à l'échelle de l'écran), son lanceur `/usr/local/bin/arch-rice-greeter`,
+  le lanceur de session `/usr/local/bin/arch-rice-greeter-session` (message d'accueil sur la
+  console pendant le démarrage de Hyprland) et la configuration greetd (avec repli automatique
+  sur tuigreet si l'interface graphique ne démarre pas) ;
+- installe l'écran de démarrage Plymouth `arch-animated` (logo Arch et points bleus animés),
+  ajoute le hook `plymouth` à mkinitcpio et `splash` à la ligne de commande GRUB, puis régénère
+  l'initramfs et la configuration GRUB ;
 - active les services (greetd, Bluetooth, NetworkManager, profils d'énergie, cache pacman) et la
   règle udev du mode tablette ;
 - règle le compte (zsh, dossiers utilisateur, fond d'écran par défaut, thème et traductions du

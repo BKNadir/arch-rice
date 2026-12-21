@@ -96,6 +96,7 @@ install_system() {
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter/i18n
 
     info "Écran de démarrage Plymouth (logo Arch animé)"
+    sudo rm -rf /usr/share/plymouth/themes/arch-animated
     sudo install -d -m755 /usr/share/plymouth/themes/arch-animated
     sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
     sudo install -Dm644 "$DOT/system/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
