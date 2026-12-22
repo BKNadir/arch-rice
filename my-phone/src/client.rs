@@ -28,6 +28,8 @@ pub fn state() -> Outcome {
 
 pub fn command(name: &str, value: Option<&str>) -> Outcome {
     let mut stream = open()?;
+    // Numbers and objects are given as JSON; the rest is text.
+    let value = value.map(|value| serde_json::from_str(value).unwrap_or_else(|_| json!(value)));
     writeln!(stream, "{}", json!({ "id": 1, "do": name, "value": value }))?;
     for line in BufReader::new(stream).lines() {
         let answer: Value = serde_json::from_str(&line?)?;

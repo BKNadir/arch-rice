@@ -8,6 +8,7 @@
 mod account;
 mod bluez;
 mod client;
+mod features;
 mod hotspot;
 mod hub;
 mod identity;
@@ -18,6 +19,7 @@ mod proto;
 mod relay;
 mod rfcomm;
 mod socket;
+mod tables;
 mod token;
 mod values;
 mod wifi;
@@ -61,13 +63,41 @@ fn main() -> ExitCode {
 
 type Outcome<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
+/// Starts the link through the relay; the Bluetooth part works without it.
+fn relay_link(hub: &Arc<hub::Hub>) -> Outcome<Arc<features::Features>> {
+    let identity = identity::Identity::load()?;
+    let device = identity.device.clone();
+    let (link, events) = link::Link::new(relay::Client::new(identity));
+    let features = Arc::new(features::Features::new(link.clone(), hub.clone(), &device)?);
+    let follower = features.clone();
+    std::thread::spawn(move || follower.follow(events));
+    let runner = link.clone();
+    std::thread::spawn(move || runner.run());
+    std::thread::spawn(move || {
+        if let Err(e) = link.reach() {
+            eprintln!("my-phone: reaching the phone: {e}");
+        }
+    });
+    Ok(features)
+}
+
 fn daemon() -> Outcome {
     let hub = Arc::new(hub::Hub::default());
+    hub.set("linked", serde_json::json!(false));
     let phone = Arc::new(bluez::Phone::connect(hub.clone())?);
     let listener = socket::listen()?;
     let watcher = phone.clone();
     std::thread::spawn(move || watcher.watch_hotspot());
+    let features = relay_link(&hub).inspect_err(|e| eprintln!("my-phone: no link through the relay: {e}")).ok();
     let commands = phone.clone();
-    std::thread::spawn(move || socket::serve(&listener, &hub, move |name, value| commands.command(name, value)));
+    std::thread::spawn(move || {
+        socket::serve(&listener, &hub, move |name, value| {
+            // The Bluetooth part knows these; the rest goes through the relay.
+            if ["media.", "hotspot."].iter().any(|group| name.starts_with(group)) || ["phone.connect", "phone.disconnect"].contains(&name) {
+                return commands.command(name, value);
+            }
+            features.as_ref().ok_or("this computer is not linked to the phone yet")?.command(name, value)
+        });
+    });
     phone.follow()
 }
