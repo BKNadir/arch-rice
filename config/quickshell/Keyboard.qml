@@ -44,8 +44,18 @@ Item {
 
     implicitHeight: rows.implicitHeight
 
-    // Layout per interface language: AZERTY for French, QWERTZ for German, QWERTY otherwise,
-    // and native rows for Cyrillic, Greek, Hebrew and Arabic interfaces ("sym" adapts per language).
+    // Layout chosen in Settings (oskLayout), or automatic from the interface language:
+    // AZERTY for French, QWERTZ for German, native rows for Cyrillic/Greek/Hebrew/Arabic,
+    // QWERTY otherwise. "sym" adapts to the layout.
+    function activeLayout(): string {
+        const choice = Settings.data.oskLayout || "auto";
+        if (choice !== "auto") return choice;
+        const lang = I18n.lang;
+        if (lang === "fr") return "azerty";
+        if (lang === "de") return "qwertz";
+        if (nativeLayouts[lang]) return lang;
+        return "qwerty";
+    }
     function buildLayers(): var {
         const back = { k: "BackSpace", label: "󰭜", w: 1.5, rep: true };
         const shift = { act: "shift", w: 1.5 };
@@ -58,37 +68,39 @@ Item {
             ["[", "]", "{", "}", "<", ">", "|", "\\", "~", "^"],
             [{ act: "layer", to: "num", label: "123", w: 1.5 }, "$", "£", "=", "`", "°", "§", "µ", back]
         ];
-        const latin2 = "a s d f g h j k l".split(" ");
-        const latin3 = [shift].concat("z x c v b n m".split(" "), [back]);
-        const qwerty = {
-            abc: ["a z e r t y u i o p".split(" "), latin2, latin3],
-            sym: ["á à é è í ì ó ò ú ù".split(" ")].concat([sym]), num: num
+        const latin = {
+            azerty: ["a z e r t y u i o p".split(" "), "q s d f g h j k l m".split(" "),
+                     [shift].concat("w x c v b n".split(" "), ["'"], [back])],
+            qwerty: ["q w e r t y u i o p".split(" "), "a s d f g h j k l".split(" "),
+                     [shift].concat("z x c v b n m".split(" "), [back])],
+            qwertz: ["q w e r t z u i o p".split(" "), "a s d f g h j k l".split(" "),
+                     [shift].concat("y x c v b n m".split(" "), [back])]
         };
-        const native = {
-            ru: ["й ц у к е н г ш щ з х".split(" "), "ф ы в а п р о л д ж э".split(" "),
-                 [shift].concat("я ч с м и т ь б ю".split(" "), [back])],
-            uk: ["й ц у к е н г ш щ з х".split(" "), "ф і в а п р о л д ж".split(" "),
-                 [shift].concat("я ч с м и т ь б ю".split(" "), [back])],
-            el: ["ς ε ρ τ υ θ ι ο π".split(" "), "α σ δ φ γ η ξ κ λ".split(" "),
-                 [shift].concat("ζ χ ψ ω β ν μ".split(" "), [back])],
-            he: [["/", "'", "ק", "ר", "א", "ט", "ו", "ן", "ם", "פ"],
-                 ["ש", "ד", "ג", "כ", "ע", "י", "ח", "ל", "ך", "ף"],
-                 [shift].concat(["ז", "ס", "ב", "ה", "נ", "מ", "צ", "ת", "ץ"], [back])],
-            ar: ["ض ص ث ق ف غ ع ه خ ح".split(" "), "ش س ي ب ل ا ت ن م ك".split(" "),
-                 [shift].concat("ظ ط ذ ر و ز د ج".split(" "), [back])]
+        const syms = {
+            azerty: "é è ê à ç ù â ô î ë".split(" "),
+            qwerty: "á à é è í ì ó ò ú ù".split(" "),
+            qwertz: "ä ö ü ß á à é è ú ù".split(" ")
         };
-        switch (I18n.lang) {
-        case "fr":
-            return { abc: ["a z e r t y u i o p".split(" "), "q s d f g h j k l m".split(" "),
-                           [shift].concat("w x c v b n".split(" "), ["'"], [back])],
-                     sym: ["é è ê à ç ù â ô î ë".split(" ")].concat([sym]), num: num };
-        case "de":
-            return { abc: ["q w e r t z u i o p".split(" "), latin2, latin3],
-                     sym: ["ä ö ü ß á à é è ú ù".split(" ")].concat([sym]), num: num };
-        default:
-            return native[I18n.lang] ?? qwerty;
-        }
+        const name = activeLayout();
+        return {
+            abc: nativeLayouts[name] ?? latin[name] ?? latin.qwerty,
+            sym: (syms[name] ?? syms.qwerty).concat([sym]),
+            num: num
+        };
     }
+    readonly property var nativeLayouts: ({
+        ru: ["й ц у к е н г ш щ з х".split(" "), "ф ы в а п р о л д ж э".split(" "),
+             [{ act: "shift", w: 1.5 }].concat("я ч с м и т ь б ю".split(" "), [{ k: "BackSpace", label: "󰭜", w: 1.5, rep: true }])],
+        uk: ["й ц у к е н г ш щ з х".split(" "), "ф і в а п р о л д ж".split(" "),
+             [{ act: "shift", w: 1.5 }].concat("я ч с м и т ь б ю".split(" "), [{ k: "BackSpace", label: "󰭜", w: 1.5, rep: true }])],
+        el: ["ς ε ρ τ υ θ ι ο π".split(" "), "α σ δ φ γ η ξ κ λ".split(" "),
+             [{ act: "shift", w: 1.5 }].concat("ζ χ ψ ω β ν μ".split(" "), [{ k: "BackSpace", label: "󰭜", w: 1.5, rep: true }])],
+        he: [["/", "'", "ק", "ר", "א", "ט", "ו", "ן", "ם", "פ"],
+             ["ש", "ד", "ג", "כ", "ע", "י", "ח", "ל", "ך", "ף"],
+             [{ act: "shift", w: 1.5 }].concat(["ז", "ס", "ב", "ה", "נ", "מ", "צ", "ת", "ץ"], [{ k: "BackSpace", label: "󰭜", w: 1.5, rep: true }])],
+        ar: ["ض ص ث ق ف غ ع ه خ ح".split(" "), "ش س ي ب ل ا ت ن م ك".split(" "),
+             [{ act: "shift", w: 1.5 }].concat("ظ ط ذ ر و ز د ج".split(" "), [{ k: "BackSpace", label: "󰭜", w: 1.5, rep: true }])]
+    })
     readonly property var layers: buildLayers()
 
     readonly property var functionRow: [

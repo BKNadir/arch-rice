@@ -65,6 +65,7 @@ Singleton {
             property bool tabletUi: true           // interface agrandie pour le tactile en mode tablette
             property bool tabletDisableInputs: true // clavier et pavé tactile coupés quand l'écran est replié
             property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
+            property string oskLayout: "auto"      // clavier tactile : auto | azerty | qwerty | qwertz | ru | uk | el | he | ar
             property string rotationCalib: ""      // positions étalonnées (JSON [{x, y, t}]), vide = défaut
             property bool calibrationAsked: false  // assistant déjà proposé automatiquement
 

@@ -111,8 +111,29 @@ Column {
     }
 
     CcCard {
+        id: oskCard
         width: root.w
         title: I18n.t("Clavier tactile")
+        readonly property var oskLayouts: [
+            { value: "auto", label: I18n.t("Automatique (langue du système)"), hint: I18n.t("Langue de l'interface") },
+            { value: "azerty", label: "AZERTY", hint: "Français" },
+            { value: "qwerty", label: "QWERTY", hint: "English" },
+            { value: "qwertz", label: "QWERTZ", hint: "Deutsch" },
+            { value: "ru", label: "Русский", hint: "ЙЦУКЕН" },
+            { value: "uk", label: "Українська", hint: "ЙЦУКЕН" },
+            { value: "el", label: "Ελληνικά", hint: "Ελληνικό" },
+            { value: "he", label: "עברית", hint: "עברית" },
+            { value: "ar", label: "العربية", hint: "العربية" }
+        ]
+        readonly property string oskLayoutName: oskLayouts.find(l => l.value === root.s.oskLayout)?.label ?? root.s.oskLayout
+        CcRow {
+            icon: "󰌌"
+            label: I18n.t("Disposition du clavier")
+            value: oskCard.oskLayoutName
+            clickable: true
+            onClicked: ShellState.askPick(I18n.t("Disposition du clavier"), oskCard.oskLayouts, root.s.oskLayout,
+                                          v => root.s.oskLayout = v)
+        }
         CcRow {
             icon: "󰌌"
             label: I18n.t("Ouvrir automatiquement en mode tablette")
