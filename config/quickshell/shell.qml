@@ -29,6 +29,7 @@ ShellRoot {
     PowerMenu {}
     Lock {}
     Idle {}
+    Welcome {}
     Notifications {}
     PolkitDialog {}
     Osd {}

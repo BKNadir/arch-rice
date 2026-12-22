@@ -83,8 +83,9 @@ FocusScope {
         let argv = s.argv.slice();
         if (s.session_type === "x11" && argv.length > 0 && argv[0] !== "startx" && argv[0] !== "/usr/bin/startx")
             argv = ["startx"].concat(argv);
-        // Hyprland: go through the session wrapper, which keeps a welcome message on the
-        // console while the compositor starts (no terminal output flash).
+        // Hyprland: go through the session wrapper, which clears the console to black
+        // while the compositor starts (no terminal output flash); the DE's Welcome
+        // overlay then shows the same greeting as the greeter.
         const isHyprland = [s.id, s.desktop_names || "", argv.join(" ")].join(" ").toLowerCase().includes("hyprland");
         if (s.session_type !== "x11" && isHyprland)
             argv = ["/usr/local/bin/arch-rice-greeter-session"].concat(argv);
@@ -100,15 +101,18 @@ FocusScope {
             "XDG_SESSION_DESKTOP=" + desktop,
             "XDG_CURRENT_DESKTOP=" + names.join(":"),
             "DESKTOP_SESSION=" + s.id,
-            // Language and session name: used for the welcome message on the console
+            // Language, session name and user: used by the DE's Welcome overlay
+            // shown right after Hyprland starts (replaces the old console message).
             "QS_GREETER_LANG=" + I18n.lang,
-            "QS_GREETER_SESSION_NAME=" + (s.name || "")
+            "QS_GREETER_SESSION_NAME=" + (s.name || ""),
+            "QS_GREETER_USER=" + root.username.trim(),
+            "QS_GREETER_WELCOME=1"
         ];
     }
 
     // Smooth hand-off: greetd kills the greeter as soon as launch() is called, so the
-    // welcome transition plays first, then the session wrapper keeps the same greeting
-    // on the VT while Hyprland starts.
+    // welcome transition plays first; the session wrapper then keeps the VT black until
+    // Hyprland starts, and the DE's Welcome overlay resumes the same greeting.
     function startWelcome(): void {
         if (root.welcoming) return;
         root.welcoming = true;

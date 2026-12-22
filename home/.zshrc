@@ -36,11 +36,13 @@ alias wifi='qs ipc call panel toggle wifi'
 alias raccourcis='qs ipc call help toggle'
 alias dots='cd ~/dotfiles && git status -sb'
 
-# --- Claude Code sur Ollama Cloud : claude-lama ---------------------------
-#   claude-lama        lance Claude Code avec le dernier modèle utilisé
-#   claude-lama -l     liste les modèles Ollama Cloud (compatibles outils), choisit, puis lance
-# Au premier lancement, la clé API (ollama.com/settings/keys) est demandée puis enregistrée
-# dans ~/.config/ollama-cloud/ (hors dépôt, lisible par toi seul) avec le dernier modèle choisi.
+# --- Claude Code on Ollama Cloud: claude-lama ------------------------------
+#   claude-lama              launch Claude Code with the last selected model
+#   claude-lama -l           list Ollama Cloud models (tool-capable), pick one, then launch
+#   claude-lama -c           continue the most recent Claude Code session in the current directory
+#   claude-lama --continue   same as -c (both options are forwarded to Claude Code)
+# On first launch, the API key (ollama.com/settings/keys) is requested once and saved
+# in ~/.config/ollama-cloud/ (outside the repository, readable only by you) with the last chosen model.
 claude-lama() {
     local dir="$HOME/.config/ollama-cloud" key model
     local key_file="$dir/api-key" model_file="$dir/model"

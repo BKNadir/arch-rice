@@ -79,6 +79,9 @@ hl.config({
         force_default_wallpaper  = 0,
         background_color = "rgb(07080f)",
         disable_autoreload = true,
+        -- Suppress the "launched without start-hyprland" warning: this minimal
+        -- session is started directly by arch-rice-greeter (no watchdog needed).
+        disable_watchdog_warning = true,
     },
     input = {
         kb_layout  = kblayout,
