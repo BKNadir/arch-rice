@@ -6,6 +6,7 @@
 //!   my-phone do <command> [value]    ask the daemon to do something
 
 mod account;
+mod banners;
 mod bluez;
 mod client;
 mod clipboard;
@@ -77,6 +78,8 @@ fn relay_link(hub: &Arc<hub::Hub>) -> Outcome<Arc<features::Features>> {
     std::thread::spawn(move || runner.run());
     let watcher = features.clone();
     std::thread::spawn(move || watcher.watch_clipboard());
+    let listener = features.clone();
+    std::thread::spawn(move || listener.watch_banners());
     std::thread::spawn(move || {
         if let Err(e) = link.reach() {
             eprintln!("my-phone: reaching the phone: {e}");

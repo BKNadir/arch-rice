@@ -16,6 +16,13 @@ Singleton {
     readonly property string hotspot: topics.hotspot?.state ?? "off"      // off, asking, joining, on
     readonly property bool hotspotBusy: hotspot === "asking" || hotspot === "joining"
 
+    // Messages, notifications, photos… come through the internet, unlike the rest.
+    readonly property bool linked: topics.linked ?? false
+    readonly property var settings: topics.settings ?? ({})
+    property bool ringing: false
+    property string tab: "home"     // the panel's: home, messages, notifications, people, photos
+    onLinkedChanged: if (!linked) ringing = false
+
     property string error: ""
     property int lastId: 0
     property var waiting: ({})      // request id → callback(error)
@@ -35,6 +42,18 @@ Singleton {
 
     // The daemon speaks English; its usual refusals are shown in the interface's language.
     readonly property var reasons: [
+        ["is in airplane mode", "Le mode avion du téléphone est activé"],
+        ["no SIM card", "Le téléphone n'a pas de carte SIM"],
+        ["no network", "Le téléphone n'a pas de réseau"],
+        ["was not sent", "Le message n'a pas été envoyé"],
+        ["refused on the phone", "Refusé sur le téléphone"],
+        ["needs a permission", "Le téléphone demande une autorisation : ouvrez l'application de liaison sur le téléphone"],
+        ["over mobile data", "Le téléphone ne synchronise pas en données mobiles"],
+        ["phone is locked", "Le téléphone est verrouillé"],
+        ["not on the relay", "Le téléphone est hors ligne"],
+        ["could not do it", "Le téléphone n'a pas pu le faire"],
+        ["does not offer this", "Le téléphone ne propose pas cette fonction"],
+        ["did not send the photo", "Le téléphone n'a pas envoyé la photo"],
         ["airplane mode", "Le mode avion du téléphone est activé"],
         ["data saver", "L'économiseur de données du téléphone est activé"],
         ["mobile plan", "Le forfait mobile n'autorise pas le partage"],
@@ -56,6 +75,26 @@ Singleton {
 
     function toggleHotspot(): void {
         if (!hotspotBusy) run(hotspot === "on" ? "hotspot.off" : "hotspot.on");
+    }
+
+    function toggleRinging(): void {
+        const on = !ringing;
+        run("phone.ring", on, reason => { if (reason === "") root.ringing = on; });
+    }
+
+    // The same number, written the national or the international way.
+    function sameNumber(a: string, b: string): bool {
+        const end = n => n.replace(/\D/g, "").slice(-9);
+        return a === b || (end(a).length >= 7 && end(a) === end(b));
+    }
+    // "14:05" today, "12/03" this year, "12/03/25" before.
+    function when(time: var): string {
+        const date = new Date(time ?? 0), now = new Date();
+        if (date.toDateString() === now.toDateString()) return Qt.formatTime(date, "HH:mm");
+        return Qt.formatDate(date, date.getFullYear() === now.getFullYear() ? "dd/MM" : "dd/MM/yy");
+    }
+    function lasting(seconds: int): string {
+        return seconds < 60 ? I18n.t("%1 s", [seconds]) : I18n.t("%1 min", [Math.round(seconds / 60)]);
     }
 
     function receive(line: string): void {
@@ -94,10 +133,11 @@ Singleton {
     }
     Timer { id: retry; interval: 700; onTriggered: if (!socket.connected) socket.connected = true }
 
-    // qs ipc call phone hotspot | status
+    // qs ipc call phone hotspot | status | open <tab>
     IpcHandler {
         target: "phone"
         function hotspot(): void { root.toggleHotspot(); }
+        function open(tab: string): void { root.tab = tab; ShellState.panel = "phone"; }
         function status(): string { return JSON.stringify({ online: root.online, connected: root.connected, hotspot: root.hotspot }); }
     }
 }

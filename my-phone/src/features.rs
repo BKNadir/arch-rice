@@ -12,6 +12,7 @@ use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
 use crate::Outcome;
+use crate::banners::{self, Banners};
 use crate::clipboard::{self, Clipboard, Content};
 use crate::hub::Hub;
 use crate::link::{Event, Link, Message, trace};
@@ -69,6 +70,7 @@ pub struct Features {
     device: String,
     settings: Settings,
     clipboard: Clipboard,
+    banners: Banners,
     state: Mutex<State>,
 }
 
@@ -146,6 +148,7 @@ impl Features {
             device: device.to_owned(),
             settings,
             clipboard: Clipboard::default(),
+            banners: Banners::new()?,
             name: host.trim().split('.').next().unwrap_or_default().to_owned(),
             installation: installation(device),
             state: Mutex::new(State {
@@ -503,16 +506,22 @@ impl Features {
             _ => return Err("notifications without operations".into()),
         };
         let mut state = self.state();
+        let (mut news, mut gone) = (Vec::new(), Vec::new());
         for ((key, operation), item) in values.texts("notificationKeys").iter().zip(operations).zip(values.texts("notifications")) {
             match operation {
                 1 | 3 => {
                     let item: Json = serde_json::from_str(item)?;
                     if let Some(key) = item["key"].as_str() {
-                        state.notifications.insert(key.to_owned(), item.clone());
+                        let known = state.notifications.insert(key.to_owned(), item.clone()).is_some();
+                        // 3 is one that was there already.
+                        if *operation == 1 && banners::deserves(&item, known) {
+                            news.push(notification(&state.tables, &item));
+                        }
                     }
                 }
                 2 => {
                     state.notifications.remove(key);
+                    gone.push(key);
                 }
                 // The phone starts over: the keys before belong to a session that is gone.
                 7 if !key.is_empty() => state.notifications.clear(),
@@ -521,7 +530,27 @@ impl Features {
         }
         drop(state);
         self.publish("notifications");
+        gone.into_iter().for_each(|key| self.banners.hide(key));
+        if self.settings.is_on("banners") {
+            for item in &news {
+                if let Err(e) = self.banners.show(item) {
+                    eprintln!("my-phone: banner: {e}");
+                }
+            }
+        }
         Ok(())
+    }
+
+    /// Passes the buttons pressed on banners to the phone, for ever.
+    pub fn watch_banners(&self) {
+        let result = self.banners.listen(|key, index| {
+            if let Err(e) = self.command("notifications.act", &json!({ "key": key, "index": index })) {
+                eprintln!("my-phone: banner: {e}");
+            }
+        });
+        if let Err(e) = result {
+            eprintln!("my-phone: banners: {e}");
+        }
     }
 
     /// Publishes the topics a content type feeds.
@@ -530,7 +559,7 @@ impl Features {
         let tables = &state.tables;
         match content {
             "notifications" => {
-                let mut items: Vec<Json> = state.notifications.values().map(notification).collect();
+                let mut items: Vec<Json> = state.notifications.values().map(|item| notification(tables, item)).collect();
                 items.sort_by_key(|item| std::cmp::Reverse(item["time"].as_i64()));
                 self.hub.set("notifications", json!(items));
             }
@@ -565,6 +594,9 @@ impl Features {
                     .collect();
                 apps.sort_by_key(|app| app["name"].as_str().unwrap_or_default().to_lowercase());
                 self.hub.set("apps", json!(apps));
+                drop(state);
+                // They show the apps' icons.
+                self.publish("notifications");
             }
             _ => {}
         }
@@ -742,7 +774,8 @@ fn status_news(state: &proto::Message) -> Set {
         .with("airplaneMode", number(15) != 0)
 }
 
-fn notification(item: &Json) -> Json {
+fn notification(tables: &Tables, item: &Json) -> Json {
+    let app = tables.rows("apps").find(|(_, row)| row.get("appPackageNames") == Some(&item["packageName"]));
     let long_text = item["bigText"].as_str().filter(|text| !text.is_empty());
     let actions: Vec<Json> = item["notificationActions"]
         .as_array()
@@ -754,6 +787,7 @@ fn notification(item: &Json) -> Json {
         "key": item["key"],
         "app": item["appName"],
         "package": item["packageName"],
+        "image": app.and_then(|(_, row)| row.get("image")),
         "title": item["title"],
         "text": long_text.map_or_else(|| item["text"].clone(), |text| json!(text)),
         "time": item["timestamp"].as_i64().filter(|time| *time > 0).or(item["postTime"].as_i64()),
