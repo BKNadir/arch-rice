@@ -26,6 +26,17 @@ Singleton {
     property bool leftIslandHidden: false
     property bool centerIslandHidden: false
     property bool rightIslandHidden: false
+    // Instantanés du contenu des îlots : l'ancien contenu glisse dans la carte pendant le dépliage.
+    property var leftIslandShot: null
+    property real leftIslandShotW: 0
+    property real leftIslandShotH: 0
+    property var centerIslandShot: null
+    property real centerIslandShotW: 0
+    property real centerIslandShotH: 0
+    property var rightIslandShot: null
+    property real rightIslandShotW: 0
+    property real rightIslandShotH: 0
+    property int rightIslandShotSeq: 0   // demande de rafraîchissement (états dynamiques : batterie, réseau…)
     property bool locked: false
     // Centre de contrôle : ouvert, page affichée
     property bool controlOpen: false

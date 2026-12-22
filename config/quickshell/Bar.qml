@@ -46,7 +46,24 @@ PanelWindow {
     // =================================================================
     Glass {
         id: leftIsland
-        visible: !ShellState.leftIslandHidden
+        property bool shown: true
+        property bool hiddenFlag: ShellState.leftIslandHidden
+        visible: shown
+        onHiddenFlagChanged: {
+            if (hiddenFlag) {
+                leftRow.grabToImage(function(result) {
+                    if (leftIsland.hiddenFlag) {
+                        ShellState.leftIslandShot = result;
+                        ShellState.leftIslandShotW = leftRow.width;
+                        ShellState.leftIslandShotH = leftRow.height;
+                        leftIsland.shown = false;
+                    }
+                });
+            } else {
+                shown = true;
+                ShellState.leftIslandShot = null;
+            }
+        }
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.left: parent.left
         anchors.top: parent.top
@@ -59,6 +76,7 @@ PanelWindow {
 
         Row {
             id: leftRow
+            width: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: 6
@@ -235,7 +253,24 @@ PanelWindow {
 
     Glass {
         id: centerIsland
-        visible: !ShellState.centerIslandHidden
+        property bool shown: true
+        property bool hiddenFlag: ShellState.centerIslandHidden
+        visible: shown
+        onHiddenFlagChanged: {
+            if (hiddenFlag) {
+                centerRow.grabToImage(function(result) {
+                    if (centerIsland.hiddenFlag) {
+                        ShellState.centerIslandShot = result;
+                        ShellState.centerIslandShotW = centerRow.width;
+                        ShellState.centerIslandShotH = centerRow.height;
+                        centerIsland.shown = false;
+                    }
+                });
+            } else {
+                shown = true;
+                ShellState.centerIslandShot = null;
+            }
+        }
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -265,6 +300,7 @@ PanelWindow {
 
         Row {
             id: centerRow
+            width: implicitWidth
             anchors.centerIn: parent
             spacing: 10
 
@@ -319,7 +355,28 @@ PanelWindow {
     // =================================================================
     Glass {
         id: rightIsland
-        visible: !ShellState.rightIslandHidden
+        property bool shown: true
+        property bool hiddenFlag: ShellState.rightIslandHidden
+        visible: shown
+        function refreshShot(): void {
+            shown = true;
+            rightRow.grabToImage(function(result) {
+                if (rightIsland.hiddenFlag) {
+                    ShellState.rightIslandShot = result;
+                    ShellState.rightIslandShotW = rightRow.width;
+                    ShellState.rightIslandShotH = rightRow.height;
+                    rightIsland.shown = false;
+                }
+            });
+        }
+        onHiddenFlagChanged: {
+            if (hiddenFlag) {
+                refreshShot();
+            } else {
+                shown = true;
+                ShellState.rightIslandShot = null;
+            }
+        }
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.right: parent.right
         anchors.top: parent.top
@@ -332,6 +389,7 @@ PanelWindow {
 
         Row {
             id: rightRow
+            width: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
             anchors.rightMargin: 6
@@ -456,6 +514,13 @@ PanelWindow {
                 active: ShellState.powerOpen
                 onClicked: ShellState.togglePower()
             }
+        }
+    }
+
+    Connections {
+        target: ShellState
+        function onRightIslandShotSeqChanged() {
+            if (rightIsland.hiddenFlag) rightIsland.refreshShot();
         }
     }
 

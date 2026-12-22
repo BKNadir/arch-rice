@@ -123,6 +123,8 @@ PanelWindow {
         readonly property real finalY: ShellState.oskOpen ? Theme.barHeight + 24 : (win.height - finalH) / 2
         readonly property real islandW: ShellState.barLeftWidth > 1 ? ShellState.barLeftWidth : 130
         readonly property real islandH: Theme.barHeight
+        property real cardProgress: open ? 1 : 0
+        visible: open || win.closing
 
         x: open ? finalX : Theme.gap
         y: open ? finalY : 6
@@ -136,14 +138,34 @@ PanelWindow {
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
         Behavior on height { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
         Behavior on radius { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
+        Behavior on cardProgress {
+            NumberAnimation {
+                duration: card.open ? Math.round(Theme.slow * 0.85) : Theme.med
+                easing.type: card.open ? Easing.OutCubic : Easing.InCubic
+            }
+        }
+
+        // Ancien contenu de l'îlot : glisse vers le haut à l'intérieur de la carte.
+        Image {
+            z: 1
+            visible: ShellState.leftIslandShot !== null && width > 0
+            width: ShellState.leftIslandShotW
+            height: ShellState.leftIslandShotH
+            source: ShellState.leftIslandShot ? ShellState.leftIslandShot.url : ""
+            x: (card.width - width) / 2
+            y: card.islandH / 2 - height / 2
+                - card.cardProgress * (card.islandH / 2 + height)
+            smooth: true
+        }
 
         Item {
             width: card.finalW - 32
             height: card.finalH - 32
             x: (card.width - width) / 2
-            y: 16
-            opacity: card.open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: card.open ? Theme.med : 80; easing.type: Easing.OutCubic } }
+            // Le contenu monte du bas à l'ouverture, et redescend pour revenir à l'îlot.
+            y: (card.height - height) / 2 + (1 - card.cardProgress) * height
+            opacity: 1
+            clip: true
 
         Column {
             anchors.fill: parent
