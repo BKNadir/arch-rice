@@ -15,8 +15,8 @@ PanelWindow {
     id: bar
 
     anchors { top: true; left: true; right: true }
-    implicitHeight: Theme.barHeight + 6
-    exclusiveZone: Theme.barHeight + 6
+    implicitHeight: Theme.barHeight + 12
+    exclusiveZone: Theme.barHeight + 12
     color: "transparent"
     WlrLayershell.namespace: "qs-bar"
 
