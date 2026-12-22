@@ -151,6 +151,73 @@ PanelWindow {
                     }
                 }
             }
+
+            // Minimized windows in the bar (Super + Shift + M): click to restore
+            Rectangle {
+                visible: MinimizedState.windows.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 18
+                color: Theme.border
+            }
+
+            Row {
+                id: minBox
+                visible: MinimizedState.windows.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                Repeater {
+                    model: MinimizedState.windows
+
+                    delegate: MouseArea {
+                        id: minWin
+                        required property var modelData
+                        readonly property string cls: modelData.lastIpcObject?.class ?? ""
+                        readonly property string title: modelData.title ?? ""
+
+                        width: 26
+                        height: 26
+                        anchors.verticalCenter: parent.verticalCenter
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: MinimizedState.restore(minWin.modelData)
+                        scale: pressed ? 0.88 : containsMouse ? 1.1 : 1
+                        Behavior on scale { SpringAnimation { spring: 6 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: minWin.containsMouse ? Theme.surfaceHi : Theme.surface
+                            border.width: 1
+                            border.color: minWin.containsMouse ? Theme.borderHi : Theme.border
+                            Behavior on color { ColorAnimation { duration: Theme.med } }
+                        }
+
+                        Image {
+                            id: minIcon
+                            anchors.centerIn: parent
+                            width: 16
+                            height: 16
+                            source: MinimizedState.iconFor(minWin.modelData)
+                            sourceSize.width: 32
+                            sourceSize.height: 32
+                            smooth: true
+                            visible: status === Image.Ready
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: minIcon.status !== Image.Ready
+                            text: ((minWin.title || minWin.cls || "?").trim().charAt(0) || "?").toUpperCase()
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize - 2
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+            }
         }
     }
 

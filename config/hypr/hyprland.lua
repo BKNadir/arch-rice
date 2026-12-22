@@ -292,6 +292,15 @@ function qs_close_or_background()
     end
 end
 hl.bind(mod .. " + Q", qs_close_or_background, d("Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)"))
+
+-- Minimize the active window to the hidden "minimized" workspace: it appears as a
+-- chip in the left bar island, clicking it restores it.
+function qs_minimize()
+    local w = hl.get_active_window()
+    if not w then return end
+    hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
+end
+hl.bind(mod .. " + SHIFT + M", qs_minimize, d("Fenêtres|Réduire la fenêtre dans la barre"))
 hl.bind(mod .. " + M", hl.dsp.workspace.toggle_special("musique"), d("Fenêtres|Afficher / masquer les lecteurs en arrière-plan"))
 hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      d("Fenêtres|Forcer la fermeture"))
 hl.bind(mod .. " + F",         hl.dsp.window.fullscreen(),                d("Fenêtres|Plein écran"))
