@@ -355,28 +355,7 @@ PanelWindow {
     // =================================================================
     Glass {
         id: rightIsland
-        property bool shown: true
-        property bool hiddenFlag: ShellState.rightIslandHidden
-        visible: shown
-        function refreshShot(): void {
-            shown = true;
-            rightRow.grabToImage(function(result) {
-                if (rightIsland.hiddenFlag) {
-                    ShellState.rightIslandShot = result;
-                    ShellState.rightIslandShotW = rightRow.width;
-                    ShellState.rightIslandShotH = rightRow.height;
-                    rightIsland.shown = false;
-                }
-            });
-        }
-        onHiddenFlagChanged: {
-            if (hiddenFlag) {
-                refreshShot();
-            } else {
-                shown = true;
-                ShellState.rightIslandShot = null;
-            }
-        }
+        visible: !ShellState.rightIslandHidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.right: parent.right
         anchors.top: parent.top
@@ -387,140 +366,13 @@ PanelWindow {
         radius: height / 2
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
 
-        Row {
+        RightIslandContent {
             id: rightRow
             width: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
             anchors.rightMargin: 6
-            spacing: 2
-
-            // Tray : réorganisable, icônes cachables dans un tiroir
-            Tray {
-                anchors.verticalCenter: parent.verticalCenter
-                barWindow: bar
-            }
-
-            Rectangle {
-                visible: SystemTray.items.values.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1
-                height: 14
-                color: Theme.border
-            }
-
-            // Mode tablette : clavier tactile
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: Tablet.active
-                icon: "󰌌"
-                active: ShellState.oskOpen
-                onClicked: ShellState.oskOpen = !ShellState.oskOpen
-            }
-
-            // Mode tablette : verrou de la rotation automatique
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: Tablet.active && Tablet.hasAccel && Settings.data.autoRotate !== "jamais"
-                icon: Tablet.rotationLocked ? "󰑸" : "󰑵"
-                active: Tablet.rotationLocked
-                onClicked: Tablet.rotationLocked = !Tablet.rotationLocked
-            }
-
-            // Réseau
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property var devices: Networking.devices.values
-                readonly property var wired: devices.find(d => d.type === DeviceType.Wired && d.connected) ?? null
-                readonly property var wifiDev: devices.find(d => d.type === DeviceType.Wifi) ?? null
-                readonly property var wifi: wifiDev ? (wifiDev.networks.values.find(n => n.connected) ?? null) : null
-                readonly property real strength: wifi ? (wifi.signalStrength > 1 ? wifi.signalStrength / 100 : wifi.signalStrength) : 0
-
-                icon: wired ? "󰈀"
-                    : !Networking.wifiEnabled ? "󰤮"
-                    : !wifi ? "󰤯"
-                    : strength > 0.75 ? "󰤨"
-                    : strength > 0.5 ? "󰤥"
-                    : strength > 0.25 ? "󰤢" : "󰤟"
-                iconColor: (wired || wifi) ? Theme.fg : Theme.fgDim
-                active: ShellState.panel === "wifi"
-                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("reseau") : ShellState.togglePanel("wifi")
-            }
-
-            // Bluetooth
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property var adapter: Bluetooth.defaultAdapter
-                readonly property int connectedCount: Bluetooth.devices.values.filter(d => d.connected).length
-
-                visible: adapter !== null
-                icon: !adapter?.enabled ? "󰂲" : connectedCount > 0 ? "󰂱" : "󰂯"
-                iconColor: adapter?.enabled ? Theme.fg : Theme.fgDim
-                active: ShellState.panel === "bluetooth"
-                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("bluetooth") : ShellState.togglePanel("bluetooth")
-            }
-
-            // Son
-            BarItem {
-                id: vol
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property var sink: Pipewire.defaultAudioSink
-                readonly property real level: sink?.audio?.volume ?? 0
-                readonly property bool muted: sink?.audio?.muted ?? true
-
-                PwObjectTracker { objects: [vol.sink] }
-
-                icon: muted ? "󰝟" : level > 0.66 ? "󰕾" : level > 0.33 ? "󰖀" : "󰕿"
-                iconColor: muted ? Theme.fgDim : Theme.fg
-                active: ShellState.panel === "audio"
-                onClicked: mouse => {
-                    if (mouse.button === Qt.MiddleButton && sink?.audio)
-                        sink.audio.muted = !sink.audio.muted;
-                    else if (mouse.button === Qt.RightButton)
-                        ShellState.openControl("son");
-                    else
-                        ShellState.togglePanel("audio");
-                }
-                onWheel: wheel => {
-                    if (!sink?.audio) return;
-                    const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-                    sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + step));
-                }
-            }
-
-            // Batterie
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property var dev: UPower.displayDevice
-                readonly property real pct: dev ? (dev.percentage > 1 ? dev.percentage : dev.percentage * 100) : 0
-                readonly property bool charging: dev?.state === UPowerDeviceState.Charging
-                                              || dev?.state === UPowerDeviceState.FullyCharged
-
-                visible: dev?.isLaptopBattery ?? false
-                icon: charging ? "󰂄"
-                    : pct > 90 ? "󰁹" : pct > 70 ? "󰂁" : pct > 50 ? "󰁿"
-                    : pct > 30 ? "󰁽" : pct > 15 ? "󰁻" : "󰂃"
-                iconColor: charging ? Theme.good : pct <= 15 ? Theme.bad : pct <= 30 ? Theme.warn : Theme.fg
-                label: Settings.data.batteryPercent ? Math.round(pct) + "%" : ""
-                active: ShellState.panel === "system"
-                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("energie") : ShellState.togglePanel("system")
-            }
-
-            // Alimentation
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "⏻"
-                iconColor: Theme.bad
-                active: ShellState.powerOpen
-                onClicked: ShellState.togglePower()
-            }
-        }
-    }
-
-    Connections {
-        target: ShellState
-        function onRightIslandShotSeqChanged() {
-            if (rightIsland.hiddenFlag) rightIsland.refreshShot();
+            barWindow: bar
         }
     }
 

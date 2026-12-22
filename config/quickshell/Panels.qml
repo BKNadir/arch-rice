@@ -93,9 +93,6 @@ PanelWindow {
                 ShellState.rightIslandHidden = true;
             } else {
                 collapsing = true;
-                // Le contenu de l'îlot a pu changer pendant que le menu était ouvert
-                // (Wi-Fi, Bluetooth, son, batterie…) : on rafraîchit l'instantané avant le retour.
-                ShellState.rightIslandShotSeq++;
                 sideUnhide.restart();
             }
         }
@@ -179,18 +176,17 @@ PanelWindow {
             anchors.fill: parent
         }
 
-        // Ancien contenu de l'îlot : glisse vers le haut à l'intérieur de la carte.
-        Image {
+        // Ancien contenu de l'îlot (vivant, sans capture) : glisse vers le haut dans la carte.
+        RightIslandContent {
             id: sideOldContent
             z: 1
-            visible: ShellState.rightIslandShot !== null && width > 0
-            width: ShellState.rightIslandShotW
-            height: ShellState.rightIslandShotH
-            source: ShellState.rightIslandShot ? ShellState.rightIslandShot.url : ""
+            enabled: false
+            visible: sideCard.cardProgress < 0.99
+            width: implicitWidth
+            height: implicitHeight
             x: sideCard.width - sideCard.islandW / 2 - width / 2
             y: sideCard.islandH / 2 - height / 2
                 - sideCard.cardProgress * (sideCard.islandH / 2 + height)
-            smooth: true
         }
 
         Item {

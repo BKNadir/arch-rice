@@ -33,10 +33,6 @@ Singleton {
     property var centerIslandShot: null
     property real centerIslandShotW: 0
     property real centerIslandShotH: 0
-    property var rightIslandShot: null
-    property real rightIslandShotW: 0
-    property real rightIslandShotH: 0
-    property int rightIslandShotSeq: 0   // demande de rafraîchissement (états dynamiques : batterie, réseau…)
     property bool locked: false
     // Centre de contrôle : ouvert, page affichée
     property bool controlOpen: false
