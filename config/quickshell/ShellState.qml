@@ -10,6 +10,7 @@ Singleton {
     property bool powerOpen: false
     property bool helpOpen: false          // fenêtre d'aide des raccourcis
     property bool wallpaperPickerOpen: false // sélecteur animé de fond d'écran
+    property bool fileManagerOpen: false   // gestionnaire de fichiers Quickshell
     property bool oskOpen: false           // clavier tactile (mode tablette)
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
@@ -45,8 +46,10 @@ Singleton {
         powerOpen = false;
         helpOpen = false;
         wallpaperPickerOpen = false;
+        fileManagerOpen = false;
         panel = "";
     }
+
 
     function toggleLauncher(mode: string): void {
         const reopen = !(launcherOpen && launcherMode === mode);

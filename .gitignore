@@ -8,3 +8,4 @@ config/gtk-3.0/bookmarks
 
 config/hypr/qs-actions.tsv
 config/hypr/custom/
+config/hypr/qs-window-state.json

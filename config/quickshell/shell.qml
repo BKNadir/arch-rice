@@ -12,6 +12,7 @@ import Quickshell.Io
 //   qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
 //   qs ipc call lock lock
 //   qs ipc call wallpaper toggle | open | close | next | prev | random | set <chemin>
+//   qs ipc call files toggle | open [chemin/uri] | close
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -36,6 +37,7 @@ ShellRoot {
     Panels {}
     Help {}
     WallpaperPicker {}
+    FileManager {}
     Osk {}
     OskHandle {}
     ControlCenter {}

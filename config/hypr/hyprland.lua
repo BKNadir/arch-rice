@@ -7,7 +7,7 @@
 local mod     = "SUPER"
 local term    = "kitty"
 local browser = "firefox"
-local files   = "nautilus"
+-- Le gestionnaire de fichiers est fourni par Quickshell (qs ipc call files toggle).
 
 -- Appel IPC vers Quickshell (barre, lanceur, menus…)
 local function qs(args) return hl.dsp.exec_cmd("qs ipc call " .. args) end
@@ -90,6 +90,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.local/bin/arch-rice-keyring auto")   -- unlock the keyring with the saved key (if any)
     hl.exec_cmd("~/.local/bin/qs-battery-limit")         -- applique la limite de charge de la batterie
     hl.exec_cmd("~/.local/bin/qs-kitty-theme")           -- thème kitty aux couleurs du DE
+    hl.exec_cmd("~/.local/bin/qs-window-state")          -- mémorise/restaure l'état des fenêtres
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
@@ -204,7 +205,7 @@ hl.animation({ leaf = "layers",     enabled = true, speed = 2, bezier = "smooth"
 -- Flou « verre » derrière les surfaces Quickshell (zones transparentes ignorées)
 hl.layer_rule({
     name  = "qs-glass",
-    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help|osk|control)$" },
+    match = { namespace = "^qs-(bar|panel|launcher|notifications|osd|power|polkit|help|osk)$" },
     blur  = not ui.oled,
     ignore_alpha = 0.05,
 })
@@ -215,6 +216,23 @@ hl.layer_rule({
 })
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+-- Fenêtres natives Quickshell (Fichiers, Réglages) : flottantes et centrées,
+-- gérées par Hyprland comme n'importe quelle fenêtre (déplacement, redimensionnement, pin…)
+hl.window_rule({
+    name = "qs-files-window",
+    match = { class = "^org\\.quickshell$", title = "^(Fichiers|Files)$" },
+    float = true,
+    center = true,
+    size = "1320 860",
+})
+hl.window_rule({
+    name = "qs-settings-window",
+    match = { class = "^org\\.quickshell$", title = "^(Réglages|Settings)$" },
+    float = true,
+    center = true,
+    size = "1240 800",
+})
 
 -- ---------------------------------------------------------------------
 --  Raccourcis
@@ -291,7 +309,7 @@ end
 -- Applications
 bind("app.terminal", mod .. " + RETURN", hl.dsp.exec_cmd(term), "Applications|Terminal")
 bind("app.browser",  mod .. " + B",      hl.dsp.exec_cmd(browser), "Applications|Navigateur")
-bind("app.files",    mod .. " + E",      hl.dsp.exec_cmd(files), "Applications|Fichiers")
+bind("app.files",    mod .. " + E",      qs("files toggle"), "Applications|Fichiers")
 
 -- Interface Quickshell
 bind("ui.launcher",         mod .. " + D",             qs("launcher toggle"), "Interface|Lanceur d'applications")
@@ -363,6 +381,8 @@ bind("win.float",      mod .. " + T",         hl.dsp.window.float({ action = "to
 bind("win.split.toggle", mod .. " + J",       hl.dsp.layout("togglesplit"),              "Fenêtres|Changer l'orientation de la division")
 bind("win.split.swap",   mod .. " + K",       hl.dsp.layout("swapsplit"),                "Fenêtres|Échanger les deux côtés")
 bind("win.group",        mod .. " + G",       hl.dsp.group.toggle(),                     "Fenêtres|Grouper en onglets")
+
+bind("win.pin", mod .. " + P", hl.dsp.window.pin(), "Fenêtres|Épingler / désépingler la fenêtre")
 
 local dirArrow = { left = "←", right = "→", up = "↑", down = "↓" }
 for i, dir in ipairs({ "left", "right", "up", "down" }) do

@@ -56,3 +56,7 @@ neovim
 vim
 firefox
 nautilus
+gvfs
+gvfs-smb
+gvfs-nfs
+gvfs-dnssd

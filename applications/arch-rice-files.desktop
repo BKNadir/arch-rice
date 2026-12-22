@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Fichiers
+Name[en]=Files
+Name[nl]=Bestanden
+Name[de]=Dateien
+Name[es]=Archivos
+Name[it]=File
+Name[pt]=Ficheiros
+Comment=Gestionnaire de fichiers
+Comment[en]=File manager
+Exec=qs ipc call files toggle
+Icon=system-file-manager
+Categories=System;FileManager;
+Keywords=files;fichiers;fichier;explorer;gestionnaire;smb;nfs;
+MimeType=inode/directory;

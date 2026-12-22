@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Backend du gestionnaire de fichiers Quickshell (GIO : local, SMB/NFS/SFTP/FTP/WebDAV…).
+Sortie JSON sur stdout. Commandes :
+  list <uri> [--hidden]              places
+  mount <uri> (options JSON sur stdin: user, password, domain, anonymous)
+  unmount <uri>                      open <uri>
+  mkdir <parent-uri> <name>          touch <parent-uri> <name>
+  rename <uri> <new-name>            trash <uri...>    remove <uri...>
+  copy <dest-dir-uri> <src-uri...>   move <dest-dir-uri> <src-uri...>
+"""
+import json
+import os
+import sys
+
+import gi
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Gio, GLib
+
+FLAGS = Gio.FileQueryInfoFlags.NONE
+ATTRS = ",".join([
+    "standard::name", "standard::display-name", "standard::type",
+    "standard::size", "standard::is-hidden", "standard::is-symlink",
+    "standard::content-type", "standard::target-uri", "time::modified",
+])
+
+
+def out(obj):
+    print(json.dumps(obj, ensure_ascii=False))
+    return 0
+
+
+def to_file(s):
+    if "://" in s:
+        return Gio.File.new_for_uri(s)
+    return Gio.File.new_for_path(os.path.abspath(os.path.expanduser(s)))
+
+
+def fs_info(f):
+    res = {}
+    try:
+        info = f.query_filesystem_info("filesystem::size,filesystem::free", None)
+        res["fsSize"] = info.get_attribute_uint64("filesystem::size")
+        res["fsFree"] = info.get_attribute_uint64("filesystem::free")
+    except Exception:
+        pass
+    return res
+
+
+def cmd_list(arg, hidden):
+    f = to_file(arg)
+    try:
+        info = f.query_info("standard::type,standard::display-name,standard::icon", FLAGS, None)
+        if info.get_file_type() != Gio.FileType.DIRECTORY:
+            return out({"ok": False, "error": "Ce n'est pas un dossier"})
+        enumerator = f.enumerate_children(ATTRS, FLAGS, None)
+    except GLib.Error as e:
+        return out({"ok": False, "error": e.message, "uri": f.get_uri()})
+    entries = []
+    try:
+        while True:
+            info = enumerator.next_file(None)
+            if info is None:
+                break
+            name = info.get_name()
+            is_hidden = bool(info.get_is_hidden()) or name.startswith(".")
+            if is_hidden and not hidden:
+                continue
+            ftype = info.get_file_type()
+            try:
+                child = f.resolve_relative_path(name)
+                child_uri = child.get_uri()
+            except Exception:
+                child_uri = ""
+            entry = {
+                "name": name,
+                "displayName": info.get_display_name() or name,
+                "uri": child_uri,
+                "isDir": ftype == Gio.FileType.DIRECTORY,
+                "isSymlink": bool(info.get_is_symlink()),
+                "isHidden": is_hidden,
+                "size": info.get_size(),
+                "mtime": info.get_attribute_uint64("time::modified"),
+                "mime": info.get_content_type() or "",
+                "target": info.get_attribute_string("standard::target-uri") or "",
+            }
+            entries.append(entry)
+    finally:
+        try:
+            enumerator.close(None)
+        except Exception:
+            pass
+    entries.sort(key=lambda e: (not e["isDir"], (e["displayName"] or "").casefold()))
+    try:
+        parent = f.get_parent()
+        parent_uri = parent.get_uri() if parent else None
+    except Exception:
+        parent_uri = None
+    try:
+        uri = f.get_uri()
+    except Exception:
+        uri = arg
+    res = {"ok": True, "uri": uri, "parent": parent_uri, "entries": entries}
+    res.update(fs_info(f))
+    return out(res)
+
+
+def cmd_places():
+    places = []
+    home = GLib.get_home_dir()
+    places.append({"id": "home", "label": "Accueil", "uri": Gio.File.new_for_path(home).get_uri()})
+    specials = [
+        ("desktop", "Bureau", GLib.UserDirectory.DIRECTORY_DESKTOP),
+        ("documents", "Documents", GLib.UserDirectory.DIRECTORY_DOCUMENTS),
+        ("download", "Téléchargements", GLib.UserDirectory.DIRECTORY_DOWNLOAD),
+        ("music", "Musique", GLib.UserDirectory.DIRECTORY_MUSIC),
+        ("pictures", "Images", GLib.UserDirectory.DIRECTORY_PICTURES),
+        ("videos", "Vidéos", GLib.UserDirectory.DIRECTORY_VIDEOS),
+    ]
+    for pid, label, kind in specials:
+        try:
+            p = GLib.get_user_special_dir(kind)
+        except Exception:
+            p = None
+        if p and os.path.isdir(p):
+            places.append({"id": pid, "label": label, "uri": Gio.File.new_for_path(p).get_uri()})
+    places.append({"id": "root", "label": "Système", "uri": "file:///"})
+    places.append({"id": "trash", "label": "Corbeille", "uri": "trash:///"})
+    mounts = []
+    try:
+        monitor = Gio.VolumeMonitor.get()
+        for m in monitor.get_mounts():
+            if m.is_shadowed():
+                continue
+            try:
+                root = m.get_root()
+                uri = root.get_uri() if root else ""
+            except Exception:
+                uri = ""
+            if uri:
+                mounts.append({"label": m.get_name() or uri, "uri": uri})
+    except Exception:
+        pass
+    return out({"ok": True, "places": places, "mounts": mounts})
+
+
+def call_mount(f, op, cb):
+    f.mount_enclosing_volume(Gio.MountMountFlags.NONE, op, None, cb)
+
+
+def cmd_mount(uri):
+    try:
+        opts = json.loads(sys.stdin.read() or "{}")
+    except Exception:
+        opts = {}
+    f = to_file(uri)
+    op = Gio.MountOperation()
+    user = opts.get("user") or ""
+    password = opts.get("password")
+    domain = opts.get("domain") or ""
+    if opts.get("anonymous"):
+        op.set_anonymous(True)
+    if user:
+        op.set_username(user)
+    if password is not None:
+        op.set_password(password)
+    if domain:
+        op.set_domain(domain)
+
+    def ask(op_, message, default_user, default_domain, flags):
+        if user:
+            op_.set_username(user)
+        if password is not None:
+            op_.set_password(password)
+        if domain:
+            op_.set_domain(domain)
+        op_.reply(Gio.MountOperationResult.HANDLED)
+
+    op.connect("ask-password", ask)
+    loop = GLib.MainLoop()
+    result = {}
+
+    def done(src, res):
+        try:
+            src.mount_enclosing_volume_finish(res)
+            result["ok"] = True
+        except GLib.Error as e:
+            result["ok"] = False
+            result["error"] = e.message
+        loop.quit()
+
+    call_mount(f, op, done)
+    loop.run()
+    if result.get("ok"):
+        result["uri"] = f.get_uri()
+    return out(result)
+
+
+def cmd_unmount(uri):
+    f = to_file(uri)
+    loop = GLib.MainLoop()
+    result = {}
+
+    def done(src, res):
+        try:
+            src.unmount_mountable_finish(res)
+            result["ok"] = True
+        except GLib.Error as e:
+            result["ok"] = False
+            result["error"] = e.message
+        loop.quit()
+
+    try:
+        f.unmount_mountable(Gio.MountUnmountFlags.NONE, None, done)
+        loop.run()
+    except GLib.Error as e:
+        result = {"ok": False, "error": e.message}
+    return out(result)
+
+
+def delete_tree(f):
+    info = f.query_info("standard::type", FLAGS, None)
+    if info.get_file_type() == Gio.FileType.DIRECTORY:
+        en = f.enumerate_children("standard::name,standard::type", FLAGS, None)
+        children = []
+        try:
+            while True:
+                ci = en.next_file(None)
+                if ci is None:
+                    break
+                children.append(f.resolve_relative_path(ci.get_name()))
+        finally:
+            try:
+                en.close(None)
+            except Exception:
+                pass
+        for c in children:
+            delete_tree(c)
+    f.delete(None)
+
+
+def copy_tree(src, dst, overwrite=False):
+    info = src.query_info("standard::type", FLAGS, None)
+    if info.get_file_type() == Gio.FileType.DIRECTORY:
+        if dst.query_exists(None):
+            raise GLib.Error("Le dossier de destination existe déjà")
+        dst.make_directory(None)
+        en = src.enumerate_children("standard::name,standard::type", FLAGS, None)
+        names = []
+        try:
+            while True:
+                ci = en.next_file(None)
+                if ci is None:
+                    break
+                names.append(ci.get_name())
+        finally:
+            try:
+                en.close(None)
+            except Exception:
+                pass
+        for name in names:
+            copy_tree(src.resolve_relative_path(name), dst.resolve_relative_path(name), overwrite)
+    else:
+        flags = Gio.FileCopyFlags.ALL_METADATA
+        if overwrite:
+            flags |= Gio.FileCopyFlags.OVERWRITE
+        src.copy(dst, flags, None, None)
+
+
+def transfer(dest_dir, sources, move):
+    dest = to_file(dest_dir)
+    try:
+        if dest.query_info("standard::type", FLAGS, None).get_file_type() != Gio.FileType.DIRECTORY:
+            return out({"ok": False, "error": "La destination n'est pas un dossier"})
+    except GLib.Error as e:
+        return out({"ok": False, "error": e.message})
+    errors = []
+    done = 0
+    for s in sources:
+        src = to_file(s)
+        try:
+            name = src.get_basename()
+            dst = dest.resolve_relative_path(name)
+            if src.get_uri() == dst.get_uri():
+                continue
+            if move:
+                try:
+                    src.move(dst, Gio.FileCopyFlags.NONE, None, None)
+                except GLib.Error:
+                    copy_tree(src, dst)
+                    delete_tree(src)
+            else:
+                copy_tree(src, dst)
+            done += 1
+        except GLib.Error as e:
+            errors.append(f"{name}: {e.message}")
+        except Exception as e:
+            errors.append(f"{src.get_basename()}: {e}")
+    res = {"ok": len(errors) == 0, "done": done}
+    if errors:
+        res["error"] = "; ".join(errors)
+    return out(res)
+
+
+def main():
+    if len(sys.argv) < 2:
+        return out({"ok": False, "error": "commande manquante"})
+    cmd = sys.argv[1]
+    args = sys.argv[2:]
+    try:
+        if cmd == "list":
+            hidden = "--hidden" in args
+            args = [a for a in args if a != "--hidden"]
+            return cmd_list(args[0] if args else "~", hidden)
+        if cmd == "places":
+            return cmd_places()
+        if cmd == "mount":
+            return cmd_mount(args[0])
+        if cmd == "unmount":
+            return cmd_unmount(args[0])
+        if cmd == "open":
+            uri = to_file(args[0]).get_uri()
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+            return out({"ok": True})
+        if cmd in ("mkdir", "touch"):
+            parent = to_file(args[0])
+            name = args[1]
+            f = parent.resolve_relative_path(name)
+            if f.query_exists(None):
+                return out({"ok": False, "error": "Existe déjà"})
+            if cmd == "mkdir":
+                f.make_directory(None)
+            else:
+                f.replace_contents(b"", None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None)
+            return out({"ok": True, "uri": f.get_uri()})
+        if cmd == "rename":
+            f = to_file(args[0])
+            new = f.set_display_name(args[1], None)
+            return out({"ok": True, "uri": new.get_uri() if new else ""})
+        if cmd in ("trash", "remove"):
+            errors = []
+            done = 0
+            for s in args:
+                try:
+                    f = to_file(s)
+                    try:
+                        if cmd == "trash":
+                            f.trash(None)
+                        else:
+                            delete_tree(f)
+                        done += 1
+                    except GLib.Error as e:
+                        if cmd == "trash" and e.code == Gio.IOErrorEnum.NOT_SUPPORTED:
+                            errors.append("Corbeille non disponible sur cet emplacement")
+                        else:
+                            errors.append(e.message)
+                except Exception as e:
+                    errors.append(str(e))
+            res = {"ok": len(errors) == 0, "done": done}
+            if errors:
+                res["error"] = "; ".join(errors)
+            return out(res)
+        if cmd in ("copy", "move"):
+            return transfer(args[0], args[1:], cmd == "move")
+        return out({"ok": False, "error": f"commande inconnue : {cmd}"})
+    except GLib.Error as e:
+        return out({"ok": False, "error": e.message})
+    except Exception as e:
+        return out({"ok": False, "error": str(e)})
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,15 +1,18 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Io
 
-// Centre de contrôle : tous les réglages du PC et du DE dans une grande fenêtre en verre.
+// Centre de contrôle : tous les réglages du PC et du DE dans une fenêtre en verre
+// gérée par le gestionnaire de fenêtres (Hyprland : déplaçable, redimensionnable, épinglable).
 //   Super + I   |   qs ipc call control open <page>   |   icône dans la barre   |   menus
-PanelWindow {
+FloatingWindow {
     id: win
 
     readonly property bool open: ShellState.controlOpen
+    title: I18n.t("Réglages")
+    implicitWidth: 1240
+    implicitHeight: 800
+    color: "transparent"
 
     // Pages : groupe, identifiant, icône, libellé, mots-clés pour la recherche, fichier
     readonly property var allPages: [
@@ -52,15 +55,12 @@ PanelWindow {
     }
 
     visible: open || card.opacity > 0.01
-    screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    mask: Region { item: card }
-    WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    WlrLayershell.namespace: "qs-control"
 
+    onClosed: if (ShellState.controlOpen) {
+        ShellState.pick = null;
+        ShellState.confirm = null;
+        ShellState.controlOpen = false;
+    }
     onOpenChanged: if (open) { query = ""; searchField.text = ""; focusTimer.restart(); }
     Timer {
         id: focusTimer
@@ -88,20 +88,13 @@ PanelWindow {
     Glass {
         id: card
         strong: true
-        anchors.centerIn: parent
-        width: Theme.touch ? parent.width - 2 * Theme.gap : Math.min(parent.width - 80, 1240)
-        height: Theme.touch ? parent.height - Theme.barHeight - 3 * Theme.gap - (ShellState.oskOpen ? 420 : 0)
-                            : Math.min(parent.height - 120, 800)
-        anchors.verticalCenterOffset: Theme.touch ? (Theme.barHeight + Theme.gap) / 2 : 0
+        anchors.fill: parent
         radius: Theme.radiusLg
         LayoutMirroring.enabled: I18n.rtl
         LayoutMirroring.childrenInherit: true
 
         opacity: win.open ? 1 : 0
-        scale: win.open ? 1 : 0.94
         Behavior on opacity { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
-        Behavior on scale { SpringAnimation { spring: 3.6 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.004 } }
-        Behavior on height { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
 
         Keys.onEscapePressed: win.close()
 
