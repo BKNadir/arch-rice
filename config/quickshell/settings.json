@@ -33,6 +33,7 @@
     "numlock": true,
     "oled": true,
     "oskAuto": true,
+    "oskLayout": "auto",
     "pixelShift": true,
     "radius": 22,
     "repeatDelay": 600,

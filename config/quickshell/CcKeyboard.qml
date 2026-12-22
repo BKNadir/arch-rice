@@ -116,7 +116,8 @@ Column {
         title: I18n.t("Clavier tactile")
         readonly property var oskLayouts: [
             { value: "auto", label: I18n.t("Automatique (langue du système)"), hint: I18n.t("Langue de l'interface") },
-            { value: "azerty", label: "AZERTY", hint: "Français" },
+            { value: "be", label: "AZERTY", hint: "Belgique" },
+            { value: "azerty", label: "AZERTY", hint: "France" },
             { value: "qwerty", label: "QWERTY", hint: "English" },
             { value: "qwertz", label: "QWERTZ", hint: "Deutsch" },
             { value: "ru", label: "Русский", hint: "ЙЦУКЕН" },

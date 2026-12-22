@@ -43,10 +43,13 @@ PanelWindow {
         Quickshell.execDetached(["wtype"].concat(args));
     }
 
-    function mods(ctrl: bool, alt: bool, down: bool): var {
+    function mods(ctrl: bool, alt: bool, meta: bool, altgr: bool, down: bool): var {
         const m = [];
-        if (ctrl) m.push(down ? "-M" : "-m", "ctrl");
-        if (alt) m.push(down ? "-M" : "-m", "alt");
+        const flag = down ? "-M" : "-m";
+        if (ctrl) m.push(flag, "ctrl");
+        if (alt) m.push(flag, "alt");
+        if (meta) m.push(flag, "logo");
+        if (altgr) m.push(flag, "altgr");
         return m;
     }
 
@@ -104,13 +107,13 @@ PanelWindow {
             anchors.margins: 14
             anchors.topMargin: 28
 
-            onTextKey: (text, ctrl, alt) => {
+            onTextKey: (text, ctrl, alt, meta, altgr) => {
                 // wtype lit « -x » comme une option : passer ces caractères par leur nom de touche
                 const body = text === "-" ? ["-k", "minus"] : [text];
-                win.send(win.mods(ctrl, alt, true).concat(body, win.mods(ctrl, alt, false)));
+                win.send(win.mods(ctrl, alt, meta, false, true).concat(body, win.mods(ctrl, alt, meta, false, false)));
             }
-            onSpecialKey: (keysym, ctrl, alt) => {
-                win.send(win.mods(ctrl, alt, true).concat(["-k", keysym], win.mods(ctrl, alt, false)));
+            onSpecialKey: (keysym, ctrl, alt, meta, altgr) => {
+                win.send(win.mods(ctrl, alt, meta, altgr, true).concat(["-k", keysym], win.mods(ctrl, alt, meta, altgr, false)));
             }
             onHideRequested: { win.autoOpened = false; ShellState.oskOpen = false; }
         }
