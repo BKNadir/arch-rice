@@ -22,7 +22,7 @@ Scope {
         onNotification: n => {
             n.tracked = true;
             if (Settings.data.notifySound && !ShellState.dnd)
-                Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"]);
+                NotifySound.play();
         }
     }
 

@@ -50,7 +50,7 @@
     "touchpadTap": true,
     "transparency": 0.3,
     "trayDrag": true,
-    "trayHidden": "[\"toolbox\"]",
-    "trayOrder": "[\"tailscale\",\"chrome_status_icon_1\",\"toolbox\"]",
+    "trayHidden": "[\"toolbox\",\"phonelink\"]",
+    "trayOrder": "[\"tailscale\",\"chrome_status_icon_1\",\"toolbox\",\"phonelink\"]",
     "wobble": true
 }

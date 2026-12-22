@@ -22,6 +22,13 @@ Column {
             Toggle { checked: Settings.data.notifySound; onToggled: Settings.data.notifySound = !Settings.data.notifySound }
         }
         CcRow {
+            icon: "󰓃"
+            label: I18n.t("Son de notification")
+            value: NotifySound.labelOf(Settings.data.notifySoundFile)
+            clickable: true
+            onClicked: ShellState.openControl("son")
+        }
+        CcRow {
             icon: "󰎟"
             label: I18n.t("Envoyer une notification de test")
             separator: false

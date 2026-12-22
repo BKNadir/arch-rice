@@ -106,6 +106,7 @@ Singleton {
 
             // Notifications
             property bool notifySound: false
+            property string notifySoundFile: "chime"   // id d'un son inclus ou chemin absolu personnalisé
 
             // Zone de notification : ordre et icônes cachées (listes JSON d'identifiants)
             property string trayOrder: "[]"
@@ -158,7 +159,8 @@ Singleton {
             reloadHypr.running = true;
             applyTheme.running = false;
             applyTheme.command = [Quickshell.env("HOME") + "/.local/bin/qs-apply-theme", adapter.iconTheme,
-                                  adapter.cursorTheme, String(adapter.cursorSize), adapter.appsDark ? "dark" : "light"];
+                                  adapter.cursorTheme, String(adapter.cursorSize), adapter.appsDark ? "dark" : "light",
+                                  a[0], a[1], String(adapter.transparency), adapter.oled ? "1" : "0"];
             applyTheme.running = true;
         }
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Applique aux applications les thèmes choisis dans le centre de contrôle du DE.
-#   qs-apply-theme <thème d'icônes> <thème de curseur> <taille du curseur> <dark|light>
+#   qs-apply-theme <thème d'icônes> <thème de curseur> <taille du curseur> <dark|light> [accent accent2 transparence oled]
 # GTK (gsettings + settings.ini), Qt (qt6ct), curseur de Hyprland. Ne réécrit que ce qui change.
 set -u
 icons="${1:-Papirus}" cursor="${2:-Bibata-Modern-Ice}" size="${3:-24}" scheme="${4:-dark}"
@@ -35,4 +35,9 @@ q="$HOME/.config/qt6ct/qt6ct.conf"
 [ -f "$q" ] && { grep -qx "icon_theme=$icons" "$q" || sed -i "s|^icon_theme=.*|icon_theme=$icons|" "$q"; }
 
 command -v hyprctl >/dev/null && hyprctl setcursor "$cursor" "$size" >/dev/null 2>&1
+
+# Thème kitty aux couleurs du DE (accent, transparence, OLED)
+if [ -x "$HOME/.local/bin/qs-kitty-theme" ]; then
+    "$HOME/.local/bin/qs-kitty-theme" "${5:-#8ab4ff}" "${6:-#c4a7ff}" "${7:-0.58}" "${8:-0}" || true
+fi
 exit 0

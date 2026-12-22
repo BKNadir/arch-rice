@@ -634,5 +634,21 @@
   "Fenêtres|Quitter le jeu OpenOrbit": "Windows|Quit OpenOrbit game",
   "Limite de charge": "Charge limit",
   "Arrête la charge à ce niveau (60 à 100 %, par pas de 10 %).": "Stops charging at this level (60 to 100%, in 10% steps).",
-  "De 0 à 60 % toujours actif, puis de 60 à 100 % par pas de 10 %.": "From 0 to 60% always active, then from 60 to 100% in 10% steps."
+  "De 0 à 60 % toujours actif, puis de 60 à 100 % par pas de 10 %.": "From 0 to 60% always active, then from 60 to 100% in 10% steps.",
+  "Gauche → Droite → Stéréo": "Left → Right → Stereo",
+  "Son de notification": "Notification sound",
+  "Plusieurs sons inclus ou ton propre fichier audio.": "Several included sounds or your own audio file.",
+  "Écouter": "Listen",
+  "Choisir": "Choose",
+  "Son inclus": "Included sound",
+  "Son personnalisé": "Custom sound",
+  "Choisir mon propre son…": "Choose my own sound…",
+  "Fichier audio .ogg, .oga, .wav, .mp3, .flac": "Audio file .ogg, .oga, .wav, .mp3, .flac",
+  "Choisir un son": "Choose a sound",
+  "Carillon": "Chime",
+  "Cloche": "Bell",
+  "Pop": "Pop",
+  "Marimba": "Marimba",
+  "Doux": "Soft",
+  "Éclat": "Bright"
 }

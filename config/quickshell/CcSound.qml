@@ -62,6 +62,48 @@ Column {
         if (nick !== "") return pretty[nick] ?? nick;
         return p["device.profile.description"] || n.description || n.name || I18n.t("Inconnu");
     }
+    function chooseSound(): void {
+        const items = NotifySound.builtins.map(b => ({
+            value: b.id, label: I18n.t(b.label), hint: I18n.t("Son inclus")
+        }));
+        if (NotifySound.isCustom(Settings.data.notifySoundFile)) {
+            const f = Settings.data.notifySoundFile;
+            items.unshift({ value: f, label: f.split("/").pop(), hint: I18n.t("Son personnalisé") });
+        }
+        items.push({
+            value: "__custom__",
+            label: I18n.t("Choisir mon propre son…"),
+            hint: I18n.t("Fichier audio .ogg, .oga, .wav, .mp3, .flac")
+        });
+        ShellState.askPick(I18n.t("Son de notification"), items, Settings.data.notifySoundFile, v => {
+            if (v === "__custom__") root.pickCustomSound();
+            else {
+                Settings.data.notifySoundFile = v;
+                NotifySound.play();
+            }
+        });
+    }
+    function pickCustomSound(): void {
+        soundFiles.run(["sh", "-c",
+            'find "$(xdg-user-dir MUSIC)" "$(xdg-user-dir DOWNLOAD)" "$HOME/Music" "$HOME/Downloads" ' +
+            '"$HOME/.local/share/sounds" /usr/share/sounds -maxdepth 3 -type f ' +
+            '\( -iname "*.ogg" -o -iname "*.oga" -o -iname "*.opus" -o -iname "*.wav" -o -iname "*.mp3" -o -iname "*.flac" \) ' +
+            '2>/dev/null | sort -u | head -200']);
+    }
+    Cmd {
+        id: soundFiles
+        onDone: out => {
+            const files = out.split("\n").filter(f => f.length > 0);
+            ShellState.askPick(I18n.t("Choisir un son"),
+                files.map(f => ({ value: f, label: f.split("/").pop(), hint: f })),
+                NotifySound.isCustom(Settings.data.notifySoundFile) ? Settings.data.notifySoundFile : "",
+                f => {
+                    Settings.data.notifySoundFile = f;
+                    NotifySound.play();
+                });
+        }
+    }
+
     function meterIcon(n): string {
         if (!n.isSink) return (n.audio?.muted ?? false) ? "󰍭" : "󰍬";
         if ((n.name ?? "").includes("HDMI")) return "󰍹";
@@ -123,11 +165,16 @@ Column {
         CcRow {
             icon: "󰓃"
             label: I18n.t("Tester la sortie")
-            hint: root.sink ? (root.sink.description || root.sink.name) : ""
+            hint: (root.sink ? (root.sink.description || root.sink.name) + " · " : "") + I18n.t("Gauche → Droite → Stéréo")
             CcButton {
                 text: I18n.t("Jouer un son")
                 icon: "󰐊"
-                onClicked: Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/audio-channel-front-left.oga"])
+                onClicked: Quickshell.execDetached(["sh", "-c",
+                    'pw-play --channel-map FL "$1"; pw-play --channel-map FR "$2"; pw-play "$3"',
+                    "sh",
+                    "/usr/share/sounds/freedesktop/stereo/audio-channel-front-left.oga",
+                    "/usr/share/sounds/freedesktop/stereo/audio-channel-front-right.oga",
+                    Quickshell.shellPath("sounds/chime.oga")])
             }
         }
         CcRow {
@@ -149,8 +196,27 @@ Column {
             icon: "󰂞"
             label: I18n.t("Son des notifications")
             hint: I18n.t("Un son discret à l'arrivée d'une notification.")
-            separator: false
             Toggle { checked: Settings.data.notifySound; onToggled: Settings.data.notifySound = !Settings.data.notifySound }
+        }
+        CcRow {
+            icon: "󰓃"
+            label: I18n.t("Son de notification")
+            hint: I18n.t("Plusieurs sons inclus ou ton propre fichier audio.")
+            value: NotifySound.labelOf(Settings.data.notifySoundFile)
+            separator: false
+            Row {
+                spacing: 8
+                CcButton {
+                    icon: "󰐊"
+                    text: I18n.t("Écouter")
+                    onClicked: NotifySound.play()
+                }
+                CcButton {
+                    icon: "󰉏"
+                    text: I18n.t("Choisir")
+                    onClicked: root.chooseSound()
+                }
+            }
         }
     }
 }
