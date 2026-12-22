@@ -32,12 +32,11 @@ Le script récupère le dépôt dans `~/dotfiles` et lance `install.sh`, qui :
 - installe le gestionnaire de session Quickshell dans `/usr/share/arch-rice-greeter` (avec sa
   session Hyprland minimale `hyprland.lua` : Quickshell s'affiche en surface de couche plein
   écran, sans fenêtre, à l'échelle de l'écran), son lanceur `/usr/local/bin/arch-rice-greeter`,
-  le lanceur de session `/usr/local/bin/arch-rice-greeter-session` (console noire pendant le
-  démarrage de Hyprland, puis écran d'accueil « Bienvenue » affiché par le DE Quickshell) et la
-  configuration greetd (avec repli automatique sur tuigreet si l'interface graphique ne démarre
-  pas) ;
-- installe l'écran de démarrage Plymouth `arch-animated` (logo Arch centré et points bleus en
-  orbite, sur fond noir),
+  le lanceur de session `/usr/local/bin/arch-rice-greeter-session` (console noire, curseur masqué
+  pendant le démarrage de Hyprland, puis écran d'accueil « Bienvenue » affiché immédiatement par
+  la configuration légère `quickshell-welcome`, relayé par le DE Quickshell) et la configuration
+  greetd (avec repli automatique sur tuigreet si l'interface graphique ne démarre pas) ;
+- installe l'écran de démarrage Plymouth `arch-animated` (logo Arch centré sur fond noir),
   ajoute le hook `plymouth` à mkinitcpio et `splash` à la ligne de commande GRUB, puis régénère
   l'initramfs et la configuration GRUB ;
 - active les services (greetd, Bluetooth, NetworkManager, profils d'énergie, cache pacman) et la

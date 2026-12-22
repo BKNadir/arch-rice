@@ -89,8 +89,20 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 --  Démarrage
 -- ---------------------------------------------------------------------
 hl.on("hyprland.start", function()
+    -- Session started from the arch-rice greeter: show the welcome screen at once
+    -- (lightweight Quickshell config) while the main Quickshell config loads, and
+    -- hide the pointer until the welcome overlay is up. The cursor is restored by
+    -- Welcome.qml / the minimal welcome, with a safety delay as fallback.
+    local fromGreeter = os.getenv("QS_GREETER_WELCOME") == "1"
+    if fromGreeter then
+        hl.exec_cmd("hyprctl eval 'hl.config({cursor={invisible=true}})'")
+        hl.exec_cmd("(sleep 20; hyprctl eval 'hl.config({cursor={invisible=false}})') >/dev/null 2>&1 &")
+        hl.exec_cmd("qs -p " .. os.getenv("HOME") .. "/.config/quickshell-welcome")
+    end
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
-    hl.exec_cmd("qs")
+    -- QS_GREETER_FIRST marks only this first launch: restarting Quickshell later
+    -- (qs-restart) must not show the welcome overlay again.
+    hl.exec_cmd(fromGreeter and "QS_GREETER_FIRST=1 qs" or "qs")
     hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
     hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("wl-paste --type text --watch cliphist store")

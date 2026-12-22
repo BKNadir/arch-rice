@@ -3,43 +3,60 @@ import Quickshell
 import Quickshell.Wayland
 
 // Welcome overlay shown when the session was started from the arch-rice greeter
-// (QS_GREETER_WELCOME=1): the greeter's greeting is drawn again on top of the new
-// desktop as soon as Hyprland + Quickshell are up, then fades out to the wallpaper.
-// This replaces the console welcome message that used to flash on the VT.
+// (QS_GREETER_WELCOME=1). The lightweight quickshell-welcome config already shows
+// the same greeting from the very start of the session (covering Hyprland startup
+// and the loading of this DE); once this overlay is up, it closes that minimal
+// welcome screen and holds the greeting a moment longer, then fades out.
 Scope {
     id: root
 
-    readonly property bool fromGreeter: Quickshell.env("QS_GREETER_WELCOME") === "1"
+    // QS_GREETER_FIRST is only set on the first Quickshell launch of a session
+    // started from the greeter (not on a later qs-restart).
+    readonly property bool fromGreeter: Quickshell.env("QS_GREETER_FIRST") === "1"
     readonly property string user: Quickshell.env("QS_GREETER_USER") || Quickshell.env("USER") || ""
     readonly property string sessionName: Quickshell.env("QS_GREETER_SESSION_NAME") || ""
+    readonly property string hello: Quickshell.env("QS_GREETER_WELCOME_TEXT") || I18n.t("Bienvenue")
 
-    property real appear: 0
+    property real appear: 1
     property bool finished: !root.fromGreeter
 
-    Component.onCompleted: if (root.fromGreeter) showAnim.start()
+    function restoreCursor(): void {
+        Quickshell.execDetached(["hyprctl", "eval", "hl.config({cursor={invisible=false}})"]);
+    }
 
-    // Same timing feel as the greeter's welcome transition: fade in, hold briefly,
-    // then fade out to reveal the desktop.
-    SequentialAnimation {
-        id: showAnim
-        running: false
-        NumberAnimation {
-            target: root
-            property: "appear"
-            from: 0
-            to: 1
-            duration: Math.max(1, Math.round(260 * Theme.tk))
-            easing.type: Easing.OutCubic
+    Component.onCompleted: if (root.fromGreeter) readyTimer.start()
+
+    // Wait for the first frame of the main DE, then close the minimal welcome
+    // screen (it is behind this opaque overlay, so the hand-off is seamless).
+    Timer {
+        id: readyTimer
+        interval: 180
+        onTriggered: {
+            Quickshell.execDetached([
+                "qs", "ipc", "-p", Quickshell.env("HOME") + "/.config/quickshell-welcome",
+                "call", "welcome-screen", "finish"
+            ]);
+            holdTimer.restart();
         }
-        PauseAnimation { duration: Math.round(1800 * Math.max(0.4, Theme.tk)) }
-        NumberAnimation {
-            target: root
-            property: "appear"
-            to: 0
-            duration: Math.max(1, Math.round(420 * Theme.tk))
-            easing.type: Easing.InCubic
+    }
+
+    Timer {
+        id: holdTimer
+        interval: Math.max(400, Math.round(1800 * Math.max(0.4, Theme.tk)))
+        onTriggered: fadeAnim.restart()
+    }
+
+    NumberAnimation {
+        id: fadeAnim
+        target: root
+        property: "appear"
+        to: 0
+        duration: Math.max(1, Math.round(420 * Theme.tk))
+        easing.type: Easing.InCubic
+        onFinished: {
+            root.finished = true;
+            root.restoreCursor();
         }
-        onFinished: root.finished = true
     }
 
     Variants {
@@ -74,7 +91,7 @@ Scope {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: I18n.t("Bienvenue")
+                        text: root.hello
                         color: Theme.fg
                         font.family: Theme.font
                         font.pixelSize: Math.round(64 * Theme.ts)

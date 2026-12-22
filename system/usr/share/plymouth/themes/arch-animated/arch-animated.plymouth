@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Arch Animated
-Description=Arch Linux logo with orbiting liquid dots
+Description=Arch Linux logo centered on a black background
 ModuleName=two-step
 
 [two-step]

@@ -106,7 +106,9 @@ FocusScope {
             "QS_GREETER_LANG=" + I18n.lang,
             "QS_GREETER_SESSION_NAME=" + (s.name || ""),
             "QS_GREETER_USER=" + root.username.trim(),
-            "QS_GREETER_WELCOME=1"
+            "QS_GREETER_WELCOME=1",
+            "QS_GREETER_WELCOME_TEXT=" + I18n.t("Bienvenue"),
+            "QS_GREETER_ACCENT=" + Settings.data.accent
         ];
     }
 
@@ -129,7 +131,7 @@ FocusScope {
 
     Timer {
         id: launchTimer
-        interval: Math.round(900 * Math.max(0.4, Theme.tk))
+        interval: Math.round(1500 * Math.max(0.4, Theme.tk))
         onTriggered: root.finishLaunch()
     }
 
