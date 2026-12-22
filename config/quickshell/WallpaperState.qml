@@ -14,6 +14,13 @@ Singleton {
     property var files: []
     property string pendingAction: ""
     readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpaper"
+    readonly property string thumbDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
+        + "/arch-rice/wallpaper-thumbs"
+    readonly property string thumbScript: Quickshell.env("HOME") + "/.local/bin/wallpaper-thumbs"
+
+    function thumb(p: string): string {
+        return root.thumbDir + "/" + p.split("/").pop() + ".jpg";
+    }
 
     function set(p: string): void {
         if (p === "") return;
@@ -24,6 +31,7 @@ Singleton {
 
     function scan(): void {
         if (!finder.running) finder.running = true;
+        if (!thumbs.running) thumbs.running = true;
     }
 
     function runAction(action: string): void {
@@ -75,6 +83,12 @@ Singleton {
             root.pendingAction = "random";
             root.scan();
         }
+    }
+
+    // Cache de vignettes JPEG pour un affichage instantané du sélecteur
+    Process {
+        id: thumbs
+        command: [root.thumbScript, root.dir, root.thumbDir]
     }
 
     Process {

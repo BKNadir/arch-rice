@@ -246,12 +246,18 @@ PanelWindow {
                         clip: true
 
                         Image {
+                            id: cardImage
+                            readonly property string originalSource: "file://" + cardItem.modelData
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: -(win.itemWidth * 0.125)
                             width: win.imgWidth
                             height: win.imgHeight
                             fillMode: Image.PreserveAspectCrop
-                            source: "file://" + cardItem.modelData
+                            source: "file://" + WallpaperState.thumb(cardItem.modelData)
+                            onStatusChanged: {
+                                if (status === Image.Error && source !== originalSource)
+                                    source = originalSource;
+                            }
                             sourceSize.width: Math.round(win.imgWidth)
                             sourceSize.height: Math.round(win.imgHeight)
                             asynchronous: true

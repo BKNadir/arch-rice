@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Maintains cached JPEG thumbnails of the wallpapers in ~/Pictures/wallpaper
+# (or the directory given as $1) so the wallpaper picker opens instantly.
+# Usage: wallpaper-thumbs [wallpaper-dir] [cache-dir]
+set -u
+
+dir="${1:-$HOME/Pictures/wallpaper}"
+cache="${2:-${XDG_CACHE_HOME:-$HOME/.cache}/arch-rice/wallpaper-thumbs}"
+mkdir -p "$cache" || exit 1
+
+export dir cache
+jobs=$(nproc 2>/dev/null || echo 4)
+
+find "$dir" -maxdepth 2 -type f \
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 2>/dev/null \
+| xargs -0 -r -P "$jobs" -n 1 sh -c '
+    f="$1"
+    name="${f##*/}"
+    thumb="$cache/$name.jpg"
+    if [ ! -f "$thumb" ] || [ "$f" -nt "$thumb" ]; then
+        tmp="$thumb.tmp.$$"
+        if magick "$f" -auto-orient -strip -background black -alpha remove -alpha off \
+             -thumbnail "818x450^" -gravity center -extent 818x450 -quality 82 "$tmp" 2>/dev/null; then
+            mv -f "$tmp" "$thumb"
+        else
+            rm -f "$tmp"
+        fi
+    fi
+' sh
+
+# Remove thumbnails whose source image no longer exists
+for t in "$cache"/*.jpg; do
+    [ -e "$t" ] || continue
+    base="${t##*/}"
+    base="${base%.jpg}"
+    [ -f "$dir/$base" ] || rm -f "$t"
+done
