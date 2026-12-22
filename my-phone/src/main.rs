@@ -7,8 +7,14 @@
 
 mod bluez;
 mod client;
+mod hotspot;
 mod hub;
+mod identity;
+mod proto;
+mod rfcomm;
 mod socket;
+mod token;
+mod wifi;
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -39,6 +45,8 @@ fn daemon() -> Outcome {
     let hub = Arc::new(hub::Hub::default());
     let phone = Arc::new(bluez::Phone::connect(hub.clone())?);
     let listener = socket::listen()?;
+    let watcher = phone.clone();
+    std::thread::spawn(move || watcher.watch_hotspot());
     let commands = phone.clone();
     std::thread::spawn(move || socket::serve(&listener, &hub, move |name, value| commands.command(name, value)));
     phone.follow()

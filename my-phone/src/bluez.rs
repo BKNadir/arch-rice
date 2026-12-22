@@ -2,7 +2,7 @@
 //! Bluetooth (PAN) when the phone allows it.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -12,6 +12,9 @@ use zbus::{MatchRule, message::Type};
 
 use crate::Outcome;
 use crate::hub::Hub;
+use crate::identity::Identity;
+use crate::wifi::Wifi;
+use crate::hotspot;
 
 const BLUEZ: &str = "org.bluez";
 const DEVICE: &str = "org.bluez.Device1";
@@ -24,9 +27,15 @@ const PHONE_SERVICE: &str = "0000111f-0000-1000-8000-00805f9b34fb";
 type Properties = HashMap<String, OwnedValue>;
 type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
 
+/// How long the phone's network may take to show up, and then to let this computer in.
+const APPEAR: Duration = Duration::from_secs(30);
+const JOIN: Duration = Duration::from_secs(40);
+
 pub struct Phone {
     bus: Connection,
     hub: Arc<Hub>,
+    /// The joined hotspot's connection; locked while one is being joined or left.
+    joined: Mutex<Option<String>>,
 }
 
 fn text(properties: &Properties, name: &str) -> Option<String> {
@@ -82,7 +91,8 @@ fn media(player: &Properties) -> Value {
 
 impl Phone {
     pub fn connect(hub: Arc<Hub>) -> Outcome<Self> {
-        Ok(Self { bus: Connection::system()?, hub })
+        hub.set("hotspot", json!({ "state": "off" }));
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -141,6 +151,71 @@ impl Phone {
         Err("the system bus is gone".into())
     }
 
+    fn hotspot_state(&self, state: &str, error: Option<String>) {
+        self.hub.set("hotspot", json!({ "state": state, "error": error }));
+    }
+
+    fn joined(&self) -> Outcome<MutexGuard<'_, Option<String>>> {
+        match self.joined.try_lock() {
+            Ok(joined) => Ok(joined),
+            Err(TryLockError::Poisoned(e)) => Ok(PoisonError::into_inner(e)),
+            Err(TryLockError::WouldBlock) => Err("the hotspot is already being changed".into()),
+        }
+    }
+
+    /// Turns the phone's hotspot on and joins it.
+    fn hotspot_on(&self, phone: &str) -> Outcome {
+        let mut joined = self.joined()?;
+        let wifi = Wifi::connect()?;
+        if joined.as_ref().is_some_and(|active| wifi.is_active(active)) {
+            return Ok(());
+        }
+        let join = || -> Outcome<String> {
+            self.hotspot_state("asking", None);
+            let network = hotspot::turn_on(&Identity::load()?, phone)?;
+            self.hotspot_state("joining", None);
+            wifi.wait_for(&network.name, APPEAR)?;
+            wifi.join(&network, JOIN)
+        };
+        match join() {
+            Ok(active) => {
+                *joined = Some(active);
+                self.hotspot_state("on", None);
+                Ok(())
+            }
+            Err(e) => {
+                self.hotspot_state("off", Some(e.to_string()));
+                Err(e)
+            }
+        }
+    }
+
+    /// Leaves the hotspot; the phone turns it off by itself once nobody uses it.
+    fn hotspot_off(&self) -> Outcome {
+        let mut joined = self.joined()?;
+        if let Some(active) = joined.take() {
+            let wifi = Wifi::connect()?;
+            if wifi.is_active(&active) {
+                wifi.leave(&active)?;
+            }
+        }
+        self.hotspot_state("off", None);
+        Ok(())
+    }
+
+    /// Follows the end of the hotspot from outside: the phone left, or another network was chosen.
+    pub fn watch_hotspot(&self) {
+        loop {
+            std::thread::sleep(Duration::from_secs(5));
+            let Ok(mut joined) = self.joined() else { continue };
+            let Some(active) = joined.as_ref() else { continue };
+            if Wifi::connect().is_ok_and(|wifi| !wifi.is_active(active)) {
+                *joined = None;
+                self.hotspot_state("off", None);
+            }
+        }
+    }
+
     /// Runs one command of the interface.
     pub fn command(&self, name: &str, _value: &Value) -> Outcome {
         let media_method = match name {
@@ -156,6 +231,11 @@ impl Phone {
             let (player, _) = player_of(&objects, phone).ok_or("the phone plays nothing")?;
             Proxy::new(&self.bus, BLUEZ, player, PLAYER)?.call_method(method, &())?;
             return Ok(());
+        }
+        match name {
+            "hotspot.on" => return self.hotspot_on(phone),
+            "hotspot.off" => return self.hotspot_off(),
+            _ => {}
         }
         match name {
             "phone.connect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?,
