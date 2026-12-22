@@ -294,6 +294,24 @@ function qs_close_or_background()
 end
 hl.bind(mod .. " + Q", qs_close_or_background, d("Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)"))
 
+-- Ctrl + Q in the DarkOrbit window (Unity under Wine ignores it): close the game through the
+-- OpenOrbit client's API so it releases the save and stops the relay; if the client is not
+-- running, close the window. Other windows keep Ctrl + Q (non_consuming passes the key to them).
+local openorbit_api = "http://127.0.0.1:" .. (os.getenv("OOC_PORT") or "8078") .. "/api/stop"
+function qs_game_ctrl_q()
+    local w = hl.get_active_window()
+    if not w then return end
+    local cls = tostring(w.class or ""):lower()
+    if not cls:find("darkorbit", 1, true) then return end
+    local f = io.popen("curl -sf -m 5 -X POST " .. openorbit_api .. " -H 'Content-Type: application/json' -d '{}' 2>/dev/null")
+    local out = f and f:read("*a") or ""
+    if f then f:close() end
+    if not out:find('"running"', 1, true) then                 -- no OpenOrbit client answering
+        hl.dispatch(hl.dsp.window.kill())
+    end
+end
+hl.bind("CTRL + Q", qs_game_ctrl_q, d("Fenêtres|Quitter le jeu OpenOrbit", { non_consuming = true }))
+
 -- Minimize the active window to the hidden "minimized" workspace: it appears as a
 -- chip in the left bar island, clicking it restores it.
 function qs_minimize()
