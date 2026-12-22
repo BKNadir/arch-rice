@@ -12,15 +12,28 @@ use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
 use crate::Outcome;
+use crate::clipboard::{self, Clipboard, Content};
 use crate::hub::Hub;
 use crate::link::{Event, Link, Message, trace};
 use crate::proto;
-use crate::relay::hex;
+use crate::relay::{guid, hex};
+use crate::settings::Settings;
 use crate::tables::Tables;
 use crate::values::{Item, Set};
 
 const CONTENT: &str = "/legacy/phonecontent";
 const RESOURCES: &str = "/DeviceResourceManager";
+const NEWS: &str = "/Context/Publish";
+/// What a piece of news is about.
+const STATUS_NEWS: u64 = 8;
+const CLIPBOARD_NEWS: u64 = 9;
+/// The clipboard's requests and answers.
+const CLIPBOARD: &str = "/clipboard";
+const CONTENT_WANTED: u64 = 1;
+const SHARING_ON: u64 = 2;
+const SHARING_OFF: u64 = 3;
+const STATE_WANTED: u64 = 5;
+const CHANGED: u64 = 6;
 /// The version of the messages' form this computer speaks.
 const CONTRACT: f64 = 3.99;
 const APP_VERSION: &str = "1.26102.185.0";
@@ -53,6 +66,9 @@ pub struct Features {
     name: String,
     installation: String,
     cache: PathBuf,
+    device: String,
+    settings: Settings,
+    clipboard: Clipboard,
     state: Mutex<State>,
 }
 
@@ -122,9 +138,14 @@ impl Features {
         // The images are private.
         std::fs::create_dir_all(&cache)?;
         std::fs::set_permissions(&cache, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+        let settings = Settings::load()?;
+        hub.set("settings", settings.json());
         Ok(Self {
             link,
             hub,
+            device: device.to_owned(),
+            settings,
+            clipboard: Clipboard::default(),
             name: host.trim().split('.').next().unwrap_or_default().to_owned(),
             installation: installation(device),
             state: Mutex::new(State {
@@ -196,9 +217,9 @@ impl Features {
         self.send(route, request)
     }
 
-    /// Asks one of the phone's resources; returns its answer.
-    fn resource(&self, kind: u64, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
-        let body = proto::Message::default().number(1, kind).number(2, action).message(3, payload);
+    /// Asks one of the phone's resources, by its number or its path; returns its answer.
+    fn resource(&self, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
+        let body = proto::Message::default().number(1, kind).number(2, action).message(3, payload).text(4, path);
         let headers = [("_route", RESOURCES), ("ms-content-type", "application/x-binary")];
         let reply = self.link.request(Message::new(true, &headers, body.encode()), PATIENCE)?;
         let reply = proto::Message::decode(&reply.body)?;
@@ -269,7 +290,95 @@ impl Features {
             eprintln!("my-phone: the phone's state: {e}");
         }
         let known = self.known_notifications();
-        self.ask("/notifications", "notifications", false, known).map(|_| ())
+        self.ask("/notifications", "notifications", false, known)?;
+        self.share_clipboard()
+    }
+
+    /// Tells the phone whether this computer shares its clipboard.
+    fn share_clipboard(&self) -> Outcome {
+        let state = if self.settings.is_on("clipboard") { SHARING_ON } else { SHARING_OFF };
+        self.resource(4, CLIPBOARD, 1, &proto::Message::default().number(1, state)).map(|_| ())
+    }
+
+    /// Tells the phone about every change of this computer's clipboard, for ever.
+    pub fn watch_clipboard(&self) {
+        let result = self.clipboard.watch(|| {
+            if !self.settings.is_on("clipboard") || !self.link.present() {
+                return;
+            }
+            let news = proto::Message::default().number(2, CHANGED).text(3, &guid());
+            let news = proto::Message::default().message(1, &news);
+            let body = proto::Message::default()
+                .number(1, CLIPBOARD_NEWS)
+                .text(2, &self.device)
+                .text(3, &guid())
+                .message(4, &news)
+                .number(5, 1)
+                .number(6, 1);
+            let headers = [("_route", NEWS), ("ms-content-type", "application/x-binary")];
+            if let Err(e) = self.link.request(Message::new(true, &headers, body.encode()), PATIENCE) {
+                eprintln!("my-phone: clipboard: {e}");
+            }
+        });
+        if let Err(e) = result {
+            eprintln!("my-phone: clipboard: {e}");
+        }
+    }
+
+    /// News the phone publishes.
+    fn news(self: &Arc<Self>, message: &Message) -> Outcome {
+        self.link.respond(message, &[("ms-content-type", "text/json")], b"{}".to_vec())?;
+        let news = proto::Message::decode(&message.body)?;
+        let payload = news.get_message(4)?.unwrap_or_default();
+        let payload = payload.get_message(2)?.unwrap_or_default();
+        trace(|| format!("< news {}", news.get_number(1)));
+        match news.get_number(1) {
+            STATUS_NEWS if payload.get_number(1) == 1 => {
+                if let Some(state) = payload.get_message(2)? {
+                    self.status(&status_news(&state));
+                }
+            }
+            CLIPBOARD_NEWS if payload.get_number(2) == CHANGED && self.settings.is_on("clipboard") => {
+                let wanted = proto::Message::default().number(1, CONTENT_WANTED).text(2, &payload.get_text(3).unwrap_or_default());
+                // Not here: the answer comes through the thread that reads the news.
+                let this = self.clone();
+                std::thread::spawn(move || {
+                    let result = this.resource(4, CLIPBOARD, 1, &wanted).and_then(|answer| match Content::from_answer(&answer)? {
+                        Some(content) => this.clipboard.write(&content),
+                        None => Ok(()),
+                    });
+                    if let Err(e) = result {
+                        eprintln!("my-phone: clipboard: {e}");
+                    }
+                });
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Answers a request for one of this computer's resources.
+    fn own_resource(&self, message: &Message) -> Outcome {
+        let request = proto::Message::decode(&message.body)?;
+        let path = request.get_text(4).unwrap_or_default();
+        trace(|| format!("< wants {path}"));
+        if path.split('?').next() != Some(CLIPBOARD) {
+            return self.link.refuse(message);
+        }
+        let wanted = request.get_message(3)?.unwrap_or_default();
+        let answer = proto::Message::default();
+        let answer = match wanted.get_number(1) {
+            _ if !self.settings.is_on("clipboard") => answer.number(2, 9),
+            CONTENT_WANTED => match clipboard::read() {
+                Some(content) => answer.message(1, &content.item()).number(2, 1),
+                None => answer.number(2, 7),
+            },
+            STATE_WANTED => answer.number(2, 8),
+            _ => answer.number(2, 4),
+        };
+        let answer = answer.text(3, &wanted.get_text(2).filter(|id| !id.is_empty()).unwrap_or_else(guid));
+        let body = proto::Message::default().message(1, &answer).number(2, 1);
+        self.link.respond(message, &[("ms-content-type", "application/x-binary")], body.encode())
     }
 
     fn known_notifications(&self) -> Set {
@@ -284,7 +393,14 @@ impl Features {
     }
 
     /// Answers one request from the phone.
-    fn answer(&self, message: &Message) -> Outcome {
+    fn answer(self: &Arc<Self>, message: &Message) -> Outcome {
+        if message.platform {
+            match message.header("_route") {
+                Some(NEWS) => return self.news(message),
+                Some(RESOURCES) => return self.own_resource(message),
+                _ => {}
+            }
+        }
         if message.platform || message.header("_route").is_some_and(|route| route != CONTENT) {
             trace(|| format!("< refused {:?}", message.header("_route")));
             return self.link.refuse(message);
@@ -491,7 +607,7 @@ impl Features {
             "status.doNotDisturb" => self.status_command(2, value)?,
             "phone.ring" => {
                 let on = value.as_bool().unwrap_or(true);
-                let reply = self.resource(7, 2, &proto::Message::default().number(1, if on { 1 } else { 2 }))?;
+                let reply = self.resource(7, "/ringmyphone", 2, &proto::Message::default().number(1, if on { 1 } else { 2 }))?;
                 if reply.get_number(1) != 1 {
                     return Err("the phone could not do it".into());
                 }
@@ -500,6 +616,14 @@ impl Features {
                 let id = value.as_i64().ok_or("the photo is missing")?;
                 let path = self.photo(id)?;
                 std::process::Command::new("xdg-open").arg(path).spawn()?;
+            }
+            "settings.set" => {
+                let name = given("name")?;
+                self.settings.set(name, value["on"].as_bool().ok_or("the value is missing")?)?;
+                self.hub.set("settings", self.settings.json());
+                if name == "clipboard" && self.link.present() {
+                    self.share_clipboard()?;
+                }
             }
             "sync" => self.link.reach().and_then(|()| self.meet())?,
             _ => return Err(format!("unknown command: {name}").into()),
@@ -597,6 +721,25 @@ fn shape(set: &Set) -> String {
         })
         .collect();
     format!("{{{}}}", parts.join(", "))
+}
+
+/// The state in a piece of news, under the names the other messages use.
+fn status_news(state: &proto::Message) -> Set {
+    let number = |id| state.get_number(id) as i32;
+    Set::default()
+        .with("batteryPercent", number(1))
+        .with("batteryCharging", number(2) != 0)
+        .with("batteryPowersave", number(3) != 0)
+        .with("bluetoothState", number(4))
+        .with("doNotDisturbStatus", number(5))
+        .with("networkOperator", state.get_text(6).unwrap_or_default())
+        .with("networkSignalStrength", number(7))
+        .with("networkSignalStrengthMax", number(8))
+        .with("mobileDataStatus", number(9))
+        .with("ringerMode", number(10))
+        .with("wifiSignalLevel", number(11))
+        .with("wifiState", number(12) != 0)
+        .with("airplaneMode", number(15) != 0)
 }
 
 fn notification(item: &Json) -> Json {
