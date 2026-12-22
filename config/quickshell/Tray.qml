@@ -101,6 +101,16 @@ Row {
     function dropIndex(x: real, origin: real): int {
         return Math.round((x - origin - root.cell / 2) / (root.cell + root.spacing));
     }
+    // Ferme le tiroir ouvert par survol dès que le rond et le tiroir ne sont plus survolés
+    function scheduleHoverClose(): void {
+        if (!root.pinned && root.hoverOpen) hoverCloseTimer.restart();
+    }
+    function collapseHover(): void {
+        if (root.pinned || root.dragActive || !root.hoverOpen) return;
+        if (toggle.containsMouse || drawerHover.hovered) return;
+        root.hoverOpen = false;
+        root.expanded = false;
+    }
 
     visible: all.length > 0
 
@@ -166,6 +176,7 @@ Row {
             if (root.restoreCollapsed) root.expanded = false;
             root.restoreCollapsed = false;
             dx = 0;
+            root.scheduleHoverClose();
         }
         onClicked: mouse => {
             if (dragging || suppressClick) { suppressClick = false; return; }
@@ -194,14 +205,11 @@ Row {
         }
     }
 
-    HoverHandler {
-        id: trayHover
-        onHoveredChanged: {
-            if (!trayHover.hovered) {
-                root.hoverOpen = false;
-                if (!root.pinned && !root.dragActive) root.expanded = false;
-            }
-        }
+    Timer {
+        id: hoverCloseTimer
+        interval: 140
+        repeat: false
+        onTriggered: root.collapseHover()
     }
 
     // Tiroir : icônes cachées, déployé avec un ressort
@@ -213,6 +221,14 @@ Row {
         width: root.expanded ? (drawerRow.implicitWidth || emptyText.implicitWidth + 12) : 0
         clip: !root.dragActive
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 } }
+
+        HoverHandler {
+            id: drawerHover
+            onHoveredChanged: {
+                if (drawerHover.hovered) hoverCloseTimer.stop();
+                else root.scheduleHoverClose();
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -259,6 +275,7 @@ Row {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onEntered: if (root.hiddenItems.length > 0) { root.hoverOpen = true; root.expanded = true; }
+        onExited: root.scheduleHoverClose()
         onClicked: {
             if (root.pinned) {
                 root.pinned = false;

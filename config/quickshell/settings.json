@@ -1,6 +1,6 @@
 {
     "accent": "bleu",
-    "animations": "rapide",
+    "animations": "liquide",
     "appsDark": true,
     "autoRotate": "tablette",
     "batteryPercent": true,
@@ -49,6 +49,6 @@
     "transparency": 0.95,
     "trayDrag": true,
     "trayHidden": "[\"toolbox\"]",
-    "trayOrder": "[\"chrome_status_icon_1\",\"tailscale\",\"toolbox\"]",
+    "trayOrder": "[\"tailscale\",\"chrome_status_icon_1\",\"toolbox\"]",
     "wobble": true
 }
