@@ -4,8 +4,9 @@ import Quickshell.Widgets
 import Quickshell.Services.SystemTray
 
 // Zone de notification (tray) de la barre.
-//  - icônes visibles, puis une petite flèche qui déploie les icônes cachées ;
-//  - glisser une icône pour la déplacer, la glisser sur la flèche / dans le tiroir
+//  - un rond à gauche indique le nombre d'icônes cachées (masqué s'il n'y en a pas) ;
+//    le survol déploie le tiroir, un clic le fige ouvert / fermé ;
+//  - glisser une icône pour la déplacer, la glisser au bout de la rangée dans le tiroir
 //    pour la cacher (le tiroir s'ouvre pendant le glisser), ou depuis le tiroir
 //    vers la barre pour l'afficher ; clic du milieu = cacher / afficher ;
 //  - clic = ouvrir l'application, clic droit = son menu.
@@ -23,6 +24,9 @@ Row {
     property bool dragActive: false
     // État du tiroir avant le glisser, pour le replier après le dépôt
     property bool restoreCollapsed: false
+    // Ouvert par survol / figé par clic sur le rond
+    property bool hoverOpen: false
+    property bool pinned: false
     readonly property bool dragEnabled: Settings.data.trayDrag !== false
 
     readonly property var order: { try { return JSON.parse(Settings.data.trayOrder); } catch (e) { return []; } }
@@ -38,6 +42,7 @@ Row {
     readonly property var all: sorted(SystemTray.items.values)
     readonly property var shownItems: all.filter(i => !hidden.includes(key(i)))
     readonly property var hiddenItems: all.filter(i => hidden.includes(key(i)))
+    onHiddenItemsChanged: if (hiddenItems.length === 0) { expanded = false; hoverOpen = false; pinned = false; }
 
     function setHidden(item, hide: bool): void {
         const k = key(item);
@@ -74,12 +79,20 @@ Row {
         const full = group === shownItems ? keys.concat(other) : other.concat(keys);
         Settings.data.trayOrder = JSON.stringify(full);
     }
+    // Début de la zone cachée (à gauche des icônes visibles), en coordonnées locales
+    function hiddenThreshold(): real {
+        return shownRow.x - root.spacing;
+    }
+    // Sortie du tiroir vers la barre (à droite du tiroir), en coordonnées locales
+    function hiddenExitX(): real {
+        return drawer.x + drawer.width + root.spacing;
+    }
     // Zone survolée pendant le glisser (coordonnées locales de root)
     function updateDrag(fromDrawer: bool, x: real): void {
         if (fromDrawer) {
             root.dragTarget = "";
         } else {
-            const inHidden = x >= toggle.x - 4;
+            const inHidden = x <= root.hiddenThreshold();
             if (inHidden && !root.expanded) root.expanded = true;
             root.dragTarget = inHidden ? "hidden" : "";
         }
@@ -132,17 +145,17 @@ Row {
             const p = ti.mapToItem(root, mouse.x, ti.height / 2);
             const x = p.x;
             if (!inDrawer) {
-                if (x >= toggle.x - 4) {
-                    // Dépôt dans le tiroir (ou sur la flèche) : cacher l'icône
+                if (x <= root.hiddenThreshold()) {
+                    // Dépôt dans le tiroir : cacher l'icône
                     const origin = drawerRow.mapToItem(root, 0, 0).x;
                     root.hideAt(modelData, root.dropIndex(x, origin));
                 } else {
-                    root.moveTo(modelData, group, root.dropIndex(x, 0));
+                    root.moveTo(modelData, group, root.dropIndex(x, shownRow.x));
                 }
             } else {
-                if (x < drawer.x - 4) {
+                if (x >= root.hiddenExitX()) {
                     // Sortie du tiroir vers la barre : afficher l'icône
-                    root.showAt(modelData, root.dropIndex(x, 0));
+                    root.showAt(modelData, root.dropIndex(x, shownRow.x));
                 } else {
                     const origin = drawerRow.mapToItem(root, 0, 0).x;
                     root.moveTo(modelData, group, root.dropIndex(x, origin));
@@ -150,7 +163,8 @@ Row {
             }
             root.dragTarget = "";
             root.dragActive = false;
-            if (root.restoreCollapsed) { root.expanded = false; root.restoreCollapsed = false; }
+            if (root.restoreCollapsed) root.expanded = false;
+            root.restoreCollapsed = false;
             dx = 0;
         }
         onClicked: mouse => {
@@ -180,61 +194,12 @@ Row {
         }
     }
 
-    // Icônes affichées
-    Repeater {
-        model: root.shownItems
-        delegate: TrayIcon { group: root.shownItems }
-    }
-
-    // Flèche : déploie / replie le tiroir des icônes cachées
-    MouseArea {
-        id: toggle
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: Math.round(22 * Theme.ts)
-        implicitHeight: root.cell
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.expanded = !root.expanded
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: parent.width
-            height: parent.height - 4
-            radius: height / 2
-            color: root.dragTarget === "hidden" ? Theme.accentSoft
-                 : root.expanded || toggle.containsMouse ? Theme.surfaceHi : "transparent"
-            border.width: root.dragTarget === "hidden" ? 1 : 0
-            border.color: Theme.accentLine
-            Behavior on color { ColorAnimation { duration: Theme.fast } }
-        }
-        Text {
-            anchors.centerIn: parent
-            text: "󰅂"
-            rotation: root.expanded ? 180 : 0
-            color: root.dragTarget === "hidden" ? Theme.accent
-                 : root.hiddenItems.length > 0 ? Theme.fg : Theme.fgDim
-            font.family: Theme.iconFont
-            font.pixelSize: Math.round(15 * Theme.ts)
-            Behavior on rotation { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
-            Behavior on color { ColorAnimation { duration: Theme.fast } }
-        }
-        // Pastille : nombre d'icônes cachées
-        Rectangle {
-            visible: root.hiddenItems.length > 0 && !root.expanded
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            width: 13
-            height: 13
-            radius: 7
-            color: Theme.accent
-            Text {
-                anchors.centerIn: parent
-                text: root.hiddenItems.length
-                color: Theme.accentInk
-                font.family: Theme.font
-                font.pixelSize: 9
-                font.weight: Font.Bold
+    HoverHandler {
+        id: trayHover
+        onHoveredChanged: {
+            if (!trayHover.hovered) {
+                root.hoverOpen = false;
+                if (!root.pinned && !root.dragActive) root.expanded = false;
             }
         }
     }
@@ -244,6 +209,7 @@ Row {
         id: drawer
         anchors.verticalCenter: parent.verticalCenter
         height: root.cell
+        visible: root.expanded || width > 0.5
         width: root.expanded ? (drawerRow.implicitWidth || emptyText.implicitWidth + 12) : 0
         clip: !root.dragActive
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 } }
@@ -281,4 +247,70 @@ Row {
             font.pixelSize: Theme.fontSize - 2
         }
     }
+
+    // Rond (tout à gauche) : nombre d'icônes cachées ; survol = déployer, clic = figer.
+    // Masqué tant qu'aucune icône n'est cachée.
+    MouseArea {
+        id: toggle
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.hiddenItems.length > 0
+        implicitWidth: visible ? bubble.width + 2 : 0
+        implicitHeight: root.cell
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: if (root.hiddenItems.length > 0) { root.hoverOpen = true; root.expanded = true; }
+        onClicked: {
+            if (root.pinned) {
+                root.pinned = false;
+                root.hoverOpen = false;
+                root.expanded = false;
+            } else {
+                root.pinned = true;
+                root.expanded = true;
+            }
+        }
+
+        // Cercle pour un chiffre, pilule ovale dès qu'il y en a plusieurs
+        Rectangle {
+            id: bubble
+            anchors.centerIn: parent
+            readonly property real diameter: Math.round(21 * Theme.ts)
+            height: diameter
+            width: Math.max(diameter, countText.implicitWidth + Math.round(12 * Theme.ts))
+            radius: height / 2
+            color: root.dragTarget === "hidden" ? Theme.accentSoft
+                 : root.expanded || toggle.containsMouse ? Theme.surfaceHi : Theme.accent
+            border.width: root.expanded || root.dragTarget === "hidden" || toggle.containsMouse ? 1 : 0
+            border.color: root.dragTarget === "hidden" ? Theme.accentLine : Theme.accent
+            scale: toggle.containsMouse ? 1.08 : 1
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
+            Behavior on width { NumberAnimation { duration: Theme.fast } }
+            Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+
+            Text {
+                id: countText
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: -0.75 * Theme.ts
+                text: root.hiddenItems.length
+                color: root.expanded || root.dragTarget === "hidden" || toggle.containsMouse ? Theme.accent : Theme.accentInk
+                font.family: Theme.font
+                font.pixelSize: Math.round(11 * Theme.ts)
+                font.weight: Font.Bold
+                Behavior on color { ColorAnimation { duration: Theme.fast } }
+            }
+        }
+    }
+
+    // Icônes affichées
+    Row {
+        id: shownRow
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: root.spacing
+        Repeater {
+            model: root.shownItems
+            delegate: TrayIcon { group: root.shownItems }
+        }
+    }
+
+
 }
