@@ -22,6 +22,9 @@ const ACK: Duration = Duration::from_secs(15);
 const WAKE: Duration = Duration::from_secs(20);
 const FRAGMENT: usize = 16 * 1024 * 1024;
 const RETRY_FIRST: Duration = Duration::from_secs(5);
+/// The pauses between two calls to a phone that does not come.
+const CALL_FIRST: Duration = Duration::from_secs(15);
+const CALL_LAST: Duration = Duration::from_secs(900);
 const RETRY_LAST: Duration = Duration::from_secs(300);
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -89,6 +92,8 @@ struct State {
     /// The hub connection, its region and the access it was opened with.
     hub: Option<Sender>,
     region: Option<String>,
+    /// How many times the hub was joined.
+    connection: u64,
     access: String,
     /// Whether the phone is on the hub too.
     present: bool,
@@ -198,6 +203,7 @@ impl Link {
         {
             let mut state = self.state();
             state.hub = Some(pipe.sender());
+            state.connection += 1;
             state.access = access;
         }
         self.changed.notify_all();
@@ -359,6 +365,32 @@ impl Link {
             }
             let left = end.checked_duration_since(Instant::now())?;
             state = self.changed.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0;
+        }
+    }
+
+    /// Calls the phone back whenever it is away, for ever: at once after a new hub connection, then less and
+    /// less often, since each call wakes it.
+    pub fn keep(&self) -> ! {
+        let mut pause = CALL_FIRST;
+        let mut last = 0;
+        loop {
+            let connection = self.wait_for(CALL_LAST, |state| (state.hub.is_some() && !state.present).then_some(state.connection));
+            let Some(connection) = connection else { continue };
+            if connection == last {
+                // Waits, unless the phone or a new connection comes first.
+                let news = self.wait_for(pause, |state| (state.present || state.connection != last).then_some(state.present));
+                pause = (pause * 2).min(CALL_LAST);
+                if news == Some(true) {
+                    pause = CALL_FIRST;
+                    continue;
+                }
+            } else {
+                pause = CALL_FIRST;
+            }
+            last = self.state().connection;
+            if let Err(e) = self.reach() {
+                eprintln!("my-phone: reaching the phone: {e}");
+            }
         }
     }
 

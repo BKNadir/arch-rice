@@ -199,6 +199,7 @@ impl Features {
     }
 
     fn send(&self, route: &str, set: Set) -> Outcome<Set> {
+        self.link.reach()?;
         let message = Message::new(false, &[("_route", route)], self.signed(set).encode());
         let reply = self.link.request(message, PATIENCE)?;
         let values = read(&reply)?;
@@ -222,6 +223,7 @@ impl Features {
 
     /// Asks one of the phone's resources, by its number or its path; returns its answer.
     fn resource(&self, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
+        self.link.reach()?;
         let body = proto::Message::default().number(1, kind).number(2, action).message(3, payload).text(4, path);
         let headers = [("_route", RESOURCES), ("ms-content-type", "application/x-binary")];
         let reply = self.link.request(Message::new(true, &headers, body.encode()), PATIENCE)?;

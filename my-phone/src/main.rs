@@ -80,11 +80,7 @@ fn relay_link(hub: &Arc<hub::Hub>) -> Outcome<Arc<features::Features>> {
     std::thread::spawn(move || watcher.watch_clipboard());
     let listener = features.clone();
     std::thread::spawn(move || listener.watch_banners());
-    std::thread::spawn(move || {
-        if let Err(e) = link.reach() {
-            eprintln!("my-phone: reaching the phone: {e}");
-        }
-    });
+    std::thread::spawn(move || link.keep());
     Ok(features)
 }
 
