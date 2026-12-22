@@ -83,6 +83,8 @@ install_packages() {
 install_system() {
     info "Gestionnaire de session (greeter Quickshell) et écran de connexion greetd"
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
+    # Unlock the GNOME keyring (login keyring) with the login password at session start
+    sudo install -Dm644 "$DOT/system/etc/pam.d/greetd" /etc/pam.d/greetd
     sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter" /usr/local/bin/arch-rice-greeter
     sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter-session" /usr/local/bin/arch-rice-greeter-session
     # Greeter files, outside $HOME so the `greeter` user can read them
