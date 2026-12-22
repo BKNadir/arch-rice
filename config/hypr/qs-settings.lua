@@ -6,7 +6,7 @@ return {
     wobble = true,
     gaps = 8,
     rounding = 14,
-    animations = "rapide",
+    animations = "liquide",
     oled = false,
     dim_inactive = false,
     kb_layout = "be",
