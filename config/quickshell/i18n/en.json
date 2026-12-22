@@ -720,5 +720,6 @@
   "Épingler / désépingler la fenêtre": "Pin / unpin window",
   "Fenêtres|Épingler / désépingler la fenêtre": "Windows|Pin / unpin window",
   "Calendrier": "Calendar",
-  "Aucune lecture en cours": "Nothing playing"
+  "Aucune lecture en cours": "Nothing playing",
+  "Échec du changement de bande": "Failed to switch band"
 }
