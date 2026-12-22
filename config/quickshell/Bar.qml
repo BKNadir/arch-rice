@@ -377,14 +377,6 @@ PanelWindow {
                 onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("energie") : ShellState.togglePanel("system")
             }
 
-            // Centre de contrôle
-            BarItem {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "󰒓"
-                active: ShellState.controlOpen
-                onClicked: ShellState.controlOpen ? (ShellState.controlOpen = false) : ShellState.openControl("")
-            }
-
             // Alimentation
             BarItem {
                 anchors.verticalCenter: parent.verticalCenter

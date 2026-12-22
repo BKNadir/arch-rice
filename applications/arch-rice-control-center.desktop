@@ -1,15 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Centre de contrôle
-Name[en]=Control Center
-Name[nl]=Configuratiecentrum
-Name[de]=Kontrollzentrum
-Name[es]=Centro de control
-Name[it]=Centro di controllo
-Name[pt]=Centro de controlo
+Name=Réglages
+Name[en]=Settings
+Name[nl]=Instellingen
+Name[de]=Einstellungen
+Name[es]=Configuración
+Name[it]=Impostazioni
+Name[pt]=Definições
 Comment=Tous les réglages du PC et du DE
 Comment[en]=Every setting of the PC and the desktop
 Exec=qs ipc call control toggle
 Icon=preferences-system
 Categories=Settings;System;
-Keywords=settings;réglages;paramètres;control;preferences;
+Keywords=settings;réglages;paramètres;preferences;préférences;

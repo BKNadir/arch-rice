@@ -128,7 +128,7 @@ PanelWindow {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Centre de contrôle")
+                    text: I18n.t("Réglages")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 3

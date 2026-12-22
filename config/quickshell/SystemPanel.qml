@@ -146,14 +146,13 @@ Column {
             model: [
                 { icon: "󰌾", tip: I18n.t("Verrouiller"), run: () => ShellState.lock() },
                 { icon: "󰒓", tip: I18n.t("Réglages"), run: () => ShellState.togglePanel("settings") },
-                { icon: "󰙵", tip: I18n.t("Centre de contrôle"), run: () => ShellState.openControl("") },
                 { icon: "󰌌", tip: I18n.t("Raccourcis"), run: () => ShellState.toggleHelp() },
                 { icon: "⏻", tip: I18n.t("Alimentation"), run: () => ShellState.togglePower() }
             ]
             delegate: MouseArea {
                 id: b
                 required property var modelData
-                width: (root.width - 32) / 5
+                width: (root.width - 24) / 4
                 height: 44
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
