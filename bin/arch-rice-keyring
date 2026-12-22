@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+# Manage the GNOME keyring ("login" collection) from the settings UI and at session start.
+#
+#   arch-rice-keyring status            print locked=0|1 and saved=0|1
+#   arch-rice-keyring save              read a key from stdin, check it, store it for auto-unlock
+#   arch-rice-keyring forget            remove the stored key
+#   arch-rice-keyring change            read "old\nnew\n" from stdin and change the keyring password
+#   arch-rice-keyring auto              unlock the login keyring at session start with the stored key
+#
+# The stored key lives in ~/.config/arch-rice/keyring.key (0600, directory 0700).
+# Passwords are passed on stdin (one per line) so they never show up in the process list.
+import os
+import sys
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+DEST = "org.freedesktop.secrets"
+OBJ = "/org/freedesktop/secrets"
+IFACE = "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface"
+LOGIN = "/org/freedesktop/secrets/collection/login"
+TIMEOUT = 60000  # ms: re-encrypting a large keyring can take a while
+
+
+def key_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "arch-rice", "keyring.key")
+
+
+def bus():
+    return Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+
+def read_line():
+    line = sys.stdin.readline()
+    return line.rstrip("\r\n")
+
+
+def login_locked(conn):
+    """True/False, or None when the secrets service is unavailable."""
+    try:
+        r = conn.call_sync(DEST, LOGIN, "org.freedesktop.DBus.Properties", "Get",
+                           GLib.Variant("(ss)", ("org.freedesktop.Secret.Collection", "Locked")),
+                           GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 5000, None)
+        return bool(r.unpack()[0])
+    except GLib.Error:
+        return None
+
+
+def open_session(conn):
+    r = conn.call_sync(DEST, OBJ, "org.freedesktop.Secret.Service", "OpenSession",
+                       GLib.Variant("(sv)", ("plain", GLib.Variant("s", ""))),
+                       GLib.VariantType.new("(vo)"), Gio.DBusCallFlags.NONE, 5000, None)
+    return r.unpack()[1]
+
+
+def secret(session, password):
+    return (session, b"", password.encode(), "text/plain")
+
+
+def deny(msg):
+    sys.stderr.write(msg + "\n")
+    sys.exit(1)
+
+
+def cmd_status(conn):
+    saved = os.path.isfile(key_path())
+    locked = login_locked(conn)
+    print("locked=" + ("0" if locked is False else "1"))
+    print("saved=" + ("1" if saved else "0"))
+
+
+def cmd_save(conn):
+    pw = read_line()
+    if pw == "":
+        deny("empty password")
+    session = open_session(conn)
+    # Changing the master password to itself validates it even when the keyring is unlocked.
+    try:
+        conn.call_sync(DEST, OBJ, IFACE, "ChangeWithMasterPassword",
+                       GLib.Variant("(o(oayays)(oayays))",
+                                    (LOGIN, secret(session, pw), secret(session, pw))),
+                       None, Gio.DBusCallFlags.NONE, TIMEOUT, None)
+    except GLib.Error:
+        deny("invalid password")
+    path = key_path()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    try:
+        os.chmod(os.path.dirname(path), 0o700)
+    except OSError:
+        pass
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(pw)
+    os.replace(tmp, path)
+    # Unlock right away if the keyring was still locked.
+    if login_locked(conn) is True:
+        try:
+            conn.call_sync(DEST, OBJ, IFACE, "UnlockWithMasterPassword",
+                           GLib.Variant("(o(oayays))", (LOGIN, secret(session, pw))),
+                           None, Gio.DBusCallFlags.NONE, TIMEOUT, None)
+        except GLib.Error:
+            pass
+    print("ok")
+
+
+def cmd_forget():
+    try:
+        os.unlink(key_path())
+    except FileNotFoundError:
+        pass
+    print("ok")
+
+
+def cmd_change(conn):
+    old = read_line()
+    new = read_line()
+    if new == "":
+        deny("empty password")
+    session = open_session(conn)
+    try:
+        conn.call_sync(DEST, OBJ, IFACE, "ChangeWithMasterPassword",
+                       GLib.Variant("(o(oayays)(oayays))",
+                                    (LOGIN, secret(session, old), secret(session, new))),
+                       None, Gio.DBusCallFlags.NONE, TIMEOUT, None)
+    except GLib.Error:
+        deny("invalid password")
+    # Keep the auto-unlock key in sync with the new keyring password.
+    path = key_path()
+    if os.path.isfile(path):
+        tmp = path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(new)
+        os.replace(tmp, path)
+    print("ok")
+
+
+def cmd_auto(conn):
+    path = key_path()
+    if not os.path.isfile(path):
+        return
+    if login_locked(conn) is not True:
+        return  # already unlocked (PAM, previous call) or service unavailable
+    try:
+        pw = open(path).read().rstrip("\r\n")
+        if pw == "":
+            return
+        session = open_session(conn)
+        conn.call_sync(DEST, OBJ, IFACE, "UnlockWithMasterPassword",
+                       GLib.Variant("(o(oayays))", (LOGIN, secret(session, pw))),
+                       None, Gio.DBusCallFlags.NONE, TIMEOUT, None)
+    except (OSError, GLib.Error) as e:
+        sys.stderr.write("keyring auto-unlock failed: %s\n" % e)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "forget":
+        cmd_forget()
+        return
+    conn = bus()
+    if cmd == "status":
+        cmd_status(conn)
+    elif cmd == "save":
+        cmd_save(conn)
+    elif cmd == "change":
+        cmd_change(conn)
+    elif cmd == "auto":
+        cmd_auto(conn)
+    else:
+        sys.stderr.write("usage: arch-rice-keyring status|save|forget|change|auto\n")
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

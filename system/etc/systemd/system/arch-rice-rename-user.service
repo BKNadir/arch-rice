@@ -1,0 +1,11 @@
+[Unit]
+Description=arch-rice: rename the user account queued from the settings
+After=local-fs.target
+Before=greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/arch-rice-rename-user apply
+
+[Install]
+WantedBy=greetd.service

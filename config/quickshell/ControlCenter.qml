@@ -32,7 +32,7 @@ PanelWindow {
         { group: "Système", id: "applications", icon: "󰀻", label: "Applications", file: "CcApps", kw: "applications par défaut navigateur mail courriel lecteur vidéo musique images démarrage autostart" },
         { group: "Système", id: "region", icon: "󰗊", label: "Région et langue", file: "CcRegion", kw: "langue langage région formats date nombres monnaie locale traduction" },
         { group: "Système", id: "date", icon: "󰥔", label: "Date et heure", file: "CcDateTime", kw: "date heure fuseau horaire ntp synchronisation 24 heures horloge" },
-        { group: "Système", id: "comptes", icon: "󰀄", label: "Utilisateurs", file: "CcUsers", kw: "utilisateur compte mot de passe groupes shell nom avatar" },
+        { group: "Système", id: "comptes", icon: "󰀄", label: "Utilisateurs", file: "CcUsers", kw: "utilisateur compte mot de passe groupes shell nom avatar sécurité trousseau keyring clé identifiant renommer" },
         { group: "Système", id: "securite", icon: "󰒃", label: "Sécurité et confidentialité", file: "CcPrivacy", kw: "sécurité confidentialité verrouillage pare-feu presse-papiers historique fichiers récents caméra micro" },
         { group: "Système", id: "stockage", icon: "󰋊", label: "Stockage", file: "CcStorage", kw: "stockage disque partitions espace cache corbeille nettoyage pacman" },
         { group: "Système", id: "majs", icon: "󰚰", label: "Mises à jour", file: "CcUpdates", kw: "mises à jour paquets pacman aur yay flatpak micrologiciel firmware" },
