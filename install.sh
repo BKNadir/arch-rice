@@ -132,6 +132,12 @@ install_system() {
     printf '%s\n' "$USER" > /var/lib/arch-rice-greeter/last-user 2>/dev/null || true
 }
 
+install_my_phone() {
+    info "My Phone : service du téléphone"
+    (cd "$DOT/my-phone" && cargo build --release --locked)
+    install -Dm755 "$DOT/my-phone/target/release/my-phone" "$HOME/.local/bin/my-phone"
+}
+
 install_user() {
     info "Dossiers utilisateur (Images, Documents…)"
     xdg-user-dirs-update || true
@@ -163,6 +169,7 @@ else
     install_links
     install_system
     install_user
+    install_my_phone || warn "My Phone n'a pas pu être installé"
     info "Terminé. Redémarre : le gestionnaire de session Quickshell s'affiche, puis Hyprland démarre avec l'interface Quickshell."
     info "Raccourcis : Super + H. Réglages : clic sur l'icône des réglages dans la barre."
 fi

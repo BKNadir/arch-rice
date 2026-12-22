@@ -131,6 +131,7 @@ PanelWindow {
             case "audio": return audio;
             case "system": return system;
             case "settings": return settings;
+            case "phone": return phone;
             default: return wifi;
             }
         }
@@ -358,4 +359,5 @@ PanelWindow {
     Component { id: audio; AudioPanel {} }
     Component { id: system; SystemPanel {} }
     Component { id: settings; SettingsPanel {} }
+    Component { id: phone; PhonePanel {} }
 }

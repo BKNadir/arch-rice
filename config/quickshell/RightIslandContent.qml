@@ -80,6 +80,16 @@ Row {
         onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("bluetooth") : ShellState.togglePanel("bluetooth")
     }
 
+    // My Phone: middle click toggles the phone's hotspot
+    BarItem {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: Phone.phone !== null
+        icon: Phone.hotspot === "on" ? "󰀃" : "󰏲"
+        iconColor: Phone.connected ? Theme.fg : Theme.fgDim
+        active: ShellState.panel === "phone"
+        onClicked: mouse => mouse.button === Qt.MiddleButton ? Phone.toggleHotspot() : ShellState.togglePanel("phone")
+    }
+
     // Son
     BarItem {
         id: vol

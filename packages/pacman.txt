@@ -16,6 +16,8 @@ pipewire-jack
 wireplumber
 bluez
 bluez-utils
+bluez-obex
+rust
 networkmanager
 upower
 power-profiles-daemon
