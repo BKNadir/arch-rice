@@ -12,16 +12,39 @@ PanelWindow {
     readonly property bool open: ShellState.launcherOpen
     readonly property bool clipMode: ShellState.launcherMode === "clip"
     property var clipLines: []
+    property bool closing: false
 
-    visible: card.shown
+    visible: open || closing
+    onOpenChanged: {
+        if (open) {
+            closing = false;
+            closingTimer.stop();
+            ShellState.leftIslandHidden = true;
+            search.text = "";
+            list.currentIndex = 0;
+            search.forceActiveFocus();
+            if (clipMode) clipProc.running = true;
+        } else {
+            closing = true;
+            closingTimer.restart();
+        }
+    }
+    Component.onCompleted: if (open) ShellState.leftIslandHidden = true
+    Timer {
+        id: closingTimer
+        interval: 450
+        onTriggered: {
+            win.closing = false;
+            ShellState.leftIslandHidden = false;
+        }
+    }
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    implicitWidth: Theme.touch ? 720 : 640
-    implicitHeight: ShellState.oskOpen ? 440 : 500
-    // Clavier tactile ouvert : le lanceur se place en haut, sous la barre, au-dessus du clavier
-    anchors.top: ShellState.oskOpen
-    margins.top: Theme.barHeight + 24
+    anchors { top: true; left: true; right: true }
+    implicitHeight: win.screen ? win.screen.height : 1080
     color: "transparent"
-    mask: Region { item: card }
+    mask: win.open ? cardMask : emptyMask
+    Region { id: emptyMask }
+    Region { id: cardMask; Region { item: card } }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -74,14 +97,6 @@ PanelWindow {
         return true;
     }
 
-    onOpenChanged: {
-        if (!open) return;
-        search.text = "";
-        list.currentIndex = 0;
-        search.forceActiveFocus();
-        if (clipMode) clipProc.running = true;
-    }
-
     Process {
         id: clipProc
         command: ["cliphist", "list"]
@@ -97,15 +112,41 @@ PanelWindow {
         onCleared: win.close()
     }
 
-    Popout {
+    // La carte naît à la forme exacte de l'îlot gauche puis glisse au centre en s'agrandissant.
+    Glass {
         id: card
-        open: win.open
-        anchors.fill: parent
-        originY: height / 2
+        readonly property bool open: win.open
+        readonly property real finalW: Theme.touch ? 720 : 640
+        readonly property real finalH: ShellState.oskOpen ? 440 : 500
+        readonly property real finalX: (win.width - finalW) / 2
+        // Clavier tactile ouvert : le lanceur se place en haut, sous la barre, au-dessus du clavier
+        readonly property real finalY: ShellState.oskOpen ? Theme.barHeight + 24 : (win.height - finalH) / 2
+        readonly property real islandW: ShellState.barLeftWidth > 1 ? ShellState.barLeftWidth : 130
+        readonly property real islandH: Theme.barHeight
+
+        x: open ? finalX : Theme.gap
+        y: open ? finalY : 6
+        width: open ? finalW : islandW
+        height: open ? finalH : islandH
+        radius: open ? Theme.radiusLg : islandH / 2
+        clip: true
+
+        Behavior on x { SpringAnimation { spring: 3.5 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
+        Behavior on y { SpringAnimation { spring: 3.5 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
+        Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
+        Behavior on height { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
+        Behavior on radius { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
+
+        Item {
+            width: card.finalW - 32
+            height: card.finalH - 32
+            x: (card.width - width) / 2
+            y: 16
+            opacity: card.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: card.open ? Theme.med : 80; easing.type: Easing.OutCubic } }
 
         Column {
             anchors.fill: parent
-            anchors.margins: 16
             spacing: 12
 
             // Champ de recherche
@@ -266,6 +307,7 @@ PanelWindow {
                     }
                 }
             }
+        }
         }
     }
 }

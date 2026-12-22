@@ -73,6 +73,7 @@ Column {
 
             Text {
                 width: parent.width
+                visible: text !== ""
                 text: Media.source
                 color: Theme.accent
                 font.family: Theme.font
@@ -83,8 +84,8 @@ Column {
             }
             Text {
                 width: parent.width
-                text: Media.title
-                color: Theme.fg
+                text: root.player !== null || Media.fallbackNode !== null ? Media.title : I18n.t("Aucune lecture en cours")
+                color: root.player !== null || Media.fallbackNode !== null ? Theme.fg : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 3
                 font.weight: Font.DemiBold
@@ -94,7 +95,7 @@ Column {
             }
             Text {
                 width: parent.width
-                visible: text !== ""
+                visible: text !== "" && (root.player !== null || Media.fallbackNode !== null)
                 text: Media.artist
                 color: Theme.fgDim
                 font.family: Theme.font

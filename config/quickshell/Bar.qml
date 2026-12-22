@@ -46,6 +46,7 @@ PanelWindow {
     // =================================================================
     Glass {
         id: leftIsland
+        visible: !ShellState.leftIslandHidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.left: parent.left
         anchors.top: parent.top
@@ -234,6 +235,7 @@ PanelWindow {
 
     Glass {
         id: centerIsland
+        visible: !ShellState.centerIslandHidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -249,10 +251,11 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             onClicked: mouse => {
                 if (mouse.button === Qt.MiddleButton) Media.togglePlaying();
-                else ShellState.togglePanel(bar.showMedia ? "media" : "system");
+                else if (mouse.button === Qt.RightButton) ShellState.togglePanel("system");
+                else ShellState.togglePanel("media");
             }
             onWheel: wheel => {
                 if (!bar.showMedia) return;
@@ -316,6 +319,7 @@ PanelWindow {
     // =================================================================
     Glass {
         id: rightIsland
+        visible: !ShellState.rightIslandHidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.right: parent.right
         anchors.top: parent.top
@@ -454,4 +458,9 @@ PanelWindow {
             }
         }
     }
+
+    // Largeurs des îlots exposées aux menus pour qu'ils grandissent depuis l'îlot cliqué
+    Binding { target: ShellState; property: "barLeftWidth"; value: leftIsland.width }
+    Binding { target: ShellState; property: "barCenterWidth"; value: centerIsland.width }
+    Binding { target: ShellState; property: "barRightWidth"; value: rightIsland.width }
 }

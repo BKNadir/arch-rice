@@ -18,6 +18,14 @@ Singleton {
     property bool oskDragging: false
     property string settingsTab: "apparence"  // catégorie affichée dans les réglages
     property string panel: ""              // "" | "wifi" | "bluetooth" | "audio" | "system" | "settings" | "media"
+    // Largeur actuelle des îlots de la barre : sert à faire grandir les menus depuis l'îlot cliqué.
+    property real barLeftWidth: 0
+    property real barCenterWidth: 0
+    property real barRightWidth: 0
+    // Îlot masqué pendant qu'il se déploie en menu/lanceur (la carte prend sa place).
+    property bool leftIslandHidden: false
+    property bool centerIslandHidden: false
+    property bool rightIslandHidden: false
     property bool locked: false
     // Centre de contrôle : ouvert, page affichée
     property bool controlOpen: false
