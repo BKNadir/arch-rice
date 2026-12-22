@@ -12,6 +12,14 @@ local files   = "nautilus"
 -- Appel IPC vers Quickshell (barre, lanceur, menus…)
 local function qs(args) return hl.dsp.exec_cmd("qs ipc call " .. args) end
 
+-- Description d'un raccourci au format « Catégorie|Texte[|Touches affichées] » lu par l'aide
+-- (Super + H) et la page Réglages → Raccourcis.
+local function d(text, opts)
+    local o = { description = text }
+    for k, v in pairs(opts or {}) do o[k] = v end
+    return o
+end
+
 -- ---------------------------------------------------------------------
 --  Réglages du DE (générés par Quickshell : Réglages / Centre de contrôle)
 -- ---------------------------------------------------------------------
@@ -29,6 +37,7 @@ do
         for k, v in pairs(loaded) do ui[k] = v end
     end
 end
+_G.qs_ui = ui
 
 -- ---------------------------------------------------------------------
 --  Écran
@@ -40,35 +49,8 @@ hl.monitor({
     scale    = 1,
 })
 
--- ---------------------------------------------------------------------
---  Mode tablette (ASUS ZenBook Flip) : rotation de l'écran interne, du tactile et du stylet,
---  clavier et pavé tactile désactivés quand l'écran est replié.
---  Quickshell (Tablet.qml) appelle qs_tablet({ transform = 0..3, inputs_off = bool }) via
---  `hyprctl eval` et enregistre l'état dans qs-tablet-state.lua, relu ici au rechargement.
--- ---------------------------------------------------------------------
-local internal = { output = "eDP-1", mode = ui.display_mode, position = "0x0", scale = ui.display_scale }
-local builtin_inputs = { "at-translated-set-2-keyboard", "asue140a:00-04f3:3134-touchpad",
-                         "asue140a:00-04f3:3134-mouse", "asue140a:00-04f3:3134-keyboard" }
-
-function qs_tablet(st)
-    local t = st.transform or 0
-    hl.monitor({ output = internal.output, mode = internal.mode, position = internal.position,
-                 scale = internal.scale, transform = t })
-    hl.config({ input = {
-        touchdevice = { output = internal.output, transform = t },
-        tablet      = { output = internal.output, transform = t },
-    } })
-    for _, name in ipairs(builtin_inputs) do
-        local dev = { name = name, enabled = not st.inputs_off }
-        if name:find("touchpad", 1, true) then dev.sensitivity = ui.touchpad_speed end
-        hl.device(dev)
-    end
-end
-
-do
-    local ok, st = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-tablet-state.lua")
-    qs_tablet(ok and type(st) == "table" and st or {})
-end
+-- Le mode tablette (ASUS ZenBook Flip : écran interne, tactile, rotation, capot) est dans
+-- ~/.config/hypr/custom/tablet-asus.lua.
 
 -- ---------------------------------------------------------------------
 --  Environnement
@@ -237,41 +219,109 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 --  Chaque raccourci décrit porte « Catégorie|Texte » (et en option « |Touches affichées »).
 --  La fenêtre d'aide Quickshell (Super + H) lit ces descriptions via `hyprctl binds -j` :
 --  un raccourci ajouté ici avec une description y apparaît automatiquement.
+--  La page Réglages → Raccourcis permet de réassigner chaque action : ses choix sont
+--  enregistrés dans ~/.config/hypr/qs-keybinds.lua (id → combinaison, "" = désactivé).
 -- ---------------------------------------------------------------------
-local function d(text, opts)
-    local o = { description = text }
-    for k, v in pairs(opts or {}) do o[k] = v end
-    return o
+
+local action_overrides = {}
+do
+    local ok, loaded = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-keybinds.lua")
+    if ok and type(loaded) == "table" then action_overrides = loaded end
+end
+
+local actions = {}
+
+local function with_description(desc, opts)
+    if not desc then return opts end
+    local copy = {}
+    if opts then for k, v in pairs(opts) do copy[k] = v end end
+    copy.description = desc
+    return copy
+end
+
+-- Enregistre une action assignable dans Réglages → Raccourcis et pose son bind.
+-- Utilisable aussi par les scripts custom (~/.config/hypr/custom/*.lua) :
+--   qs_bind({ id = "custom.exemple", key = "SUPER + X", dispatcher = fn,
+--             desc = "Fenêtres|Mon action", category = "Fenêtres", label = "Mon action",
+--             opts = { non_consuming = true } })
+function qs_bind(a)
+    if type(a) ~= "table" or not a.id or not a.dispatcher then return end
+    local default_key = a.key or ""
+    local key = default_key
+    if action_overrides[a.id] ~= nil then key = tostring(action_overrides[a.id]) end
+    local desc = a.desc
+    local cat, lab = a.category, a.label
+    if desc and desc ~= "" then
+        local c, rest = desc:match("^([^|]*)|(.*)$")
+        if c then
+            if not cat or cat == "" then cat = c end
+            if not lab or lab == "" then
+                local t = rest:match("^([^|]*)")
+                lab = (t ~= nil and t ~= "") and t or desc
+            end
+        elseif not lab or lab == "" then
+            lab = desc
+        end
+    end
+    table.insert(actions, {
+        id = a.id,
+        key = key,
+        default = default_key,
+        desc = desc or "",
+        category = cat or "Divers",
+        label = lab or a.id,
+    })
+    if key ~= "" then
+        local opts = with_description(desc, a.opts)
+        if opts then
+            hl.bind(key, a.dispatcher, opts)
+        else
+            hl.bind(key, a.dispatcher)
+        end
+    end
+end
+
+local function bind(id, key, dispatcher, desc, opts, label, category)
+    qs_bind({ id = id, key = key, dispatcher = dispatcher, desc = desc, opts = opts,
+              label = label, category = category })
 end
 
 -- Applications
-hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(term),    d("Applications|Terminal"))
-hl.bind(mod .. " + B",      hl.dsp.exec_cmd(browser), d("Applications|Navigateur"))
-hl.bind(mod .. " + E",      hl.dsp.exec_cmd(files),   d("Applications|Fichiers"))
+bind("app.terminal", mod .. " + RETURN", hl.dsp.exec_cmd(term), "Applications|Terminal")
+bind("app.browser",  mod .. " + B",      hl.dsp.exec_cmd(browser), "Applications|Navigateur")
+bind("app.files",    mod .. " + E",      hl.dsp.exec_cmd(files), "Applications|Fichiers")
 
 -- Interface Quickshell
-hl.bind(mod .. " + D",               qs("launcher toggle"),       d("Interface|Lanceur d'applications"))
-hl.bind(mod .. " + CTRL + RETURN",   qs("launcher toggle"))
-hl.bind(mod .. " + V",               qs("launcher clipboard"),    d("Interface|Historique du presse-papiers"))
-hl.bind(mod .. " + H",               qs("help toggle"),           d("Interface|Aide : raccourcis clavier"))
-hl.bind(mod .. " + N",               qs("panel toggle wifi"),     d("Interface|Menu Wi-Fi"))
-hl.bind(mod .. " + I",               qs("control toggle"),        d("Interface|Centre de contrôle (tous les réglages)"))
-hl.bind(mod .. " + SHIFT + I",       qs("panel toggle settings"), d("Interface|Réglages rapides de l'interface"))
-hl.bind(mod .. " + SHIFT + W",       qs("wallpaper random"),      d("Interface|Fond d'écran au hasard"))
-hl.bind(mod .. " + W",               qs("wallpaper toggle"),      d("Interface|Fond d'écran"))
-hl.bind(mod .. " + ALT + left",      qs("wallpaper prev"),        d("Interface|Précédent"))
-hl.bind(mod .. " + ALT + right",     qs("wallpaper next"),        d("Interface|Suivant"))
-hl.bind(mod .. " + S",               qs("panel toggle system"),   d("Interface|Système"))
-hl.bind(mod .. " + L",               qs("lock lock"),             d("Interface|Verrouiller la session"))
-hl.bind(mod .. " + CTRL + Q",        qs("power toggle"),          d("Interface|Menu d'alimentation"))
--- Redémarre Quickshell : arrête chaque instance (y compris celle relancée par le gestionnaire de crash) puis en démarre une
-hl.bind(mod .. " + SHIFT + B",       hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
-        d("Interface|Redémarrer l'interface"))
+bind("ui.launcher",         mod .. " + D",             qs("launcher toggle"), "Interface|Lanceur d'applications")
+hl.bind(mod .. " + CTRL + RETURN", qs("launcher toggle"))   -- alias fixe du lanceur
+bind("ui.clipboard",        mod .. " + V",             qs("launcher clipboard"), "Interface|Historique du presse-papiers")
+bind("ui.help",             mod .. " + H",             qs("help toggle"), "Interface|Aide : raccourcis clavier")
+bind("ui.wifi",             mod .. " + N",             qs("panel toggle wifi"), "Interface|Menu Wi-Fi")
+bind("ui.control",          mod .. " + I",             qs("control toggle"), "Interface|Centre de contrôle (tous les réglages)")
+bind("ui.settings",         mod .. " + SHIFT + I",     qs("panel toggle settings"), "Interface|Réglages rapides de l'interface")
+bind("ui.wallpaper.random", mod .. " + SHIFT + W",     qs("wallpaper random"), "Interface|Fond d'écran au hasard")
+bind("ui.wallpaper.picker", mod .. " + W",             qs("wallpaper toggle"), "Interface|Fond d'écran")
+bind("ui.wallpaper.prev",   mod .. " + ALT + left",   qs("wallpaper prev"), "Interface|Précédent")
+bind("ui.wallpaper.next",   mod .. " + ALT + right",  qs("wallpaper next"), "Interface|Suivant")
+bind("ui.system",           mod .. " + S",             qs("panel toggle system"), "Interface|Système")
+bind("ui.lock",             mod .. " + L",             qs("lock lock"), "Interface|Verrouiller la session")
+bind("ui.power",            mod .. " + CTRL + Q",      qs("power toggle"), "Interface|Menu d'alimentation")
+bind("ui.restart",          mod .. " + SHIFT + B",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
+     "Interface|Redémarrer l'interface")
+-- Actions pratiques sans touche par défaut (à assigner dans Réglages → Raccourcis)
+bind("ui.bluetooth", "", qs("panel toggle bluetooth"), nil, nil, "Menu Bluetooth", "Interface")
+bind("ui.audio",     "", qs("panel toggle audio"),     nil, nil, "Menu Son", "Interface")
+bind("ui.media",     "", qs("panel toggle media"),     nil, nil, "Panneau média", "Interface")
+bind("ui.control.notifications", "", qs("control open notifications"), nil, nil,
+     "Centre de contrôle : Notifications", "Interface")
 
 -- Captures d'écran (presse-papiers + ~/Images)
-hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("grimblast --notify copysave area"),   d("Captures|Zone de l'écran"))
-hl.bind("PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area"),   d("Captures|Zone de l'écran"))
-hl.bind(mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"), d("Captures|Écran entier"))
+bind("capture.area",       mod .. " + SHIFT + S", hl.dsp.exec_cmd("grimblast --notify copysave area"),
+     "Captures|Zone de l'écran", nil, "Zone de l'écran")
+bind("capture.area.print", "PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area"),
+     "Captures|Zone de l'écran", nil, "Zone de l'écran (Impr.)")
+bind("capture.output",     mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"),
+     "Captures|Écran entier")
 
 -- Fenêtres
 -- Super + Q : un lecteur en cours de lecture (Tidal, Spotify…) n'est pas fermé mais rangé dans
@@ -292,25 +342,8 @@ function qs_close_or_background()
         hl.dispatch(hl.dsp.window.close())
     end
 end
-hl.bind(mod .. " + Q", qs_close_or_background, d("Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)"))
-
--- Ctrl + Q in the DarkOrbit window (Unity under Wine ignores it): close the game through the
--- OpenOrbit client's API so it releases the save and stops the relay; if the client is not
--- running, close the window. Other windows keep Ctrl + Q (non_consuming passes the key to them).
-local openorbit_api = "http://127.0.0.1:" .. (os.getenv("OOC_PORT") or "8078") .. "/api/stop"
-function qs_game_ctrl_q()
-    local w = hl.get_active_window()
-    if not w then return end
-    local cls = tostring(w.class or ""):lower()
-    if not cls:find("darkorbit", 1, true) then return end
-    local f = io.popen("curl -sf -m 5 -X POST " .. openorbit_api .. " -H 'Content-Type: application/json' -d '{}' 2>/dev/null")
-    local out = f and f:read("*a") or ""
-    if f then f:close() end
-    if not out:find('"running"', 1, true) then                 -- no OpenOrbit client answering
-        hl.dispatch(hl.dsp.window.kill())
-    end
-end
-hl.bind("CTRL + Q", qs_game_ctrl_q, d("Fenêtres|Quitter le jeu OpenOrbit", { non_consuming = true }))
+bind("win.close", mod .. " + Q", qs_close_or_background,
+     "Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)")
 
 -- Minimize the active window to the hidden "minimized" workspace: it appears as a
 -- chip in the left bar island, clicking it restores it.
@@ -319,18 +352,21 @@ function qs_minimize()
     if not w then return end
     hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
 end
-hl.bind(mod .. " + SHIFT + M", qs_minimize, d("Fenêtres|Réduire la fenêtre dans la barre"))
-hl.bind(mod .. " + M", hl.dsp.workspace.toggle_special("musique"), d("Fenêtres|Afficher / masquer les lecteurs en arrière-plan"))
-hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      d("Fenêtres|Forcer la fermeture"))
-hl.bind(mod .. " + F",         hl.dsp.window.fullscreen(),                d("Fenêtres|Plein écran"))
-hl.bind(mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), d("Fenêtres|Flottante / en mosaïque"))
-hl.bind(mod .. " + J",         hl.dsp.layout("togglesplit"),              d("Fenêtres|Changer l'orientation de la division"))
-hl.bind(mod .. " + K",         hl.dsp.layout("swapsplit"),                d("Fenêtres|Échanger les deux côtés"))
-hl.bind(mod .. " + G",         hl.dsp.group.toggle(),                     d("Fenêtres|Grouper en onglets"))
+bind("win.minimize", mod .. " + SHIFT + M", qs_minimize, "Fenêtres|Réduire la fenêtre dans la barre")
+bind("win.music",    mod .. " + M", hl.dsp.workspace.toggle_special("musique"),
+     "Fenêtres|Afficher / masquer les lecteurs en arrière-plan")
+bind("win.kill",       mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      "Fenêtres|Forcer la fermeture")
+bind("win.fullscreen", mod .. " + F",         hl.dsp.window.fullscreen(),                "Fenêtres|Plein écran")
+bind("win.float",      mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), "Fenêtres|Flottante / en mosaïque")
+bind("win.split.toggle", mod .. " + J",       hl.dsp.layout("togglesplit"),              "Fenêtres|Changer l'orientation de la division")
+bind("win.split.swap",   mod .. " + K",       hl.dsp.layout("swapsplit"),                "Fenêtres|Échanger les deux côtés")
+bind("win.group",        mod .. " + G",       hl.dsp.group.toggle(),                     "Fenêtres|Grouper en onglets")
 
+local dirArrow = { left = "←", right = "→", up = "↑", down = "↓" }
 for i, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind(mod .. " + " .. dir, hl.dsp.focus({ direction = dir }),
-            i == 1 and d("Fenêtres|Changer de fenêtre|Super + ← ↑ → ↓") or nil)
+    bind("win.focus." .. dir, mod .. " + " .. dir, hl.dsp.focus({ direction = dir }),
+         i == 1 and "Fenêtres|Changer de fenêtre|Super + ← ↑ → ↓" or nil,
+         nil, "Changer de fenêtre " .. dirArrow[dir], "Fenêtres")
 end
 
 local step = 100
@@ -338,8 +374,10 @@ local resizes = { right = { step, 0 }, left = { -step, 0 }, down = { 0, step }, 
 local first = true
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     local v = resizes[dir]
-    hl.bind(mod .. " + SHIFT + " .. dir, hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }),
-            first and d("Fenêtres|Redimensionner|Super + Shift + ← ↑ → ↓", { repeating = true }) or { repeating = true })
+    bind("win.resize." .. dir, mod .. " + SHIFT + " .. dir,
+         hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }),
+         first and "Fenêtres|Redimensionner|Super + Shift + ← ↑ → ↓" or nil,
+         { repeating = true }, "Redimensionner " .. dirArrow[dir], "Fenêtres")
     first = false
 end
 
@@ -351,37 +389,87 @@ local wsKeys = { "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft",
                  "section", "egrave", "exclam", "ccedilla", "agrave" }
 
 for i, key in ipairs(wsKeys) do
-    hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = tostring(i) }),
-            i == 1 and d("Workspaces|Aller au workspace 1 à 10|Super + & … à") or nil)
-    hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = tostring(i) }),
-            i == 1 and d("Workspaces|Y envoyer la fenêtre|Super + Shift + & … à") or nil)
+    bind("ws.focus." .. i, mod .. " + " .. key, hl.dsp.focus({ workspace = tostring(i) }),
+         i == 1 and "Workspaces|Aller au workspace 1 à 10|Super + & … à" or nil,
+         nil, "Aller au workspace " .. i, "Workspaces")
+    bind("ws.move." .. i, mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = tostring(i) }),
+         i == 1 and "Workspaces|Y envoyer la fenêtre|Super + Shift + & … à" or nil,
+         nil, "Envoyer la fenêtre au workspace " .. i, "Workspaces")
 end
 
-hl.bind(mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }),   d("Workspaces|Suivant"))
-hl.bind(mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }),   d("Workspaces|Précédent"))
-hl.bind(mod .. " + mouse_down",  hl.dsp.focus({ workspace = "e+1" }),   d("Workspaces|Parcourir à la molette|Super + Molette"))
-hl.bind(mod .. " + mouse_up",    hl.dsp.focus({ workspace = "e-1" }))
-hl.bind(mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), d("Workspaces|Premier workspace vide"))
+bind("ws.next", mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }),   "Workspaces|Suivant")
+bind("ws.prev", mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }),   "Workspaces|Précédent")
+bind("ws.wheel.down", mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }),
+     "Workspaces|Parcourir à la molette|Super + Molette", nil, "Workspace suivant (molette ↓)", "Workspaces")
+bind("ws.wheel.up",   mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }),
+     nil, nil, "Workspace précédent (molette ↑)", "Workspaces")
+bind("ws.empty", mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), "Workspaces|Premier workspace vide")
 
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
 
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), d("Multimédia|Volume|Vol+ / Vol−", rep))
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      rep)
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     d("Multimédia|Couper le son", lck))
-hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   d("Multimédia|Couper le micro", lck))
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q s +10%"),                        d("Multimédia|Luminosité|Lum+ / Lum−", rep))
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q s 10%-"),                        rep)
-hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),                           d("Multimédia|Lecture / pause", lck))
-hl.bind("XF86AudioPause",        hl.dsp.exec_cmd("playerctl pause"),                                lck)
-hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),                                 d("Multimédia|Piste suivante", lck))
-hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),                             d("Multimédia|Piste précédente", lck))
+bind("media.volume.up",   "XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
+     "Multimédia|Volume|Vol+ / Vol−", rep, "Volume +", "Multimédia")
+bind("media.volume.down", "XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+     nil, rep, "Volume −", "Multimédia")
+bind("media.mute",        "XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+     "Multimédia|Couper le son", lck)
+bind("media.micmute",     "XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+     "Multimédia|Couper le micro", lck)
+bind("media.brightness.up",   "XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q s +10%"),
+     "Multimédia|Luminosité|Lum+ / Lum−", rep, "Luminosité +", "Multimédia")
+bind("media.brightness.down", "XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q s 10%-"),
+     nil, rep, "Luminosité −", "Multimédia")
+bind("media.play",  "XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "Multimédia|Lecture / pause", lck)
+bind("media.pause", "XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"),      nil, lck, "Pause", "Multimédia")
+bind("media.next",  "XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "Multimédia|Piste suivante", lck)
+bind("media.prev",  "XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Multimédia|Piste précédente", lck)
 
--- Écran replié / déplié (secours si tablet-switch-watch n'a pas accès à l'interrupteur)
-hl.bind("switch:on:Intel HID switches",  qs("tablet hardware true"),  lck)
-hl.bind("switch:off:Intel HID switches", qs("tablet hardware false"), lck)
+-- Système
+bind("sys.reload", mod .. " + SHIFT + R", hl.dsp.reload_config(), "Système|Recharger la config Hyprland")
 
--- Verrouiller à la fermeture du capot
-hl.bind("switch:on:Lid Switch", qs("lock lock"), d("Système|Verrouiller|Fermer le capot", lck))
-hl.bind(mod .. " + SHIFT + R",  hl.dsp.reload_config(), d("Système|Recharger la config Hyprland"))
+-- ---------------------------------------------------------------------
+--  Sous-carte de capture pour Réglages → Raccourcis (les binds globaux sont
+--  suspendus pendant qu'on enregistre une nouvelle combinaison).
+-- ---------------------------------------------------------------------
+hl.define_submap("qs-capture", function()
+    -- Échap annule la capture (et réveille la page Raccourcis)
+    hl.bind("Escape", function()
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.exec_cmd("qs ipc call shortcuts cancel")
+    end)
+end)
+
+-- ---------------------------------------------------------------------
+--  Scripts custom : ~/.config/hypr/custom/*.lua — un fichier = une feature.
+--  Chaque script est chargé avec pcall pour qu'une erreur n'empêche pas le reste.
+-- ---------------------------------------------------------------------
+do
+    local dir = os.getenv("HOME") .. "/.config/hypr/custom"
+    local p = io.popen("find '" .. dir .. "' -maxdepth 1 -type f -name '*.lua' 2>/dev/null | sort")
+    if p then
+        for file in p:lines() do
+            local ok, err = pcall(dofile, file)
+            if not ok then
+                io.stderr:write("custom script " .. tostring(file) .. " failed: " .. tostring(err) .. "\n")
+            end
+        end
+        p:close()
+    end
+end
+
+-- Exporte les actions (id, libellé, description, touche, défaut, catégorie) pour la page
+-- Réglages → Raccourcis.
+do
+    local f = io.open(os.getenv("HOME") .. "/.config/hypr/qs-actions.tsv", "w")
+    if f then
+        local function clean(s) return (tostring(s or ""):gsub("[\t\r\n]", " ")) end
+        for _, a in ipairs(actions) do
+            f:write(table.concat({
+                clean(a.id), clean(a.label), clean(a.desc), clean(a.key), clean(a.default), clean(a.category)
+            }, "\t") .. "\n")
+        end
+        f:close()
+    end
+end

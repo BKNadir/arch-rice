@@ -37,7 +37,8 @@ PanelWindow {
         { group: "Système", id: "stockage", icon: "󰋊", label: "Stockage", file: "CcStorage", kw: "stockage disque partitions espace cache corbeille nettoyage pacman" },
         { group: "Système", id: "majs", icon: "󰚰", label: "Mises à jour", file: "CcUpdates", kw: "mises à jour paquets pacman aur yay flatpak micrologiciel firmware" },
         { group: "Système", id: "accessibilite", icon: "󰖽", label: "Accessibilité", file: "CcAccessibility", kw: "accessibilité taille texte curseur animations réduire contraste clavier tactile" },
-        { group: "Système", id: "raccourcis", icon: "󰌓", label: "Raccourcis clavier", file: "CcShortcuts", kw: "raccourcis touches clavier super aide" },
+        { group: "Système", id: "raccourcis", icon: "󰌓", label: "Raccourcis", file: "CcShortcuts", kw: "raccourcis touches clavier super assigner personnaliser aide" },
+        { group: "Système", id: "custom", icon: "󰢱", label: "Custom (Lua)", file: "CcCustom", kw: "custom lua scripts personnalisés features dossier pc spécifique" },
         { group: "Système", id: "systeme", icon: "󰋼", label: "Système et à propos", file: "CcAbout", kw: "système à propos nom d'hôte hostname processeur mémoire carte graphique noyau version modèle" }
     ]
     readonly property var pages: allPages.filter(p => !p.needsTablet || Tablet.supported)
