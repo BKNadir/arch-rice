@@ -1,22 +1,14 @@
 //! Who this computer is to the phone: its signing key and the phone's certificate, kept in the session's
 //! keyring.
 
-use std::collections::HashMap;
-
 use base64::prelude::{BASE64_STANDARD, Engine as _};
 use p384::ecdsa::{SigningKey, VerifyingKey};
 use p384::pkcs8::{DecodePrivateKey, DecodePublicKey};
 use serde_json::Value;
 use x509_cert::Certificate;
 use x509_cert::der::{Decode, Encode};
-use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value as Variant};
 
-use crate::Outcome;
-
-const SECRETS: &str = "org.freedesktop.secrets";
-/// The keyring item that holds the link with the phone, as one JSON object.
-const ITEM: [(&str, &str); 2] = [("application", "my-phone"), ("item", "identity")];
+use crate::{Outcome, keyring};
 
 pub struct Identity {
     /// This computer's id, and the name it signs with.
@@ -26,23 +18,6 @@ pub struct Identity {
     /// The phone's signing name and key.
     pub phone_signer: String,
     pub phone_key: VerifyingKey,
-}
-
-/// Reads the saved link; the keyring may ask the user to unlock it, which is left to them.
-fn saved() -> Outcome<Value> {
-    type Secret = (OwnedObjectPath, Vec<u8>, Vec<u8>, String);
-    let bus = Connection::session()?;
-    let service = Proxy::new(&bus, SECRETS, "/org/freedesktop/secrets", "org.freedesktop.Secret.Service")?;
-    let (_, session): (OwnedValue, OwnedObjectPath) = service.call("OpenSession", &("plain", Variant::from("")))?;
-    let (open, locked): (Vec<OwnedObjectPath>, Vec<OwnedObjectPath>) =
-        service.call("SearchItems", &(HashMap::from(ITEM),))?;
-    let item = open.first().ok_or(match locked.is_empty() {
-        true => "this computer is not linked to the phone yet",
-        false => "the keyring is locked",
-    })?;
-    let item = Proxy::new(&bus, SECRETS, item, "org.freedesktop.Secret.Item")?;
-    let (secret,): (Secret,) = item.call_method("GetSecret", &(session,))?.body().deserialize()?;
-    Ok(serde_json::from_slice(&secret.2)?)
 }
 
 fn decoded(value: &Value) -> Outcome<Vec<u8>> {
@@ -58,7 +33,7 @@ fn certificate_key(der: &[u8]) -> Outcome<VerifyingKey> {
 
 impl Identity {
     pub fn load() -> Outcome<Self> {
-        let saved = saved()?;
+        let saved = keyring::load("identity")?.ok_or("this computer is not linked to the phone yet")?;
         let text = |name: &str| saved[name].as_str().map(str::to_owned).ok_or("a saved name is missing");
         Ok(Self {
             device: text("device")?,

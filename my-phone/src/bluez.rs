@@ -11,10 +11,10 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 use zbus::{MatchRule, message::Type};
 
 use crate::Outcome;
+use crate::hotspot::{self, Network};
 use crate::hub::Hub;
 use crate::identity::Identity;
 use crate::wifi::Wifi;
-use crate::hotspot;
 
 const BLUEZ: &str = "org.bluez";
 const DEVICE: &str = "org.bluez.Device1";
@@ -172,7 +172,18 @@ impl Phone {
         }
         let join = || -> Outcome<String> {
             self.hotspot_state("asking", None);
+            // The phone refuses to start a hotspot that is on already; it is joined as it is.
+            if let Some(network) = Network::remembered().filter(|network| wifi.is_near(&network.name)) {
+                self.hotspot_state("joining", None);
+                if let Ok(active) = wifi.join(&network, JOIN) {
+                    return Ok(active);
+                }
+                self.hotspot_state("asking", None);
+            }
             let network = hotspot::turn_on(&Identity::load()?, phone)?;
+            if let Err(e) = network.remember() {
+                eprintln!("my-phone: the phone's network was not saved: {e}");
+            }
             self.hotspot_state("joining", None);
             wifi.wait_for(&network.name, APPEAR)?;
             wifi.join(&network, JOIN)

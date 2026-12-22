@@ -10,6 +10,7 @@ mod client;
 mod hotspot;
 mod hub;
 mod identity;
+mod keyring;
 mod proto;
 mod rfcomm;
 mod socket;

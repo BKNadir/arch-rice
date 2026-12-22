@@ -17,6 +17,8 @@ const WIFI_DEVICE: u32 = 2;
 const ACTIVATED: u32 = 2;
 const DEACTIVATED: u32 = 4;
 const METERED: i32 = 1;
+/// How long a scan may take.
+const FRESH_SCAN: Duration = Duration::from_secs(6);
 
 pub struct Wifi {
     bus: Connection,
@@ -56,6 +58,21 @@ impl Wifi {
                 .and_then(|point| Ok(point.get_property::<Vec<u8>>("Ssid")?))
                 .is_ok_and(|found| found == name.as_bytes())
         }))
+    }
+
+    /// Whether the network shows up in a fresh scan.
+    pub fn is_near(&self, name: &str) -> bool {
+        let fresh = || -> Outcome<bool> {
+            let (_, wireless) = self.adapter()?;
+            let before: i64 = wireless.get_property("LastScan")?;
+            let _ = wireless.call_method("RequestScan", &(HashMap::<&str, Value>::new(),));
+            let deadline = Instant::now() + FRESH_SCAN;
+            while wireless.get_property::<i64>("LastScan")? == before && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            self.sees(&wireless, name)
+        };
+        fresh().unwrap_or(false)
     }
 
     /// Scans until the network shows up.

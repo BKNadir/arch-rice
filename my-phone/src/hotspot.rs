@@ -10,7 +10,7 @@ use rsa::sha2::Sha256;
 use rsa::{Oaep, RsaPrivateKey};
 use serde_json::{Value, json};
 
-use crate::Outcome;
+use crate::{Outcome, keyring};
 use crate::identity::Identity;
 use crate::proto::Message;
 use crate::rfcomm::Channel;
@@ -87,6 +87,7 @@ fn answer(response: &Message, nonce: &str) -> Outcome<Answer> {
         1 => {}
         3 => return Err("the phone does not trust this computer".into()),
         5 => return Err(format!("the phone cannot share its connection: {}", obstacle(reservation.get_number(1))).into()),
+        2 => return Err("the phone's hotspot did not start; it may be on already".into()),
         other => return Err(format!("the phone's hotspot answered with status {other}").into()),
     }
     if reservation.get_text(3).as_deref() != Some(nonce) {
@@ -115,6 +116,19 @@ fn decrypt(key: &RsaPrivateKey, data: &Value) -> Outcome<Network> {
     let secret = BASE64_STANDARD.decode(text("encryptedCredentials")?.trim())?;
     let plain = key.decrypt(Oaep::new::<Sha256>(), &secret).map_err(|_| "the network's password is unreadable")?;
     split(&String::from_utf8(plain)?, text("encryptedSsidLength")?.trim().parse()?)
+}
+
+impl Network {
+    /// The phone's network as it was last time.
+    pub fn remembered() -> Option<Self> {
+        let saved = keyring::load("network").ok()??;
+        let text = |name: &str| saved[name].as_str().map(str::to_owned);
+        Some(Self { name: text("name")?, password: text("password")? })
+    }
+
+    pub fn remember(&self) -> Outcome {
+        keyring::save("network", &json!({ "name": self.name, "password": self.password }))
+    }
 }
 
 /// Has the phone (its BlueZ path) turn its hotspot on; returns the network to join.
