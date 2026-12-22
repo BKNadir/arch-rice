@@ -12,22 +12,29 @@ mod hotspot;
 mod hub;
 mod identity;
 mod keyring;
+mod link;
+mod pipe;
 mod proto;
 mod relay;
 mod rfcomm;
 mod socket;
 mod token;
+mod values;
 mod wifi;
 mod xml;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
-/// Checks the way to the relay without the daemon.
+/// Checks the way to the phone through the relay, without the daemon.
 fn check() -> Outcome {
-    let client = relay::Client::new(identity::Identity::load()?);
-    client.sign_in()?;
-    println!("signed in to the relay");
+    let (link, _events) = link::Link::new(relay::Client::new(identity::Identity::load()?));
+    let runner = link.clone();
+    std::thread::spawn(move || runner.run());
+    link.reach()?;
+    println!("the phone is on the relay");
+    link.validate()?;
+    println!("the phone answers");
     Ok(())
 }
 

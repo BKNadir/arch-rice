@@ -6,6 +6,8 @@ use crate::Outcome;
 pub enum Field {
     Number(u64),
     Bytes(Vec<u8>),
+    /// 4 or 8 bytes, a floating number most of the time.
+    Fixed(Vec<u8>),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -47,6 +49,28 @@ impl Message {
         self
     }
 
+    pub fn bytes(mut self, id: u32, value: &[u8]) -> Self {
+        self.0.push((id, Field::Bytes(value.to_vec())));
+        self
+    }
+
+    /// A packed list.
+    pub fn numbers(self, id: u32, values: &[u64]) -> Self {
+        let mut packed = Vec::new();
+        values.iter().for_each(|value| put_varint(&mut packed, *value));
+        self.bytes(id, &packed)
+    }
+
+    pub fn fixed32(mut self, id: u32, bits: u32) -> Self {
+        self.0.push((id, Field::Fixed(bits.to_le_bytes().to_vec())));
+        self
+    }
+
+    pub fn fixed64(mut self, id: u32, bits: u64) -> Self {
+        self.0.push((id, Field::Fixed(bits.to_le_bytes().to_vec())));
+        self
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::new();
         for (id, field) in &self.0 {
@@ -58,6 +82,10 @@ impl Message {
                 Field::Bytes(bytes) => {
                     put_varint(&mut out, u64::from(*id) << 3 | 2);
                     put_varint(&mut out, bytes.len() as u64);
+                    out.extend_from_slice(bytes);
+                }
+                Field::Fixed(bytes) => {
+                    put_varint(&mut out, u64::from(*id) << 3 | if bytes.len() == 8 { 1 } else { 5 });
                     out.extend_from_slice(bytes);
                 }
             }
@@ -86,7 +114,8 @@ impl Message {
                 _ => return Err("a message has an unknown field type".into()),
             };
             let (value, rest) = bytes.split_at_checked(length).ok_or("a message is cut short")?;
-            fields.push((id, Field::Bytes(value.to_vec())));
+            let value = value.to_vec();
+            fields.push((id, if tag & 7 == 2 { Field::Bytes(value) } else { Field::Fixed(value) }));
             bytes = rest;
         }
         Ok(Self(fields))
@@ -107,8 +136,20 @@ impl Message {
     pub fn get_text(&self, id: u32) -> Option<String> {
         match self.field(id)? {
             Field::Bytes(bytes) => String::from_utf8(bytes.clone()).ok(),
+            _ => None,
+        }
+    }
+
+    pub fn get_bytes(&self, id: u32) -> Option<Vec<u8>> {
+        match self.field(id)? {
+            Field::Bytes(bytes) | Field::Fixed(bytes) => Some(bytes.clone()),
             Field::Number(_) => None,
         }
+    }
+
+    /// Every value of a repeated field, in order.
+    pub fn all(&self, id: u32) -> impl Iterator<Item = &Field> {
+        self.0.iter().filter(move |(field, _)| *field == id).map(|(_, value)| value)
     }
 
     pub fn get_message(&self, id: u32) -> Outcome<Option<Self>> {
