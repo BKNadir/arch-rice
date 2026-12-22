@@ -1,0 +1,45 @@
+//! My Phone: links the phone to the DE. This daemon talks to the phone and publishes what it knows on a
+//! socket; the Quickshell interface shows it and sends commands back.
+//!
+//!   my-phone                         run the daemon
+//!   my-phone state | watch           print the current state, or follow every change
+//!   my-phone do <command> [value]    ask the daemon to do something
+
+mod bluez;
+mod client;
+mod hub;
+mod socket;
+
+use std::process::ExitCode;
+use std::sync::Arc;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let result = match args[..] {
+        [] => daemon(),
+        ["state"] => client::state(),
+        ["watch"] => client::watch(),
+        ["do", command] => client::command(command, None),
+        ["do", command, value] => client::command(command, Some(value)),
+        _ => Err("usage: my-phone [state | watch | do <command> [value]]".into()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("my-phone: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+type Outcome<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+fn daemon() -> Outcome {
+    let hub = Arc::new(hub::Hub::default());
+    let phone = Arc::new(bluez::Phone::connect(hub.clone())?);
+    let listener = socket::listen()?;
+    let commands = phone.clone();
+    std::thread::spawn(move || socket::serve(&listener, &hub, move |name, value| commands.command(name, value)));
+    phone.follow()
+}
