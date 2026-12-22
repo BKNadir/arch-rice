@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Nome utente",
   "Se connecter": "Accedi",
   "Fermer": "Chiudi",
-  "Réduire la fenêtre dans la barre": "Riduci a icona nella barra"
+  "Réduire la fenêtre dans la barre": "Riduci a icona nella barra",
+  "Glisser-déposer des icônes": "Trascina e rilascia le icone",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Trascina un'icona per spostarla, sulla freccia per nasconderla",
+  "Déposer ici pour cacher": "Rilascia qui per nascondere",
+  "Terminal intégré": "Terminale integrato",
+  "En cours…": "In corso…",
+  "Terminé": "Completato",
+  "Code de sortie : %1": "Codice di uscita: %1",
+  "Saisir une réponse puis Entrée…": "Digita una risposta poi Invio…",
+  "Arrêter": "Arresta"
 }

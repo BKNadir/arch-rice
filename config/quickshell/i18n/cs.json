@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Uživatelské jméno",
   "Se connecter": "Přihlásit se",
   "Fermer": "Zavřít",
-  "Réduire la fenêtre dans la barre": "Minimalizovat okno do lišty"
+  "Réduire la fenêtre dans la barre": "Minimalizovat okno do lišty",
+  "Glisser-déposer des icônes": "Přetahování ikon",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Přetažením ikonu přesunete, na šipku ji skryjete",
+  "Déposer ici pour cacher": "Přetáhněte sem pro skrytí",
+  "Terminal intégré": "Vestavěný terminál",
+  "En cours…": "Probíhá…",
+  "Terminé": "Hotovo",
+  "Code de sortie : %1": "Návratový kód: %1",
+  "Saisir une réponse puis Entrée…": "Zadejte odpověď a stiskněte Enter…",
+  "Arrêter": "Zastavit"
 }

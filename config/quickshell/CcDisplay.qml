@@ -120,7 +120,7 @@ Column {
             CcButton {
                 visible: !root.sunsetInstalled
                 text: I18n.t("Installer")
-                onClicked: Quickshell.execDetached(["kitty", "-e", "sh", "-c", "sudo pacman -S --needed hyprsunset; echo; read -p 'Entrée pour fermer' x"])
+                onClicked: Terminal.run(I18n.t("Filtre chaud"), "sudo pacman -S --needed hyprsunset")
             }
         }
         CcRow {

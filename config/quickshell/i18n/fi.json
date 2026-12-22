@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Käyttäjätunnus",
   "Se connecter": "Kirjaudu sisään",
   "Fermer": "Sulje",
-  "Réduire la fenêtre dans la barre": "Pienennä ikkuna palkkiin"
+  "Réduire la fenêtre dans la barre": "Pienennä ikkuna palkkiin",
+  "Glisser-déposer des icônes": "Kuvakkeiden vetäminen ja pudottaminen",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Vedä kuvake siirtääksesi sen, nuoleen piilottaaksesi",
+  "Déposer ici pour cacher": "Pudota tähän piilottaaksesi",
+  "Terminal intégré": "Sisäänrakennettu pääte",
+  "En cours…": "Käynnissä…",
+  "Terminé": "Valmis",
+  "Code de sortie : %1": "Poistumiskoodi: %1",
+  "Saisir une réponse puis Entrée…": "Kirjoita vastaus ja paina Enter…",
+  "Arrêter": "Pysäytä"
 }

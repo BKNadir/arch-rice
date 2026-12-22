@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Kullanıcı adı",
   "Se connecter": "Giriş yap",
   "Fermer": "Kapat",
-  "Réduire la fenêtre dans la barre": "Pencereyi çubuğa küçült"
+  "Réduire la fenêtre dans la barre": "Pencereyi çubuğa küçült",
+  "Glisser-déposer des icônes": "Simgeleri sürükle ve bırak",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Bir simgeyi taşımak için sürükleyin, gizlemek için oka bırakın",
+  "Déposer ici pour cacher": "Gizlemek için buraya bırakın",
+  "Terminal intégré": "Yerleşik terminal",
+  "En cours…": "Çalışıyor…",
+  "Terminé": "Tamamlandı",
+  "Code de sortie : %1": "Çıkış kodu: %1",
+  "Saisir une réponse puis Entrée…": "Yanıt yazıp Enter'a basın…",
+  "Arrêter": "Durdur"
 }

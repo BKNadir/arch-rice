@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Benutzername",
   "Se connecter": "Anmelden",
   "Fermer": "Schließen",
-  "Réduire la fenêtre dans la barre": "Fenster in die Leiste minimieren"
+  "Réduire la fenêtre dans la barre": "Fenster in die Leiste minimieren",
+  "Glisser-déposer des icônes": "Symbole per Ziehen und Ablegen verschieben",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Symbol ziehen zum Verschieben, auf den Pfeil zum Ausblenden",
+  "Déposer ici pour cacher": "Zum Ausblenden hier ablegen",
+  "Terminal intégré": "Integriertes Terminal",
+  "En cours…": "Läuft…",
+  "Terminé": "Fertig",
+  "Code de sortie : %1": "Exit-Code: %1",
+  "Saisir une réponse puis Entrée…": "Antwort eingeben, dann Eingabe…",
+  "Arrêter": "Stoppen"
 }

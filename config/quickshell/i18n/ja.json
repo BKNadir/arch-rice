@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "ユーザー名",
   "Se connecter": "サインイン",
   "Fermer": "閉じる",
-  "Réduire la fenêtre dans la barre": "ウィンドウをバーに最小化"
+  "Réduire la fenêtre dans la barre": "ウィンドウをバーに最小化",
+  "Glisser-déposer des icônes": "アイコンをドラッグ＆ドロップ",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "アイコンをドラッグして移動、矢印にドロップで非表示",
+  "Déposer ici pour cacher": "ここにドロップして非表示",
+  "Terminal intégré": "組み込みターミナル",
+  "En cours…": "実行中…",
+  "Terminé": "完了",
+  "Code de sortie : %1": "終了コード: %1",
+  "Saisir une réponse puis Entrée…": "応答を入力して Enter…",
+  "Arrêter": "停止"
 }

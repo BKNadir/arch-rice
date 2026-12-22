@@ -46,8 +46,9 @@ Column {
     Cmd { id: act; onDone: root.refresh() }
     Component.onCompleted: refresh()
 
-    function term(cmd: string): void {
-        Quickshell.execDetached(["kitty", "-e", "sh", "-c", cmd + "; echo; read -p 'Entrée pour fermer' x"]);
+    // Ouvre la commande dans le mini terminal intégré aux réglages
+    function term(title: string, cmd: string): void {
+        Terminal.run(title, cmd);
     }
 
     CcCard {
@@ -115,7 +116,7 @@ Column {
             label: I18n.t("Cache des paquets (pacman)")
             hint: I18n.t("Garde la dernière version de chaque paquet installé.")
             value: root.human(root.sizes["/var/cache/pacman/pkg"] ?? 0)
-            CcButton { text: I18n.t("Nettoyer"); onClicked: root.term("sudo paccache -rk1 && sudo paccache -ruk0") }
+            CcButton { text: I18n.t("Nettoyer"); onClicked: root.term(I18n.t("Cache des paquets (pacman)"), "sudo paccache -rk1 && sudo paccache -ruk0") }
         }
         CcRow {
             icon: "󰣇"
@@ -145,7 +146,7 @@ Column {
             hint: I18n.t("Dépendances qui ne servent plus à aucun paquet.")
             value: String(root.orphans)
             separator: false
-            CcButton { visible: root.orphans > 0; text: I18n.t("Supprimer"); onClicked: root.term("sudo pacman -Rns $(pacman -Qdtq)") }
+            CcButton { visible: root.orphans > 0; text: I18n.t("Supprimer"); onClicked: root.term(I18n.t("Paquets orphelins"), "sudo pacman -Rns $(pacman -Qdtq)") }
         }
     }
 }

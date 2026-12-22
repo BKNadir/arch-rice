@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "用户名",
   "Se connecter": "登录",
   "Fermer": "关闭",
-  "Réduire la fenêtre dans la barre": "最小化窗口到栏"
+  "Réduire la fenêtre dans la barre": "最小化窗口到栏",
+  "Glisser-déposer des icônes": "拖放图标",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "拖动图标可移动，拖到箭头上可隐藏",
+  "Déposer ici pour cacher": "拖放到此处以隐藏",
+  "Terminal intégré": "内置终端",
+  "En cours…": "进行中…",
+  "Terminé": "已完成",
+  "Code de sortie : %1": "退出代码：%1",
+  "Saisir une réponse puis Entrée…": "输入回复后按回车…",
+  "Arrêter": "停止"
 }

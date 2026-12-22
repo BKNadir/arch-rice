@@ -581,5 +581,14 @@
   "Si une clé est enregistrée, elle est mise à jour avec le nouveau mot de passe.": "If a key is saved, it is updated to the new password.",
   "Sécurité": "Security",
   "Trousseau de mots de passe": "Password keyring",
-  "Verrouillé": "Locked"
+  "Verrouillé": "Locked",
+  "Glisser-déposer des icônes": "Drag and drop icons",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Drag an icon to move it, onto the arrow to hide it",
+  "Déposer ici pour cacher": "Drop here to hide",
+  "Terminal intégré": "Built-in terminal",
+  "En cours…": "Running…",
+  "Terminé": "Done",
+  "Code de sortie : %1": "Exit code: %1",
+  "Saisir une réponse puis Entrée…": "Type a response then Enter…",
+  "Arrêter": "Stop"
 }

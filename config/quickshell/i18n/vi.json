@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Tên người dùng",
   "Se connecter": "Đăng nhập",
   "Fermer": "Đóng",
-  "Réduire la fenêtre dans la barre": "Thu nhỏ cửa sổ vào thanh"
+  "Réduire la fenêtre dans la barre": "Thu nhỏ cửa sổ vào thanh",
+  "Glisser-déposer des icônes": "Kéo thả biểu tượng",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Kéo biểu tượng để di chuyển, thả lên mũi tên để ẩn",
+  "Déposer ici pour cacher": "Thả vào đây để ẩn",
+  "Terminal intégré": "Thiết bị đầu cuối tích hợp",
+  "En cours…": "Đang chạy…",
+  "Terminé": "Hoàn tất",
+  "Code de sortie : %1": "Mã thoát: %1",
+  "Saisir une réponse puis Entrée…": "Nhập phản hồi rồi Enter…",
+  "Arrêter": "Dừng"
 }

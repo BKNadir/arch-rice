@@ -35,8 +35,14 @@ Column {
     }
     Component.onCompleted: check()
 
-    function term(cmd: string): void {
-        Quickshell.execDetached(["kitty", "-e", "sh", "-c", cmd + "; echo; read -p 'Entrée pour fermer' x"]);
+    // Ouvre la commande dans le mini terminal intégré aux réglages
+    function term(title: string, cmd: string): void {
+        Terminal.run(title, cmd);
+    }
+    // Rafraîchit la liste dès qu'une mise à jour se termine
+    Connections {
+        target: Terminal
+        function onFinishedChanged() { if (Terminal.finished) root.check(); }
     }
     readonly property int total: repo.length + aur.length + flat.length
 
@@ -56,7 +62,7 @@ Column {
                     primary: true
                     icon: "󰚰"
                     text: I18n.t("Tout mettre à jour")
-                    onClicked: root.term("yay -Syu" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
+                    onClicked: root.term(I18n.t("Mises à jour"), "yay -Syu" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
                 }
             }
         }
@@ -96,7 +102,7 @@ Column {
             separator: false
             CcButton {
                 text: root.fwupd ? I18n.t("Rechercher") : I18n.t("Installer")
-                onClicked: root.term(root.fwupd ? "fwupdmgr refresh; fwupdmgr get-updates && fwupdmgr update" : "sudo pacman -S --needed fwupd")
+                onClicked: root.term(I18n.t("Micrologiciels"), root.fwupd ? "fwupdmgr refresh; fwupdmgr get-updates && fwupdmgr update" : "sudo pacman -S --needed fwupd")
             }
         }
     }

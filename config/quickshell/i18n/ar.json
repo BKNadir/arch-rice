@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "اسم المستخدم",
   "Se connecter": "تسجيل الدخول",
   "Fermer": "إغلاق",
-  "Réduire la fenêtre dans la barre": "تصغير النافذة إلى الشريط"
+  "Réduire la fenêtre dans la barre": "تصغير النافذة إلى الشريط",
+  "Glisser-déposer des icônes": "سحب وإفلات الأيقونات",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "اسحب أيقونة لنقلها، أو إلى السهم لإخفائها",
+  "Déposer ici pour cacher": "أفلت هنا للإخفاء",
+  "Terminal intégré": "طرفية مدمجة",
+  "En cours…": "قيد التشغيل…",
+  "Terminé": "تم",
+  "Code de sortie : %1": "رمز الخروج: %1",
+  "Saisir une réponse puis Entrée…": "اكتب ردًا ثم Enter…",
+  "Arrêter": "إيقاف"
 }

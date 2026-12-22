@@ -5,10 +5,12 @@ import Quickshell.Services.SystemTray
 
 // Zone de notification (tray) de la barre.
 //  - icônes visibles, puis une petite flèche qui déploie les icônes cachées ;
-//  - glisser une icône pour la déplacer, la glisser sur la flèche pour la cacher
-//    (ou depuis le tiroir vers la barre pour l'afficher) ; clic du milieu = cacher / afficher ;
+//  - glisser une icône pour la déplacer, la glisser sur la flèche / dans le tiroir
+//    pour la cacher (le tiroir s'ouvre pendant le glisser), ou depuis le tiroir
+//    vers la barre pour l'afficher ; clic du milieu = cacher / afficher ;
 //  - clic = ouvrir l'application, clic droit = son menu.
 // Ordre et icônes cachées mémorisés par application (Settings : trayOrder, trayHidden).
+// Le glisser-déposer se désactive dans les réglages (Settings : trayDrag).
 Row {
     id: root
     property var barWindow: null
@@ -16,6 +18,12 @@ Row {
 
     readonly property real cell: Math.round(28 * Theme.ts)
     property bool expanded: false
+    // Pendant un glisser : cible « hidden » (tiroir) ou rien
+    property string dragTarget: ""
+    property bool dragActive: false
+    // État du tiroir avant le glisser, pour le replier après le dépôt
+    property bool restoreCollapsed: false
+    readonly property bool dragEnabled: Settings.data.trayDrag !== false
 
     readonly property var order: { try { return JSON.parse(Settings.data.trayOrder); } catch (e) { return []; } }
     readonly property var hidden: { try { return JSON.parse(Settings.data.trayHidden); } catch (e) { return []; } }
@@ -37,6 +45,26 @@ Row {
         if (hide) h.push(k);
         Settings.data.trayHidden = JSON.stringify(h);
     }
+    // Cacher `item` à la position `index` du tiroir
+    function hideAt(item, index: int): void {
+        const k = key(item);
+        const h = hidden.filter(x => x !== k);
+        const pos = Math.max(0, Math.min(h.length, index));
+        h.splice(pos, 0, k);
+        const shownKeys = all.filter(i => !h.includes(key(i))).map(key);
+        Settings.data.trayHidden = JSON.stringify(h);
+        Settings.data.trayOrder = JSON.stringify(shownKeys.concat(h));
+    }
+    // Afficher `item` à la position `index` de la barre
+    function showAt(item, index: int): void {
+        const k = key(item);
+        const h = hidden.filter(x => x !== k);
+        const others = all.filter(i => key(i) !== k && !h.includes(key(i))).map(key);
+        const pos = Math.max(0, Math.min(others.length, index));
+        others.splice(pos, 0, k);
+        Settings.data.trayHidden = JSON.stringify(h);
+        Settings.data.trayOrder = JSON.stringify(others.concat(h));
+    }
     // Place `item` à la position `index` de son groupe (visible ou caché)
     function moveTo(item, group: var, index: int): void {
         const keys = group.map(key).filter(k => k !== key(item));
@@ -45,6 +73,20 @@ Row {
         const other = (group === shownItems ? hiddenItems : shownItems).map(key);
         const full = group === shownItems ? keys.concat(other) : other.concat(keys);
         Settings.data.trayOrder = JSON.stringify(full);
+    }
+    // Zone survolée pendant le glisser (coordonnées locales de root)
+    function updateDrag(fromDrawer: bool, x: real): void {
+        if (fromDrawer) {
+            root.dragTarget = "";
+        } else {
+            const inHidden = x >= toggle.x - 4;
+            if (inHidden && !root.expanded) root.expanded = true;
+            root.dragTarget = inHidden ? "hidden" : "";
+        }
+    }
+    // Index d'insertion dans une rangée d'icônes à partir de la position x (root)
+    function dropIndex(x: real, origin: real): int {
+        return Math.round((x - origin - root.cell / 2) / (root.cell + root.spacing));
     }
 
     visible: all.length > 0
@@ -57,6 +99,7 @@ Row {
         property bool inDrawer: false
         property real dx: 0
         property bool dragging: false
+        property bool suppressClick: false
         property real pressX: 0
 
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
@@ -68,29 +111,50 @@ Row {
         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
         preventStealing: true
 
-        onPressed: mouse => { pressX = mouse.x; dx = 0; dragging = false; }
+        onPressed: mouse => { pressX = mouse.x; dx = 0; dragging = false; suppressClick = false; }
         onPositionChanged: mouse => {
-            if (!(pressedButtons & Qt.LeftButton)) return;
+            if (!(mouse.buttons & Qt.LeftButton)) return;
             const d = mouse.x - pressX;
-            if (Math.abs(d) > 6) dragging = true;
-            if (dragging) dx = d;
+            if (!dragging) {
+                if (!root.dragEnabled || Math.abs(d) <= 6) return;
+                dragging = true;
+                root.dragActive = true;
+                root.restoreCollapsed = !root.expanded;
+            }
+            dx = d;
+            const p = ti.mapToItem(root, mouse.x, ti.height / 2);
+            root.updateDrag(inDrawer, p.x);
         }
         onReleased: mouse => {
             if (!dragging) return;
-            const center = ti.mapToItem(root, ti.width / 2 + dx, ti.height / 2);
-            const overToggle = center.x >= toggle.x - 4 && center.x <= toggle.x + toggle.width + 4;
-            if (!inDrawer && overToggle) {
-                root.setHidden(modelData, true);
-            } else if (inDrawer && center.x < toggle.x) {
-                root.setHidden(modelData, false);
-            } else {
-                root.moveTo(modelData, group, Math.round((ti.x + dx) / (root.cell + 2)));
-            }
             dragging = false;
+            suppressClick = true;
+            const p = ti.mapToItem(root, mouse.x, ti.height / 2);
+            const x = p.x;
+            if (!inDrawer) {
+                if (x >= toggle.x - 4) {
+                    // Dépôt dans le tiroir (ou sur la flèche) : cacher l'icône
+                    const origin = drawerRow.mapToItem(root, 0, 0).x;
+                    root.hideAt(modelData, root.dropIndex(x, origin));
+                } else {
+                    root.moveTo(modelData, group, root.dropIndex(x, 0));
+                }
+            } else {
+                if (x < drawer.x - 4) {
+                    // Sortie du tiroir vers la barre : afficher l'icône
+                    root.showAt(modelData, root.dropIndex(x, 0));
+                } else {
+                    const origin = drawerRow.mapToItem(root, 0, 0).x;
+                    root.moveTo(modelData, group, root.dropIndex(x, origin));
+                }
+            }
+            root.dragTarget = "";
+            root.dragActive = false;
+            if (root.restoreCollapsed) { root.expanded = false; root.restoreCollapsed = false; }
             dx = 0;
         }
         onClicked: mouse => {
-            if (dragging) return;
+            if (dragging || suppressClick) { suppressClick = false; return; }
             if (mouse.button === Qt.MiddleButton) {
                 root.setHidden(modelData, !inDrawer);
             } else if ((mouse.button === Qt.RightButton || modelData.onlyMenu) && modelData.hasMenu) {
@@ -137,18 +201,22 @@ Row {
             width: parent.width
             height: parent.height - 4
             radius: height / 2
-            color: Theme.surfaceHi
-            opacity: toggle.containsMouse || root.expanded ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+            color: root.dragTarget === "hidden" ? Theme.accentSoft
+                 : root.expanded || toggle.containsMouse ? Theme.surfaceHi : "transparent"
+            border.width: root.dragTarget === "hidden" ? 1 : 0
+            border.color: Theme.accentLine
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
         }
         Text {
             anchors.centerIn: parent
             text: "󰅂"
             rotation: root.expanded ? 180 : 0
-            color: root.hiddenItems.length > 0 ? Theme.fg : Theme.fgDim
+            color: root.dragTarget === "hidden" ? Theme.accent
+                 : root.hiddenItems.length > 0 ? Theme.fg : Theme.fgDim
             font.family: Theme.iconFont
             font.pixelSize: Math.round(15 * Theme.ts)
             Behavior on rotation { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
         }
         // Pastille : nombre d'icônes cachées
         Rectangle {
@@ -177,12 +245,24 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         height: root.cell
         width: root.expanded ? (drawerRow.implicitWidth || emptyText.implicitWidth + 12) : 0
-        clip: true
+        clip: !root.dragActive
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 } }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -1
+            radius: height / 2
+            color: Theme.accentSoft
+            border.width: 1
+            border.color: Theme.accentLine
+            visible: root.dragTarget === "hidden"
+        }
 
         Row {
             id: drawerRow
+            anchors.verticalCenter: parent.verticalCenter
             spacing: 2
+            enabled: root.expanded
             opacity: root.expanded ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.med } }
             Repeater {
@@ -195,8 +275,8 @@ Row {
             visible: root.hiddenItems.length === 0
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 6
-            text: I18n.t("Aucune icône cachée")
-            color: Theme.fgDim
+            text: root.dragTarget === "hidden" ? I18n.t("Déposer ici pour cacher") : I18n.t("Aucune icône cachée")
+            color: root.dragTarget === "hidden" ? Theme.accent : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2
         }

@@ -47,7 +47,8 @@
     "touchpadSpeed": 0,
     "touchpadTap": true,
     "transparency": 0.95,
-    "trayHidden": "[]",
-    "trayOrder": "[\"chrome_status_icon_1\"]",
+    "trayDrag": true,
+    "trayHidden": "[\"toolbox\"]",
+    "trayOrder": "[\"chrome_status_icon_1\",\"tailscale\",\"toolbox\"]",
     "wobble": true
 }

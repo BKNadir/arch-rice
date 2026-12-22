@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Felhasználónév",
   "Se connecter": "Bejelentkezés",
   "Fermer": "Bezárás",
-  "Réduire la fenêtre dans la barre": "Ablak minimalizálása a sávba"
+  "Réduire la fenêtre dans la barre": "Ablak minimalizálása a sávba",
+  "Glisser-déposer des icônes": "Ikonok húzása és ejtése",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Húzzon egy ikont az áthelyezéshez, a nyílra az elrejtéshez",
+  "Déposer ici pour cacher": "Húzza ide az elrejtéshez",
+  "Terminal intégré": "Beépített terminál",
+  "En cours…": "Folyamatban…",
+  "Terminé": "Kész",
+  "Code de sortie : %1": "Kilépési kód: %1",
+  "Saisir une réponse puis Entrée…": "Írjon választ, majd Enter…",
+  "Arrêter": "Leállítás"
 }

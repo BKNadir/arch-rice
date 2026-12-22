@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "उपयोगकर्ता नाम",
   "Se connecter": "साइन इन करें",
   "Fermer": "बंद करें",
-  "Réduire la fenêtre dans la barre": "विंडो को बार में छोटा करें"
+  "Réduire la fenêtre dans la barre": "विंडो को बार में छोटा करें",
+  "Glisser-déposer des icônes": "आइकन खींचें और छोड़ें",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "आइकन को खींचकर ले जाएँ, छिपाने के लिए तीर पर छोड़ें",
+  "Déposer ici pour cacher": "छिपाने के लिए यहाँ छोड़ें",
+  "Terminal intégré": "अंतर्निहित टर्मिनल",
+  "En cours…": "चल रहा है…",
+  "Terminé": "पूर्ण",
+  "Code de sortie : %1": "निकास कोड: %1",
+  "Saisir une réponse puis Entrée…": "उत्तर लिखें फिर Enter दबाएँ…",
+  "Arrêter": "रोकें"
 }

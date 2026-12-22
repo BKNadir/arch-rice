@@ -125,13 +125,14 @@ Column {
         root.secMsg = "";
         ShellState.askConfirm(I18n.t("Renommer le compte ?"),
             I18n.t("L'identifiant passera de %1 à %2 au prochain démarrage ; le dossier personnel devient /home/%2.", [root.me.user, u]),
-            I18n.t("Renommer"), () => root.term("sudo arch-rice-rename-user schedule " + u));
+            I18n.t("Renommer"), () => root.term(I18n.t("Renommer"), "sudo arch-rice-rename-user schedule " + u));
     }
 
     Component.onCompleted: { refresh(); faceCheck.run(["test", "-f", root.home + "/.face"]); refreshSecurity(); }
 
-    function term(cmd: string): void {
-        Quickshell.execDetached(["kitty", "-e", "sh", "-c", cmd + "; echo; read -p 'Entrée pour fermer' x"]);
+    // Ouvre la commande dans le mini terminal intégré aux réglages
+    function term(title: string, cmd: string): void {
+        Terminal.run(title, cmd);
     }
 
     // Profile header: picture (~/.face), name, login
@@ -199,7 +200,7 @@ Column {
             CcField {
                 width: 240
                 text: root.me.name ?? ""
-                onAccepted: t => root.term("chfn -f \"" + t.replace(/"/g, "") + "\"")
+                onAccepted: t => root.term(I18n.t("Nom complet"), "chfn -f \"" + t.replace(/"/g, "") + "\"")
             }
         }
         CcRow {
@@ -207,7 +208,7 @@ Column {
             label: I18n.t("Mot de passe")
             clickable: true
             value: I18n.t("Changer…")
-            onClicked: root.term("passwd")
+            onClicked: root.term(I18n.t("Mot de passe"), "passwd")
         }
         CcRow {
             icon: "󰆍"
@@ -215,7 +216,7 @@ Column {
             value: root.me.shell ?? ""
             clickable: true
             onClicked: ShellState.askPick(I18n.t("Shell"), root.shells.map(x => ({ value: x, label: x.split("/").pop(), hint: x })), root.me.shell,
-                                          v => root.term("chsh -s " + v))
+                                          v => root.term(I18n.t("Shell"), "chsh -s " + v))
         }
         CcRow { icon: "󰋜"; label: I18n.t("Dossier personnel"); value: root.me.home ?? "" }
         CcRow { icon: "󰀎"; label: I18n.t("Groupes"); hint: (root.me.groups ?? []).join(", "); separator: false }
@@ -248,7 +249,7 @@ Column {
                     visible: root.pendingRename !== ""
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.t("Annuler")
-                    onClicked: root.term("sudo arch-rice-rename-user cancel")
+                    onClicked: root.term(I18n.t("Renommer"), "sudo arch-rice-rename-user cancel")
                 }
             }
         }
@@ -362,7 +363,7 @@ Column {
             hint: I18n.t("Dans le terminal, avec ton mot de passe administrateur.")
             clickable: true
             separator: false
-            onClicked: root.term("read -p 'Identifiant du nouvel utilisateur : ' u && sudo useradd -m -G users \"$u\" && sudo passwd \"$u\"")
+            onClicked: root.term(I18n.t("Ajouter un utilisateur…"), "read -p 'Identifiant du nouvel utilisateur : ' u && sudo useradd -m -G users \"$u\" && sudo passwd \"$u\"")
         }
     }
 }

@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Nombre de usuario",
   "Se connecter": "Iniciar sesión",
   "Fermer": "Cerrar",
-  "Réduire la fenêtre dans la barre": "Minimizar ventana a la barra"
+  "Réduire la fenêtre dans la barre": "Minimizar ventana a la barra",
+  "Glisser-déposer des icônes": "Arrastrar y soltar iconos",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Arrastra un icono para moverlo, sobre la flecha para ocultarlo",
+  "Déposer ici pour cacher": "Suelta aquí para ocultar",
+  "Terminal intégré": "Terminal integrado",
+  "En cours…": "En curso…",
+  "Terminé": "Completado",
+  "Code de sortie : %1": "Código de salida: %1",
+  "Saisir une réponse puis Entrée…": "Escribe una respuesta y pulsa Intro…",
+  "Arrêter": "Detener"
 }

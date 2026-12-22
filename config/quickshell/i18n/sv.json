@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Användarnamn",
   "Se connecter": "Logga in",
   "Fermer": "Stäng",
-  "Réduire la fenêtre dans la barre": "Minimera fönster till fältet"
+  "Réduire la fenêtre dans la barre": "Minimera fönster till fältet",
+  "Glisser-déposer des icônes": "Dra och släpp ikoner",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Dra en ikon för att flytta den, till pilen för att dölja den",
+  "Déposer ici pour cacher": "Släpp här för att dölja",
+  "Terminal intégré": "Inbyggd terminal",
+  "En cours…": "Pågår…",
+  "Terminé": "Klart",
+  "Code de sortie : %1": "Avslutningskod: %1",
+  "Saisir une réponse puis Entrée…": "Skriv ett svar och tryck Enter…",
+  "Arrêter": "Stoppa"
 }

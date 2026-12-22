@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Brugernavn",
   "Se connecter": "Log ind",
   "Fermer": "Luk",
-  "Réduire la fenêtre dans la barre": "Minimer vindue til bjælken"
+  "Réduire la fenêtre dans la barre": "Minimer vindue til bjælken",
+  "Glisser-déposer des icônes": "Træk og slip ikoner",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Træk et ikon for at flytte det, på pilen for at skjule det",
+  "Déposer ici pour cacher": "Slip her for at skjule",
+  "Terminal intégré": "Indbygget terminal",
+  "En cours…": "Kører…",
+  "Terminé": "Færdig",
+  "Code de sortie : %1": "Afslutningskode: %1",
+  "Saisir une réponse puis Entrée…": "Skriv et svar og tryk Enter…",
+  "Arrêter": "Stop"
 }

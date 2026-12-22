@@ -61,12 +61,13 @@ Column {
             CcButton {
                 visible: root.firewall === ""
                 text: I18n.t("Installer")
-                onClicked: Quickshell.execDetached(["kitty", "-e", "sh", "-c", "sudo pacman -S --needed ufw && sudo ufw default deny incoming && sudo ufw default allow outgoing && sudo ufw enable && sudo systemctl enable --now ufw; echo; read -p 'Entrée pour fermer' x"])
+                onClicked: Terminal.run(I18n.t("Pare-feu"),
+                    "sudo pacman -S --needed ufw && sudo ufw default deny incoming && sudo ufw default allow outgoing && sudo ufw enable && sudo systemctl enable --now ufw")
             }
             CcButton {
                 visible: root.firewall === "ufw"
                 text: root.firewallOn ? I18n.t("Désactiver") : I18n.t("Activer")
-                onClicked: Quickshell.execDetached(["kitty", "-e", "sh", "-c", (root.firewallOn ? "sudo ufw disable" : "sudo ufw enable") + "; echo; read -p 'Entrée pour fermer' x"])
+                onClicked: Terminal.run(I18n.t("Pare-feu"), root.firewallOn ? "sudo ufw disable" : "sudo ufw enable")
             }
         }
     }

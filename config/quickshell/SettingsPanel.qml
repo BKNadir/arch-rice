@@ -361,6 +361,7 @@ Column {
                 checked: root.s.batteryPercent
                 onToggled: root.s.batteryPercent = !root.s.batteryPercent
             }
+            TraySettings { width: root.width }
         }
     }
 

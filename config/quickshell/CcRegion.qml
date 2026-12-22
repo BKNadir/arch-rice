@@ -118,9 +118,9 @@ Column {
             separator: false
             onClicked: ShellState.askPick(I18n.t("Ajouter une langue"),
                 root.supported.filter(c => !root.locales.includes(c)).map(c => ({ value: c, label: root.localeName(c), hint: c })), "",
-                v => Quickshell.execDetached(["kitty", "-e", "sh", "-c",
-                    "sudo sed -i \"s/^#\\s*\\($1 UTF-8\\)/\\1/\" /etc/locale.gen && grep -q \"^$1 UTF-8\" /etc/locale.gen || echo \"$1 UTF-8\" | sudo tee -a /etc/locale.gen >/dev/null; "
-                    + "sudo locale-gen; echo; read -p 'Entrée pour fermer' x", "sh", v]))
+                v => Terminal.run(I18n.t("Ajouter une langue"),
+                    "l='" + v + "'; sudo sed -i \"s/^#\\s*\\($l UTF-8\\)/\\1/\" /etc/locale.gen && grep -q \"^$l UTF-8\" /etc/locale.gen || echo \"$l UTF-8\" | sudo tee -a /etc/locale.gen >/dev/null; "
+                    + "sudo locale-gen"))
         }
     }
 }

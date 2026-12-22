@@ -20,7 +20,7 @@ PanelWindow {
         { group: "Personnalisation", id: "fond", icon: "󰸉", label: "Fond d'écran", file: "CcWallpaper", kw: "fond d'écran image wallpaper galerie aléatoire" },
         { group: "Personnalisation", id: "animations", icon: "󰖌", label: "Animations", file: "CcAnimations", kw: "animations liquide rapide effets flou élastique wobble" },
         { group: "Personnalisation", id: "fenetres", icon: "󰖯", label: "Fenêtres", file: "CcWindows", kw: "fenêtres espacement marges bordures assombrir inactives" },
-        { group: "Personnalisation", id: "barre", icon: "󰍜", label: "Barre", file: "CcBar", kw: "barre horloge secondes batterie pourcentage lecteur média" },
+        { group: "Personnalisation", id: "barre", icon: "󰍜", label: "Barre", file: "CcBar", kw: "barre horloge secondes batterie pourcentage lecteur média zone de notification tray icônes glisser cacher" },
         { group: "Personnalisation", id: "oled", icon: "󰹑", label: "Écran OLED", file: "CcOled", kw: "oled noir marquage pixel décalage" },
         { group: "Personnalisation", id: "notifications", icon: "󰂚", label: "Notifications", file: "CcNotifications", kw: "notifications ne pas déranger historique silence" },
         { group: "Matériel", id: "son", icon: "󰕾", label: "Son", file: "CcSound", kw: "son volume sortie entrée micro microphone haut-parleurs casque application hdmi" },
@@ -61,7 +61,14 @@ PanelWindow {
     WlrLayershell.namespace: "qs-control"
 
     onOpenChanged: if (open) { query = ""; searchField.text = ""; focusTimer.restart(); }
-    Timer { id: focusTimer; interval: 60; onTriggered: searchField.input.forceActiveFocus() }
+    Timer {
+        id: focusTimer
+        interval: 60
+        onTriggered: {
+            if (Terminal.open && Terminal.running) termPanel.focusInput();
+            else searchField.input.forceActiveFocus();
+        }
+    }
 
     // qs ipc call control open <page> | toggle | close
     IpcHandler {
@@ -307,6 +314,19 @@ PanelWindow {
                     SpringAnimation { target: loader.item; property: "y"; to: 0; spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk); epsilon: 0.3 }
                 }
             }
+        }
+
+        // Mini terminal intégré : mises à jour, installations, commandes interactives
+        TerminalPanel {
+            id: termPanel
+            z: 15
+            anchors.left: side.right
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 18
+            anchors.rightMargin: 18
+            anchors.bottomMargin: 16
+            height: Math.min(Math.round(300 * Theme.ts), Math.max(180, parent.height * 0.55))
         }
 
         CcPicker { anchors.fill: parent; z: 20 }

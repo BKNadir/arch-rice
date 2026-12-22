@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Gebruikersnaam",
   "Se connecter": "Aanmelden",
   "Fermer": "Sluiten",
-  "Réduire la fenêtre dans la barre": "Venster minimaliseren naar de balk"
+  "Réduire la fenêtre dans la barre": "Venster minimaliseren naar de balk",
+  "Glisser-déposer des icônes": "Pictogrammen slepen en neerzetten",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Sleep een pictogram om het te verplaatsen, op het pijltje om het te verbergen",
+  "Déposer ici pour cacher": "Sleep hier om te verbergen",
+  "Terminal intégré": "Ingebouwde terminal",
+  "En cours…": "Bezig…",
+  "Terminé": "Klaar",
+  "Code de sortie : %1": "Exitcode: %1",
+  "Saisir une réponse puis Entrée…": "Typ een antwoord en druk op Enter…",
+  "Arrêter": "Stoppen"
 }

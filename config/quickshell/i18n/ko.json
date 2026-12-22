@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "사용자 이름",
   "Se connecter": "로그인",
   "Fermer": "닫기",
-  "Réduire la fenêtre dans la barre": "창을 막대로 최소화"
+  "Réduire la fenêtre dans la barre": "창을 막대로 최소화",
+  "Glisser-déposer des icônes": "아이콘 끌어서 놓기",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "아이콘을 끌어 이동하고 화살표 위에 놓으면 숨김",
+  "Déposer ici pour cacher": "여기에 놓아 숨기기",
+  "Terminal intégré": "내장 터미널",
+  "En cours…": "실행 중…",
+  "Terminé": "완료됨",
+  "Code de sortie : %1": "종료 코드: %1",
+  "Saisir une réponse puis Entrée…": "응답을 입력한 후 Enter…",
+  "Arrêter": "중지"
 }

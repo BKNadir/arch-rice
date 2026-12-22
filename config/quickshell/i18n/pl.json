@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Nazwa użytkownika",
   "Se connecter": "Zaloguj się",
   "Fermer": "Zamknij",
-  "Réduire la fenêtre dans la barre": "Minimalizuj okno do paska"
+  "Réduire la fenêtre dans la barre": "Minimalizuj okno do paska",
+  "Glisser-déposer des icônes": "Przeciąganie i upuszczanie ikon",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Przeciągnij ikonę, aby ją przenieść, na strzałkę, aby ukryć",
+  "Déposer ici pour cacher": "Upuść tutaj, aby ukryć",
+  "Terminal intégré": "Wbudowany terminal",
+  "En cours…": "W toku…",
+  "Terminé": "Gotowe",
+  "Code de sortie : %1": "Kod wyjścia: %1",
+  "Saisir une réponse puis Entrée…": "Wpisz odpowiedź i naciśnij Enter…",
+  "Arrêter": "Zatrzymaj"
 }

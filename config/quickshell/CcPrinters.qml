@@ -44,8 +44,8 @@ Column {
             CcButton {
                 text: I18n.t("Installer")
                 primary: true
-                onClicked: Quickshell.execDetached(["kitty", "-e", "sh", "-c",
-                    "sudo pacman -S --needed cups cups-pdf system-config-printer && sudo systemctl enable --now cups.socket; echo; read -p 'Entrée pour fermer' x"])
+                onClicked: Terminal.run(I18n.t("Imprimantes"),
+                    "sudo pacman -S --needed cups cups-pdf system-config-printer && sudo systemctl enable --now cups.socket")
             }
         }
     }

@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Nume de utilizator",
   "Se connecter": "Autentificare",
   "Fermer": "Închide",
-  "Réduire la fenêtre dans la barre": "Minimizează fereastra în bară"
+  "Réduire la fenêtre dans la barre": "Minimizează fereastra în bară",
+  "Glisser-déposer des icônes": "Tragere și plasare pictograme",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Trage o pictogramă pentru a o muta, pe săgeată pentru a o ascunde",
+  "Déposer ici pour cacher": "Plasează aici pentru a ascunde",
+  "Terminal intégré": "Terminal integrat",
+  "En cours…": "În curs…",
+  "Terminé": "Terminat",
+  "Code de sortie : %1": "Cod de ieșire: %1",
+  "Saisir une réponse puis Entrée…": "Introdu un răspuns apoi Enter…",
+  "Arrêter": "Oprește"
 }

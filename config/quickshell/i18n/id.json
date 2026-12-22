@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Nama pengguna",
   "Se connecter": "Masuk",
   "Fermer": "Tutup",
-  "Réduire la fenêtre dans la barre": "Perkecil jendela ke bilah"
+  "Réduire la fenêtre dans la barre": "Perkecil jendela ke bilah",
+  "Glisser-déposer des icônes": "Seret dan lepas ikon",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Seret ikon untuk memindahkan, ke panah untuk menyembunyikan",
+  "Déposer ici pour cacher": "Lepaskan di sini untuk menyembunyikan",
+  "Terminal intégré": "Terminal bawaan",
+  "En cours…": "Berjalan…",
+  "Terminé": "Selesai",
+  "Code de sortie : %1": "Kode keluar: %1",
+  "Saisir une réponse puis Entrée…": "Ketik respons lalu Enter…",
+  "Arrêter": "Hentikan"
 }

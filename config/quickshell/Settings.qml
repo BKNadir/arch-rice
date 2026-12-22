@@ -106,6 +106,7 @@ Singleton {
             // Zone de notification : ordre et icônes cachées (listes JSON d'identifiants)
             property string trayOrder: "[]"
             property string trayHidden: "[]"
+            property bool trayDrag: true           // glisser-déposer des icônes dans la barre
 
             // Accessibilité et thèmes des applications
             property int cursorSize: 24

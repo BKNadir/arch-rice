@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Ім'я користувача",
   "Se connecter": "Увійти",
   "Fermer": "Закрити",
-  "Réduire la fenêtre dans la barre": "Згорнути вікно на панель"
+  "Réduire la fenêtre dans la barre": "Згорнути вікно на панель",
+  "Glisser-déposer des icônes": "Перетягування значків",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Перетягніть значок, щоб перемістити, на стрілку — щоб сховати",
+  "Déposer ici pour cacher": "Перетягніть сюди, щоб сховати",
+  "Terminal intégré": "Вбудований термінал",
+  "En cours…": "Виконується…",
+  "Terminé": "Готово",
+  "Code de sortie : %1": "Код виходу: %1",
+  "Saisir une réponse puis Entrée…": "Введіть відповідь і натисніть Enter…",
+  "Arrêter": "Зупинити"
 }

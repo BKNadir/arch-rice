@@ -547,5 +547,14 @@
   "Nom d'utilisateur": "Имя пользователя",
   "Se connecter": "Войти",
   "Fermer": "Закрыть",
-  "Réduire la fenêtre dans la barre": "Свернуть окно в панель"
+  "Réduire la fenêtre dans la barre": "Свернуть окно в панель",
+  "Glisser-déposer des icônes": "Перетаскивание значков",
+  "Glisser une icône pour la déplacer, sur la flèche pour la cacher": "Перетащите значок для перемещения, на стрелку — чтобы скрыть",
+  "Déposer ici pour cacher": "Отпустите здесь, чтобы скрыть",
+  "Terminal intégré": "Встроенный терминал",
+  "En cours…": "Выполняется…",
+  "Terminé": "Готово",
+  "Code de sortie : %1": "Код выхода: %1",
+  "Saisir une réponse puis Entrée…": "Введите ответ и нажмите Enter…",
+  "Arrêter": "Остановить"
 }
