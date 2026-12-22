@@ -5,6 +5,7 @@
 //!   my-phone state | watch           print the current state, or follow every change
 //!   my-phone do <command> [value]    ask the daemon to do something
 
+mod account;
 mod bluez;
 mod client;
 mod hotspot;
@@ -12,24 +13,35 @@ mod hub;
 mod identity;
 mod keyring;
 mod proto;
+mod relay;
 mod rfcomm;
 mod socket;
 mod token;
 mod wifi;
+mod xml;
 
 use std::process::ExitCode;
 use std::sync::Arc;
+
+/// Checks the way to the relay without the daemon.
+fn check() -> Outcome {
+    let client = relay::Client::new(identity::Identity::load()?);
+    client.sign_in()?;
+    println!("signed in to the relay");
+    Ok(())
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
         [] => daemon(),
+        ["check"] => check(),
         ["state"] => client::state(),
         ["watch"] => client::watch(),
         ["do", command] => client::command(command, None),
         ["do", command, value] => client::command(command, Some(value)),
-        _ => Err("usage: my-phone [state | watch | do <command> [value]]".into()),
+        _ => Err("usage: my-phone [check | state | watch | do <command> [value]]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

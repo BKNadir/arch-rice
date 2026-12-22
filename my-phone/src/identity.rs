@@ -18,6 +18,12 @@ pub struct Identity {
     /// The phone's signing name and key.
     pub phone_signer: String,
     pub phone_key: VerifyingKey,
+    /// The phone's id on the relay.
+    pub phone: String,
+    pub logical_device: String,
+    /// The key this computer signs in to the relay with, and its certificate (base64).
+    pub sign_in_key: SigningKey,
+    pub sign_in_certificate: String,
 }
 
 fn decoded(value: &Value) -> Outcome<Vec<u8>> {
@@ -41,6 +47,10 @@ impl Identity {
             key: SigningKey::from_pkcs8_der(&decoded(&saved["key"])?)?,
             phone_signer: text("phoneSigner")?,
             phone_key: certificate_key(&decoded(&saved["phoneCertificate"])?)?,
+            phone: text("phone")?,
+            logical_device: text("logicalDevice")?,
+            sign_in_key: SigningKey::from_pkcs8_der(&decoded(&saved["signInKey"])?)?,
+            sign_in_certificate: text("signInCertificate")?,
         })
     }
 }

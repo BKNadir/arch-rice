@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::prelude::{BASE64_URL_SAFE_NO_PAD, Engine as _};
 use p384::ecdsa::signature::{Signer, Verifier};
-use p384::ecdsa::Signature;
+use p384::ecdsa::{Signature, SigningKey};
 use serde_json::{Value, json};
 
 use crate::Outcome;
@@ -36,8 +36,25 @@ pub fn sign(identity: &Identity, scope: &str, data: &Value) -> String {
         "nbf": now - HALF_DAY,
         "exp": now + HALF_DAY,
     });
-    let body = format!("{}.{}", encode(&json!({ "alg": "ES384", "typ": "JWT" })), encode(&claims));
-    let signature: Signature = identity.key.sign(body.as_bytes());
+    seal(&identity.key, &claims)
+}
+
+/// Proves to the relay, which sent `nonce`, that this computer holds its sign-in key.
+pub fn prove(identity: &Identity, nonce: &str) -> String {
+    let now = now();
+    let claims = json!({
+        "iss": identity.device,
+        "Nonce": nonce,
+        "Certificate": identity.sign_in_certificate,
+        "nbf": now - HALF_DAY,
+        "exp": now + HALF_DAY,
+    });
+    seal(&identity.sign_in_key, &claims)
+}
+
+fn seal(key: &SigningKey, claims: &Value) -> String {
+    let body = format!("{}.{}", encode(&json!({ "alg": "ES384", "typ": "JWT" })), encode(claims));
+    let signature: Signature = key.sign(body.as_bytes());
     format!("{body}.{}", BASE64_URL_SAFE_NO_PAD.encode(signature.to_bytes()))
 }
 
@@ -69,7 +86,7 @@ pub fn open(identity: &Identity, scope: &str, token: &str) -> Outcome<Value> {
 
 #[cfg(test)]
 pub mod tests {
-    use p384::ecdsa::{SigningKey, VerifyingKey};
+    use p384::ecdsa::VerifyingKey;
 
     use super::*;
 
@@ -82,6 +99,10 @@ pub mod tests {
             key: keys[own].clone(),
             phone_signer: format!("trust_d{other}"),
             phone_key: VerifyingKey::from(&keys[other]),
+            phone: format!("d{other}"),
+            logical_device: String::new(),
+            sign_in_key: keys[own].clone(),
+            sign_in_certificate: String::new(),
         };
         (side(0, 1), side(1, 0))
     }

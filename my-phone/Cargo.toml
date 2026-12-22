@@ -6,11 +6,19 @@ publish = false
 description = "My Phone: the phone daemon of the DE"
 
 [dependencies]
+aes = "0.8"
 base64 = "0.22"
+cbc = { version = "0.1", features = ["alloc"] }
+hmac = "0.12"
 p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 rand = "0.8"
+rmpv = "1"
+roxmltree = "0.20"
 rsa = { version = "0.9", features = ["sha2"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tungstenite = { version = "0.27", features = ["rustls-tls-webpki-roots"] }
+ureq = { version = "3", features = ["json"] }
 x509-cert = "0.2"
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
 
