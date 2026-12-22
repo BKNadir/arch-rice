@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // État global partagé entre les composants (ouvert / fermé).
 Singleton {
@@ -83,5 +84,11 @@ Singleton {
     function lock(): void {
         closeAll();
         locked = true;
+    }
+
+    // État de verrouillage lisible par Phone Link (qs ipc call lockstate status)
+    IpcHandler {
+        target: "lockstate"
+        function status(): string { return locked ? "locked" : "unlocked"; }
     }
 }
