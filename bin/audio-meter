@@ -1,0 +1,68 @@
+#!/usr/bin/python3
+# Streams live peak levels for one audio source as JSON lines: {"peaks":[0.42]}
+# Used for microphone visualizers (mono-safe, unlike PwNodePeakMonitor on mono sources).
+# Usage: audio-meter DEVICE [channels]
+import json
+import signal
+import subprocess
+import sys
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] == "":
+        return 2
+    dev = sys.argv[1]
+    channels = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    rate = 8000
+
+    proc = subprocess.Popen(
+        ["parec", "--device=" + dev, "--format=s16le", "--rate=" + str(rate),
+         "--channels=" + str(channels), "--latency-msec=20"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
+
+    def stop(*_):
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    frame = 2 * channels
+    chunk = (rate // 30) * frame
+    buf = b""
+    try:
+        while True:
+            data = proc.stdout.read(chunk)
+            if not data:
+                break
+            buf += data
+            samples = len(buf) // frame
+            if samples == 0:
+                continue
+            peaks = [0] * channels
+            end = samples * frame
+            for i in range(0, end, frame):
+                for c in range(channels):
+                    v = int.from_bytes(buf[i + 2 * c:i + 2 * c + 2], "little", signed=True)
+                    if v < 0:
+                        v = -v
+                    if v > peaks[c]:
+                        peaks[c] = v
+            buf = buf[end:]
+            out = [round(min(1.0, (p / 32768.0) ** (1.0 / 3.0)), 4) for p in peaks]
+            sys.stdout.write(json.dumps({"peaks": out}) + "\n")
+            sys.stdout.flush()
+    finally:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
