@@ -25,7 +25,6 @@ Singleton {
     // Îlot masqué pendant qu'il se déploie en menu/lanceur (la carte prend sa place).
     property bool leftIslandHidden: false
     property bool centerIslandHidden: false
-    property bool rightIslandHidden: false
     // Instantanés du contenu des îlots : l'ancien contenu glisse dans la carte pendant le dépliage.
     property var leftIslandShot: null
     property real leftIslandShotW: 0

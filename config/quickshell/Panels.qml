@@ -49,7 +49,13 @@ PanelWindow {
     color: "transparent"
     mask: !open ? emptyMask : (win.current === "media" ? mediaMask : sideMask)
     Region { id: emptyMask }
-    Region { id: sideMask; Region { item: sideCard } }
+    Region {
+        id: sideMask
+        x: (win.screen ? win.screen.width : 1920) - 470
+        y: Theme.barHeight + 4
+        width: 470
+        height: 720
+    }
     Region { id: mediaMask; Region { item: mediaCard } }
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -71,7 +77,7 @@ PanelWindow {
         readonly property real finalW: Theme.touch ? 440 : 380
         readonly property real activeContentH: (sideSlot === 0 ? sideLoaderA.item?.implicitHeight
                                                                : sideLoaderB.item?.implicitHeight) ?? 0
-        readonly property real innerH: Math.min(win.height - 32, activeContentH)
+        readonly property real innerH: Math.min(win.height - Theme.barHeight - 36, activeContentH)
         readonly property real finalH: innerH + 32
         readonly property real islandW: ShellState.barRightWidth > 1 ? ShellState.barRightWidth : 200
         readonly property real islandH: Theme.barHeight
@@ -90,23 +96,18 @@ PanelWindow {
             if (active) {
                 collapsing = false;
                 sideUnhide.stop();
-                ShellState.rightIslandHidden = true;
             } else {
                 collapsing = true;
                 sideUnhide.restart();
             }
         }
         Component.onCompleted: {
-            if (active) ShellState.rightIslandHidden = true;
             showSide(win.current === "media" ? "wifi" : win.current, false);
         }
         Timer {
             id: sideUnhide
             interval: 450
-            onTriggered: {
-                sideCard.collapsing = false;
-                ShellState.rightIslandHidden = false;
-            }
+            onTriggered: sideCard.collapsing = false
         }
         Behavior on cardProgress {
             NumberAnimation {
@@ -114,16 +115,15 @@ PanelWindow {
                 easing.type: sideCard.active ? Easing.OutCubic : Easing.InCubic
             }
         }
-        // Replié : rectangle exact de l'îlot droit. Déployé : carte de menu.
+        // L'îlot droit reste intact : la fenêtre sort de dessous et se déroule comme un voile.
         width: active ? finalW : islandW
-        height: active ? finalH : islandH
+        height: active ? finalH : 0
         x: win.width - Theme.gap - width
-        y: 0
-        radius: active ? Theme.radiusLg : islandH / 2
+        y: islandH + 4
+        radius: Theme.radiusLg
 
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
         Behavior on height { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }
-        Behavior on radius { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
 
         function sideComponentFor(key: string): Component {
             switch (key) {
@@ -176,26 +176,12 @@ PanelWindow {
             anchors.fill: parent
         }
 
-        // Ancien contenu de l'îlot (vivant, sans capture) : glisse vers le haut dans la carte.
-        RightIslandContent {
-            id: sideOldContent
-            z: 1
-            enabled: false
-            visible: sideCard.cardProgress < 0.99
-            width: implicitWidth
-            height: implicitHeight
-            x: sideCard.width - sideCard.islandW / 2 - width / 2
-            y: sideCard.islandH / 2 - height / 2
-                - sideCard.cardProgress * (sideCard.islandH / 2 + height)
-        }
-
         Item {
             id: sideContent
             width: sideCard.finalW - 32
-            height: Math.max(0, sideCard.height - 32)
-            x: (sideCard.width - width) / 2
-            // Le contenu monte du bas à l'ouverture, et redescend pour revenir à l'îlot.
-            y: 16 + (1 - sideCard.cardProgress) * (height + 16)
+            height: sideCard.innerH
+            x: sideCard.width - width - 16
+            y: 16
             opacity: 1
             clip: true
 

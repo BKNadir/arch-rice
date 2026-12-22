@@ -24,7 +24,20 @@ Singleton {
 
     // ---- PipeWire : flux de lecture et niveau sonore ----
     readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null)
+
+    // Les sons de notification (pw-play) ne doivent pas apparaître dans l'îlot central.
+    function isNotificationStream(n): bool {
+        const p = n?.properties ?? {};
+        const vals = [n?.name, p["node.name"], p["application.name"], p["application.process.binary"],
+                      p["media.name"], p["media.filename"]];
+        for (let i = 0; i < vals.length; i++) {
+            const v = (vals[i] ?? "").toString().toLowerCase();
+            if (v.includes("pw-play") || v.includes("qs-notify") || v.includes("/quickshell/sounds/"))
+                return true;
+        }
+        return false;
+    }
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !isNotificationStream(n))
 
     PwObjectTracker { objects: [root.sink].concat(root.streams) }
 
@@ -55,8 +68,7 @@ Singleton {
             const m = inst[i];
             if (m && m.peak > max) { max = m.peak; best = m.modelData; }
         }
-        // Repli : premier flux de lecture si le niveau par flux n'est pas disponible
-        return best ?? (root.streams.length > 0 ? root.streams[0] : null);
+        return best;
     }
 
     function appName(n): string {
@@ -92,6 +104,17 @@ Singleton {
     readonly property string artist: player ? (player.trackArtist ?? "") : I18n.t("Lecture audio")
     readonly property string artUrl: player?.trackArtUrl ?? ""
     readonly property string source: player ? (player.identity ?? "") : fallbackApp
+
+    // Détection simplifiée des vidéos (lecteurs vidéo, ou navigateur sans métadonnées musicales)
+    readonly property bool isVideo: {
+        const p = player;
+        if (!p) return false;
+        const id = ((p.desktopEntry ?? "") + " " + (p.identity ?? "")).toLowerCase();
+        if (/(vlc|mpv|celluloid|haruna|totem|kodi|smplayer|mpc|parole|dragonplayer|clapper|showtime|video)/.test(id))
+            return true;
+        const browser = /(firefox|chromium|chrome|brave|zen|vivaldi|opera)/.test(id);
+        return browser && (p.trackArtist ?? "") === "" && (p.trackAlbum ?? "") === "";
+    }
 
     function togglePlaying(): void { if (player?.canTogglePlaying) player.togglePlaying(); }
     function next(): void { if (player?.canGoNext) player.next(); }

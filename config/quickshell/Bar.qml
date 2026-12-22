@@ -334,7 +334,56 @@ PanelWindow {
 
                 Rectangle { width: 1; height: 14; color: Theme.border; anchors.verticalCenter: parent.verticalCenter }
 
-                Equalizer { anchors.verticalCenter: parent.verticalCenter }
+                // Pochette d'album si disponible, note de musique sinon, bouton play pour une vidéo
+                Item {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+
+                    Rectangle {
+                        visible: Media.isVideo
+                        anchors.fill: parent
+                        radius: width / 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Theme.accent }
+                            GradientStop { position: 1; color: Theme.accent2 }
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: 1
+                            text: "󰐊"
+                            color: Theme.accentInk
+                            font.family: Theme.iconFont
+                            font.pixelSize: 14
+                        }
+                    }
+
+                    ClippingRectangle {
+                        id: albumThumb
+                        visible: !Media.isVideo && Media.artUrl !== "" && artImage.status === Image.Ready
+                        anchors.fill: parent
+                        radius: 5
+                        color: Theme.surface
+                        Image {
+                            id: artImage
+                            anchors.fill: parent
+                            source: Media.isVideo ? "" : Media.artUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            smooth: true
+                        }
+                    }
+
+                    Text {
+                        visible: !Media.isVideo && !(Media.artUrl !== "" && artImage.status === Image.Ready)
+                        anchors.centerIn: parent
+                        text: "󰝚"
+                        color: Media.playing || Media.fallbackActive ? Theme.accent : Theme.fgDim
+                        font.family: Theme.iconFont
+                        font.pixelSize: 17
+                    }
+                }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -355,7 +404,6 @@ PanelWindow {
     // =================================================================
     Glass {
         id: rightIsland
-        visible: !ShellState.rightIslandHidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.right: parent.right
         anchors.top: parent.top
