@@ -3,6 +3,7 @@
     "animations": "liquide",
     "appsDark": true,
     "autoRotate": "tablette",
+    "batteryChargeLimit": 80,
     "batteryPercent": true,
     "blackWallpaper": true,
     "calibrationAsked": true,

@@ -88,6 +88,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
     hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("~/.local/bin/arch-rice-keyring auto")   -- unlock the keyring with the saved key (if any)
+    hl.exec_cmd("~/.local/bin/qs-battery-limit")         -- applique la limite de charge de la batterie
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)

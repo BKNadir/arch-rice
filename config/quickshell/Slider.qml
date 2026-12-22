@@ -6,11 +6,13 @@ Item {
 
     property real value: 0
     property bool dimmed: false
+    property real step: 0          // 0 = continu ; ex. 0.25 pour un pas de 25 %
     signal moved(real v)
 
     implicitHeight: 24
 
     function clamp(v: real): real { return Math.max(0, Math.min(1, v)); }
+    function quantize(v: real): real { return step > 0 ? Math.round(v / step) * step : v; }
 
     property real shown: clamp(value)
     Behavior on shown { enabled: !area.pressed; SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.4 * Theme.dk); epsilon: 0.001 } }
@@ -56,8 +58,11 @@ Item {
         anchors.bottomMargin: -4
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPressed: m => root.moved(root.clamp(m.x / width))
-        onPositionChanged: m => { if (pressed) root.moved(root.clamp(m.x / width)); }
-        onWheel: w => root.moved(root.clamp(root.value + (w.angleDelta.y > 0 ? 0.05 : -0.05)))
+        onPressed: m => root.moved(root.quantize(root.clamp(m.x / width)))
+        onPositionChanged: m => { if (pressed) root.moved(root.quantize(root.clamp(m.x / width))); }
+        onWheel: w => {
+            const d = root.step > 0 ? root.step : 0.05;
+            root.moved(root.quantize(root.clamp(root.shown + (w.angleDelta.y > 0 ? d : -d))));
+        }
     }
 }

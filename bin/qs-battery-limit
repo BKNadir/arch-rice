@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Applique la limite de charge de la batterie (60–100 %, pas de 10 %) au fichier
+# /sys/class/power_supply/BAT*/charge_control_end_threshold.
+#   qs-battery-limit          relit batteryChargeLimit dans ~/.config/quickshell/settings.json
+#   qs-battery-limit 80       applique 80 %
+set -u
+
+limit="${1:-}"
+if [ -z "$limit" ]; then
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/settings.json"
+    if [ -f "$cfg" ] && command -v jq >/dev/null 2>&1; then
+        limit="$(jq -r '.batteryChargeLimit // 100' "$cfg" 2>/dev/null)"
+    fi
+fi
+case "$limit" in ''|*[!0-9]*) limit=100 ;; esac
+[ "$limit" -lt 60 ] && limit=60
+[ "$limit" -gt 100 ] && limit=100
+limit=$(( ((limit + 5) / 10) * 10 ))
+[ "$limit" -gt 100 ] && limit=100
+
+for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do
+    [ -e "$f" ] || continue
+    [ -w "$f" ] || continue
+    cur="$(cat "$f" 2>/dev/null || true)"
+    [ "$cur" = "$limit" ] || printf '%s\n' "$limit" > "$f" 2>/dev/null || true
+done
+exit 0

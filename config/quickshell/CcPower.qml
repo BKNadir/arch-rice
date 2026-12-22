@@ -11,6 +11,24 @@ Column {
     readonly property var s: Settings.data
     readonly property var bat: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
     readonly property real pct: bat ? (bat.percentage > 1 ? bat.percentage : bat.percentage * 100) : 0
+    property bool chargeSupported: false
+    readonly property var chargeChoices: [60, 70, 80, 90, 100]
+
+    Component.onCompleted: chargeCheck.run(["sh", "-c",
+        'for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do [ -e "$f" ] && { echo ok; break; }; done'])
+    Cmd { id: limitCmd }
+    Timer {
+        id: applyChargeTimer
+        interval: 350
+        onTriggered: limitCmd.run([Quickshell.env("HOME") + "/.local/bin/qs-battery-limit", String(root.s.batteryChargeLimit)])
+    }
+    Cmd {
+        id: chargeCheck
+        onDone: out => {
+            root.chargeSupported = out.trim() !== "";
+            if (root.chargeSupported) limitCmd.run([Quickshell.env("HOME") + "/.local/bin/qs-battery-limit", String(root.s.batteryChargeLimit)]);
+        }
+    }
 
     function duration(sec: real): string {
         if (!sec || sec <= 0) return "—";
@@ -78,7 +96,147 @@ Column {
             icon: "󰂄"
             label: I18n.t("Capacité")
             value: root.bat ? root.bat.energy.toFixed(1) + " / " + root.bat.energyCapacity.toFixed(1) + " Wh" : ""
-            separator: false
+            separator: root.chargeSupported
+        }
+        CcRow {
+            visible: root.chargeSupported
+            icon: "󰂄"
+            label: I18n.t("Limite de charge")
+            hint: I18n.t("De 0 à 60 % toujours actif, puis de 60 à 100 % par pas de 10 %.")
+            value: root.s.batteryChargeLimit + "%"
+            separator: root.chargeSupported
+        }
+        Item {
+            id: chargeSlider
+            visible: root.chargeSupported
+            width: parent.width
+            height: visible ? 62 : 0
+            readonly property real pad: 18
+            readonly property real trackW: width - 2 * pad
+            readonly property int current: root.s.batteryChargeLimit
+            readonly property var marks: [60, 70, 80, 90, 100]
+            // 6 points : 0 (non affiché, inatteignable), 60, 70, 80, 90, 100
+            readonly property var stops: [0, 60, 70, 80, 90, 100]
+            readonly property real trackY: 16
+            readonly property real pos: {
+                const i = stops.indexOf(current);
+                return (i < 0 ? 0 : i) / (stops.length - 1);
+            }
+            function stopPos(v: int): real {
+                const i = stops.indexOf(v);
+                return (i < 0 ? 0 : i) / (stops.length - 1);
+            }
+            function setFromX(x: real): void {
+                const t = (x - pad) / trackW;
+                const idx = Math.max(1, Math.min(stops.length - 1, Math.round(t * (stops.length - 1))));
+                const pct = stops[idx];
+                if (pct === root.s.batteryChargeLimit) return;
+                root.s.batteryChargeLimit = pct;
+                applyChargeTimer.restart();
+            }
+            function stepBy(delta: int): void {
+                const pct = Math.max(60, Math.min(100, root.s.batteryChargeLimit + delta));
+                if (pct === root.s.batteryChargeLimit) return;
+                root.s.batteryChargeLimit = pct;
+                applyChargeTimer.restart();
+            }
+
+            // Marqueurs des paliers : derrière la piste (visibles uniquement au-dessus et en dessous)
+            Repeater {
+                model: chargeSlider.marks
+                Item {
+                    required property int modelData
+                    readonly property color tickColor: modelData === chargeSlider.current ? Theme.accent : Theme.borderHi
+                    x: chargeSlider.pad + chargeSlider.trackW * chargeSlider.stopPos(modelData) - width / 2
+                    y: chargeSlider.trackY - 9
+                    width: 12
+                    height: 18
+                    z: -1
+                    Rectangle {
+                        x: 5
+                        y: 0
+                        width: 2
+                        height: 5
+                        radius: 1
+                        color: parent.tickColor
+                    }
+                    Rectangle {
+                        x: 5
+                        y: 13
+                        width: 2
+                        height: 5
+                        radius: 1
+                        color: parent.tickColor
+                    }
+                }
+            }
+
+            // Piste points : la partie 0–60 % reste toujours remplie (minimum 60 %)
+            Rectangle {
+                x: chargeSlider.pad
+                y: chargeSlider.trackY - 4
+                width: chargeSlider.trackW
+                height: 8
+                radius: 4
+                color: Theme.surfaceHi
+            }
+            Rectangle {
+                x: chargeSlider.pad
+                y: chargeSlider.trackY - 4
+                width: chargeSlider.trackW * chargeSlider.pos
+                height: 8
+                radius: 4
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.accent }
+                    GradientStop { position: 1; color: Theme.accent2 }
+                }
+                Behavior on width { NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic } }
+            }
+
+            // Petit indicateur (poignée)
+            Rectangle {
+                width: 16
+                height: 16
+                radius: 8
+                x: chargeSlider.pad + chargeSlider.trackW * chargeSlider.pos - width / 2
+                y: chargeSlider.trackY - 8
+                color: Theme.fg
+                border.width: 1
+                border.color: Theme.border
+                scale: area.pressed ? 1.25 : area.containsMouse ? 1.1 : 1
+                Behavior on x { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.35 * Theme.dk); epsilon: 0.001 } }
+                Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
+            }
+
+            // Graduations alignées sous les marqueurs
+            Repeater {
+                model: chargeSlider.marks
+                Text {
+                    required property int modelData
+                    x: chargeSlider.pad + chargeSlider.trackW * chargeSlider.stopPos(modelData) - width / 2
+                    y: chargeSlider.trackY + 14
+                    width: 34
+                    horizontalAlignment: Text.AlignHCenter
+                    text: modelData + "%"
+                    color: modelData === chargeSlider.current ? Theme.accent : Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 3
+                    font.weight: modelData === chargeSlider.current ? Font.DemiBold : Font.Normal
+                }
+            }
+
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                anchors.topMargin: 4
+                anchors.bottomMargin: 14
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: m => chargeSlider.setFromX(m.x)
+                onPositionChanged: m => { if (pressed) chargeSlider.setFromX(m.x); }
+                onWheel: w => chargeSlider.stepBy(w.angleDelta.y > 0 ? 10 : -10)
+            }
         }
     }
 

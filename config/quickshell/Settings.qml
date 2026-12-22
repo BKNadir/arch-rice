@@ -73,6 +73,9 @@ Singleton {
             property string language: "auto"      // auto (langue du système) | fr | en | …
             property bool clock24h: true
 
+            // Batterie : limite de charge (60 à 100 %, par pas de 10)
+            property int batteryChargeLimit: 100
+
             // Inactivité (minutes, 0 = jamais)
             property int idleLock: 10
             property int idleScreenOff: 11
@@ -218,6 +221,7 @@ Singleton {
         adapter.tabletDisableInputs = true;
         adapter.oskAuto = true;
         adapter.clock24h = true;
+        adapter.batteryChargeLimit = 100;
         adapter.cursorSize = 24;
         // rotationCalib est conservé : l'étalonnage dépend du matériel, pas des goûts
     }

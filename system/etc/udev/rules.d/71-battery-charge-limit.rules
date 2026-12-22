@@ -1,0 +1,3 @@
+# Limite de charge de la batterie : rend charge_control_end_threshold modifiable par le
+# groupe wheel (utilisé par ~/.local/bin/qs-battery-limit depuis Réglages → Énergie et batterie).
+SUBSYSTEM=="power_supply", ATTR{charge_control_end_threshold}=="*", RUN+="/bin/sh -c 'chgrp wheel /sys%p/charge_control_end_threshold && chmod 0664 /sys%p/charge_control_end_threshold'"

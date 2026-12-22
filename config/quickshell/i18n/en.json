@@ -631,5 +631,8 @@
   "Menu Son": "Sound menu",
   "Panneau média": "Media panel",
   "Centre de contrôle : Notifications": "Control center: Notifications",
-  "Fenêtres|Quitter le jeu OpenOrbit": "Windows|Quit OpenOrbit game"
+  "Fenêtres|Quitter le jeu OpenOrbit": "Windows|Quit OpenOrbit game",
+  "Limite de charge": "Charge limit",
+  "Arrête la charge à ce niveau (60 à 100 %, par pas de 10 %).": "Stops charging at this level (60 to 100%, in 10% steps).",
+  "De 0 à 60 % toujours actif, puis de 60 à 100 % par pas de 10 %.": "From 0 to 60% always active, then from 60 to 100% in 10% steps."
 }
