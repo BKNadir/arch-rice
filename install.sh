@@ -133,8 +133,16 @@ install_user() {
         sudo chsh -s /usr/bin/zsh "$USER"
     fi
 
-    # Fond d'écran : le premier de ~/wallpaper ; sans image, un dégradé est créé
-    local wall="$HOME/wallpaper"
+    # Fond d'écran : images dans ~/Pictures/wallpaper ; ~/wallpaper pointe dessus
+    local wall="$HOME/Pictures/wallpaper"
+    mkdir -p "$wall"
+    if [ -d "$HOME/wallpaper" ] && [ ! -L "$HOME/wallpaper" ]; then
+        find "$HOME/wallpaper" -mindepth 1 -maxdepth 1 -exec mv -n -t "$wall" -- {} + 2>/dev/null || true
+        rmdir "$HOME/wallpaper" 2>/dev/null || true
+    fi
+    if [ ! -e "$HOME/wallpaper" ] && [ ! -L "$HOME/wallpaper" ]; then
+        ln -s "$wall" "$HOME/wallpaper"
+    fi
     if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
         info "Fond d'écran par défaut : $wall/arch-rice.png"
         mkdir -p "$wall"

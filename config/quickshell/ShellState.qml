@@ -8,6 +8,7 @@ Singleton {
     property string launcherMode: "apps"   // "apps" | "clip"
     property bool powerOpen: false
     property bool helpOpen: false          // fenêtre d'aide des raccourcis
+    property bool wallpaperPickerOpen: false // sélecteur animé de fond d'écran
     property bool oskOpen: false           // clavier tactile (mode tablette)
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
@@ -42,6 +43,7 @@ Singleton {
         launcherOpen = false;
         powerOpen = false;
         helpOpen = false;
+        wallpaperPickerOpen = false;
         panel = "";
     }
 
@@ -64,6 +66,12 @@ Singleton {
         const reopen = !helpOpen;
         closeAll();
         helpOpen = reopen;
+    }
+
+    function toggleWallpaperPicker(): void {
+        const reopen = !wallpaperPickerOpen;
+        closeAll();
+        wallpaperPickerOpen = reopen;
     }
 
     function togglePanel(name: string): void {

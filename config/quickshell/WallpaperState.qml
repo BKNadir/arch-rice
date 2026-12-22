@@ -4,30 +4,77 @@ import Quickshell
 import Quickshell.Io
 
 // Fond d'écran courant, mémorisé dans ~/.local/state/quickshell/.../wallpaper.txt
-//   qs ipc call wallpaper random
+//   qs ipc call wallpaper toggle | open | close
+//   qs ipc call wallpaper next | prev | random
 //   qs ipc call wallpaper set /chemin/image.jpg
 Singleton {
     id: root
 
     property string path: ""
-    readonly property string dir: Quickshell.env("HOME") + "/wallpaper"
+    property var files: []
+    property string pendingAction: ""
+    readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpaper"
 
     function set(p: string): void {
+        if (p === "") return;
         root.path = p;
         store.setText(p);
         GreeterSync.schedule();
     }
 
-    function random(): void {
-        finder.running = true;
+    function scan(): void {
+        if (!finder.running) finder.running = true;
+    }
+
+    function runAction(action: string): void {
+        if (action === "random") pickRandom();
+        else if (action === "next") step(1);
+        else if (action === "prev") step(-1);
+    }
+
+    function request(action: string): void {
+        if (root.files.length > 0) {
+            root.runAction(action);
+        } else {
+            root.pendingAction = action;
+            root.scan();
+        }
+    }
+
+    function random(): void { request("random"); }
+    function next(): void { request("next"); }
+    function prev(): void { request("prev"); }
+
+    function pickRandom(): void {
+        const pool = root.files.filter(f => f !== root.path);
+        if (pool.length > 0) {
+            root.set(pool[Math.floor(Math.random() * pool.length)]);
+        } else if (root.files.length > 0) {
+            root.set(root.files[0]);
+        }
+    }
+
+    function step(delta: int): void {
+        const n = root.files.length;
+        if (n === 0) return;
+        const i = root.files.indexOf(root.path);
+        const j = i < 0 ? (delta > 0 ? 0 : n - 1) : (i + delta + n) % n;
+        root.set(root.files[j]);
     }
 
     FileView {
         id: store
         path: Quickshell.statePath("wallpaper.txt")
         printErrors: false
-        onLoaded: { root.path = text().trim(); GreeterSync.schedule(); }
-        onLoadFailed: root.random()
+        onLoaded: {
+            root.path = text().trim();
+            GreeterSync.schedule();
+            root.scan();
+        }
+        onLoadFailed: {
+            root.pendingAction = "random";
+            root.scan();
+        }
     }
 
     Process {
@@ -37,15 +84,24 @@ Singleton {
                   "-o", "-iname", "*.png", "-o", "-iname", "*.webp", ")"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const files = text.split("\n").filter(s => s.length > 0 && s !== root.path);
-                if (files.length > 0)
-                    root.set(files[Math.floor(Math.random() * files.length)]);
+                const next = text.split("\n").filter(s => s.length > 0).sort();
+                const same = next.length === root.files.length
+                    && next.every((f, i) => f === root.files[i]);
+                if (!same) root.files = next;
+                const action = root.pendingAction;
+                root.pendingAction = "";
+                if (action !== "") root.runAction(action);
             }
         }
     }
 
     IpcHandler {
         target: "wallpaper"
+        function toggle(): void { ShellState.toggleWallpaperPicker(); }
+        function open(): void { ShellState.wallpaperPickerOpen = true; }
+        function close(): void { ShellState.wallpaperPickerOpen = false; }
+        function next(): void { root.next(); }
+        function prev(): void { root.prev(); }
         function random(): void { root.random(); }
         function set(path: string): void { root.set(path); }
     }

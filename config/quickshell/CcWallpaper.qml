@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Control center: wallpaper gallery (~/wallpaper), random pick, add images from Pictures.
+// Control center: wallpaper gallery (~/Pictures/wallpaper), random pick, add images from Pictures.
 Column {
     id: root
     width: parent ? parent.width : 800
@@ -10,7 +10,7 @@ Column {
     property var files: []
 
     function scan(): void {
-        list.run(["sh", "-c", "find \"$HOME/wallpaper\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort"]);
+        list.run(["sh", "-c", "find \"$HOME/Pictures/wallpaper\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort"]);
     }
     Cmd { id: list; onDone: out => root.files = out.split("\n").filter(f => f.length > 0) }
     Cmd { id: copy; onDone: root.scan() }
@@ -26,7 +26,7 @@ Column {
         id: pics
         onDone: out => ShellState.askPick(I18n.t("Ajouter un fond d'écran"),
             out.split("\n").filter(f => f).map(f => ({ value: f, label: f.split("/").pop(), hint: f })), "",
-            f => { copy.run(["sh", "-c", "mkdir -p \"$HOME/wallpaper\" && cp -n \"$1\" \"$HOME/wallpaper/\"", "sh", f]); WallpaperState.set(f.replace(/.*\//, WallpaperState.dir + "/")); })
+            f => { copy.run(["sh", "-c", "mkdir -p \"$HOME/Pictures/wallpaper\" && cp -n \"$1\" \"$HOME/Pictures/wallpaper/\"", "sh", f]); WallpaperState.set(f.replace(/.*\//, WallpaperState.dir + "/")); })
     }
 
     Text {

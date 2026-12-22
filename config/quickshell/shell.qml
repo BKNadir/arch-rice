@@ -11,7 +11,7 @@ import Quickshell.Io
 //   qs ipc call tablet toggle | auto | lock | keyboard | calibrate | status
 //   qs ipc call panel toggle wifi|bluetooth|audio|system|media|settings
 //   qs ipc call lock lock
-//   qs ipc call wallpaper random | set <chemin>
+//   qs ipc call wallpaper toggle | open | close | next | prev | random | set <chemin>
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -35,6 +35,7 @@ ShellRoot {
     Osd {}
     Panels {}
     Help {}
+    WallpaperPicker {}
     Osk {}
     OskHandle {}
     ControlCenter {}

@@ -257,6 +257,10 @@ hl.bind(mod .. " + N",               qs("panel toggle wifi"),     d("Interface|M
 hl.bind(mod .. " + I",               qs("control toggle"),        d("Interface|Centre de contrôle (tous les réglages)"))
 hl.bind(mod .. " + SHIFT + I",       qs("panel toggle settings"), d("Interface|Réglages rapides de l'interface"))
 hl.bind(mod .. " + SHIFT + W",       qs("wallpaper random"),      d("Interface|Fond d'écran au hasard"))
+hl.bind(mod .. " + W",               qs("wallpaper toggle"),      d("Interface|Fond d'écran"))
+hl.bind(mod .. " + ALT + left",      qs("wallpaper prev"),        d("Interface|Précédent"))
+hl.bind(mod .. " + ALT + right",     qs("wallpaper next"),        d("Interface|Suivant"))
+hl.bind(mod .. " + S",               qs("panel toggle system"),   d("Interface|Système"))
 hl.bind(mod .. " + L",               qs("lock lock"),             d("Interface|Verrouiller la session"))
 hl.bind(mod .. " + CTRL + Q",        qs("power toggle"),          d("Interface|Menu d'alimentation"))
 -- Redémarre Quickshell : arrête chaque instance (y compris celle relancée par le gestionnaire de crash) puis en démarre une

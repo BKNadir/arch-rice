@@ -46,7 +46,7 @@ Column {
             width: 84; height: 84
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: pics.run(["sh", "-c", "find \"$(xdg-user-dir PICTURES)\" \"$HOME/wallpaper\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) | head -300"])
+            onClicked: pics.run(["sh", "-c", "find \"$(xdg-user-dir PICTURES)\" \"$HOME/Pictures/wallpaper\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) | head -300"])
             Rectangle {
                 anchors.fill: parent
                 radius: 42
