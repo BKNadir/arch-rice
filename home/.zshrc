@@ -36,6 +36,9 @@ alias wifi='qs ipc call panel toggle wifi'
 alias raccourcis='qs ipc call help toggle'
 alias dots='cd ~/dotfiles && git status -sb'
 
+# Local additions, not in git
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+
 # --- Claude Code on Ollama Cloud: claude-lama ------------------------------
 #   claude-lama              launch Claude Code with the last selected model
 #   claude-lama -l           list Ollama Cloud models (tool-capable), pick one, then launch
