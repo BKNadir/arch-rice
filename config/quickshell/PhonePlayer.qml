@@ -8,12 +8,6 @@ Rectangle {
     radius: Theme.radius
     color: Theme.surface
 
-    // Over Bluetooth only one player can be reached, so it has no key.
-    function press(command: string): void {
-        if (player.key) Phone.run("player." + command, player.key);
-        else Phone.run("media." + command);
-    }
-
     PhonePicture {
         id: cover
         anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
@@ -60,8 +54,8 @@ Rectangle {
     Row {
         id: buttons
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-        BarItem { icon: "󰒮"; onClicked: root.press("previous") }
-        BarItem { icon: root.player.playing ? "󰏤" : "󰐊"; onClicked: root.press(root.player.playing ? "pause" : "play") }
-        BarItem { icon: "󰒭"; onClicked: root.press("next") }
+        BarItem { icon: "󰒮"; onClicked: Phone.press(root.player, "previous") }
+        BarItem { icon: root.player.playing ? "󰏤" : "󰐊"; onClicked: Phone.press(root.player, root.player.playing ? "pause" : "play") }
+        BarItem { icon: "󰒭"; onClicked: Phone.press(root.player, "next") }
     }
 }

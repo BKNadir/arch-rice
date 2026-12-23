@@ -21,6 +21,9 @@ const DEVICE: &str = "org.bluez.Device1";
 const BATTERY: &str = "org.bluez.Battery1";
 const PLAYER: &str = "org.bluez.MediaPlayer1";
 const NETWORK: &str = "org.bluez.Network1";
+const TRANSPORT: &str = "org.bluez.MediaTransport1";
+/// The phone's service that sends its music.
+const MUSIC_SERVICE: &str = "0000110a-0000-1000-8000-00805f9b34fb";
 /// The hands-free gateway service: of the paired devices, only phones offer it.
 const PHONE_SERVICE: &str = "0000111f-0000-1000-8000-00805f9b34fb";
 
@@ -72,6 +75,12 @@ fn player_of<'a>(objects: &'a Objects, phone: &OwnedObjectPath) -> Option<(&'a O
         .find_map(|(path, interfaces)| Some((path, interfaces.get(PLAYER)?)))
 }
 
+/// Whether the phone sends its music here: a way for it is then open.
+fn is_heard_here(objects: &Objects, phone: &OwnedObjectPath) -> bool {
+    let inside = format!("{phone}/");
+    objects.iter().any(|(path, interfaces)| path.as_str().starts_with(&inside) && interfaces.contains_key(TRANSPORT))
+}
+
 fn media(player: &Properties) -> Value {
     let track: Properties = player
         .get("Track")
@@ -104,7 +113,7 @@ impl Phone {
     fn refresh(&self) -> Outcome {
         let objects = self.objects()?;
         let Some(path) = pick(&objects) else {
-            for topic in ["phone", "battery", "media", "network"] {
+            for topic in ["phone", "battery", "media", "network", "sound"] {
                 self.hub.set(topic, Value::Null);
             }
             return Ok(());
@@ -122,6 +131,7 @@ impl Phone {
         let battery = interfaces.get(BATTERY).and_then(|b| b.get("Percentage")).and_then(|v| u8::try_from(v).ok());
         self.hub.set("battery", json!(battery));
         self.hub.set("media", player_of(&objects, path).map_or(Value::Null, |(_, player)| media(player)));
+        self.hub.set("sound", json!({ "here": is_heard_here(&objects, path) }));
         let network = interfaces.get(NETWORK);
         self.hub.set(
             "network",
@@ -249,6 +259,9 @@ impl Phone {
             _ => {}
         }
         match name {
+            // Without it the phone plays on its own headset or loudspeaker.
+            "sound.here" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("ConnectProfile", &(MUSIC_SERVICE,))?,
+            "sound.away" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?,
             "phone.connect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?,
             "phone.disconnect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Disconnect", &())?,
             _ => return Err(format!("unknown command {name}").into()),
@@ -289,6 +302,15 @@ mod tests {
         assert_eq!(pick(&objects), Some(&at("/b")));
         objects.insert(at("/c"), device(true, PHONE_SERVICE));
         assert_eq!(pick(&objects), Some(&at("/c")));
+    }
+
+    #[test]
+    fn the_music_is_here_only_when_this_phone_sends_it() {
+        let way = || HashMap::from([(TRANSPORT.to_owned(), Properties::new())]);
+        let mut objects = Objects::from([(at("/b/sep1/fd0"), way())]);
+        assert!(!is_heard_here(&objects, &at("/a")));
+        objects.insert(at("/a/sep1/fd0"), way());
+        assert!(is_heard_here(&objects, &at("/a")));
     }
 
     #[test]

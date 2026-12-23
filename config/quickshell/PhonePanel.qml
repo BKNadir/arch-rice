@@ -41,6 +41,10 @@ Column {
             player: modelData
         }
     }
+    PhoneSound {
+        visible: root.home && Phone.phone !== null && Phone.players.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+    }
 
     // The other tabs. A kept height: the card must not jump with every message.
     Loader {

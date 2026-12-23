@@ -107,7 +107,7 @@ fn daemon() -> Outcome {
     std::thread::spawn(move || {
         socket::serve(&listener, &hub, move |name, value| {
             // The Bluetooth part knows these; the rest goes through the relay.
-            if ["media.", "hotspot."].iter().any(|group| name.starts_with(group)) || ["phone.connect", "phone.disconnect"].contains(&name) {
+            if ["media.", "hotspot.", "sound."].iter().any(|group| name.starts_with(group)) || ["phone.connect", "phone.disconnect"].contains(&name) {
                 return commands.command(name, value);
             }
             if name.starts_with("setup.") {

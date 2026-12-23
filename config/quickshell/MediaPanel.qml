@@ -9,6 +9,8 @@ Column {
     id: root
 
     readonly property var player: Media.player
+    // Something to show: a player of this computer, one of the phone, or a mere sound.
+    readonly property bool shown: player !== null || Media.phone !== null || Media.fallbackNode !== null
     spacing: 12
 
     function fmt(sec: real): string {
@@ -84,8 +86,8 @@ Column {
             }
             Text {
                 width: parent.width
-                text: root.player !== null || Media.fallbackNode !== null ? Media.title : I18n.t("Aucune lecture en cours")
-                color: root.player !== null || Media.fallbackNode !== null ? Theme.fg : Theme.fgDim
+                text: root.shown ? Media.title : I18n.t("Aucune lecture en cours")
+                color: root.shown ? Theme.fg : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 3
                 font.weight: Font.DemiBold
@@ -95,7 +97,7 @@ Column {
             }
             Text {
                 width: parent.width
-                visible: text !== "" && (root.player !== null || Media.fallbackNode !== null)
+                visible: text !== "" && (root.shown)
                 text: Media.artist
                 color: Theme.fgDim
                 font.family: Theme.font
@@ -112,7 +114,7 @@ Column {
                 elide: Text.ElideRight
             }
             Equalizer {
-                visible: Media.soundActive
+                visible: Media.moving
                 bars: 6
                 implicitHeight: 16
             }
@@ -151,7 +153,7 @@ Column {
 
     // ---- Commandes ----
     Row {
-        visible: root.player !== null
+        visible: root.player !== null || Media.phone !== null
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 18
 
@@ -195,9 +197,9 @@ Column {
             can: root.player?.shuffleSupported ?? false
             onClicked: if (can) root.player.shuffle = !root.player.shuffle
         }
-        Ctrl { icon: "󰒮"; can: root.player?.canGoPrevious ?? false; onClicked: Media.previous() }
-        Ctrl { icon: Media.playing ? "󰏤" : "󰐊"; big: true; can: root.player?.canTogglePlaying ?? false; onClicked: Media.togglePlaying() }
-        Ctrl { icon: "󰒭"; can: root.player?.canGoNext ?? false; onClicked: Media.next() }
+        Ctrl { icon: "󰒮"; can: Media.phone !== null || (root.player?.canGoPrevious ?? false); onClicked: Media.previous() }
+        Ctrl { icon: Media.playing ? "󰏤" : "󰐊"; big: true; can: Media.phone !== null || (root.player?.canTogglePlaying ?? false); onClicked: Media.togglePlaying() }
+        Ctrl { icon: "󰒭"; can: Media.phone !== null || (root.player?.canGoNext ?? false); onClicked: Media.next() }
         Ctrl {
             icon: "󰆍"
             can: root.player?.canRaise ?? false
@@ -207,7 +209,7 @@ Column {
 
     // ---- Application sans MPRIS : volume de son flux ----
     Column {
-        visible: root.player === null && Media.fallbackNode !== null
+        visible: root.player === null && Media.phone === null && Media.fallbackNode !== null
         width: root.width
         spacing: 6
 
@@ -227,23 +229,30 @@ Column {
         }
     }
 
+    // ---- Where the phone's music is heard ----
+    PhoneSound {
+        visible: Media.phone !== null && Phone.phone !== null
+        anchors.horizontalCenter: parent.horizontalCenter
+    }
+
     // ---- Choix du lecteur (si plusieurs) ----
     Flow {
-        visible: Media.players.length > 1
+        visible: Media.players.length + Phone.players.length > 1
         width: root.width
         spacing: 6
 
         Repeater {
-            model: Media.players
+            model: Media.players.concat(Phone.players.filter(p => p.key))
             delegate: MouseArea {
                 id: chip
                 required property var modelData
-                readonly property bool current: modelData === Media.player
+                readonly property bool remote: modelData.playing !== undefined      // one of the phone
+                readonly property bool current: remote ? modelData.key === Media.phone?.key : modelData === Media.player
                 width: chipText.implicitWidth + 24
                 height: 28
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Media.pinned = modelData
+                onClicked: remote ? Media.pickPhone(modelData.key) : Media.pick(modelData)
 
                 Rectangle {
                     anchors.fill: parent
@@ -256,7 +265,8 @@ Column {
                 Text {
                     id: chipText
                     anchors.centerIn: parent
-                    text: (chip.modelData.isPlaying ? "󰐊 " : "") + (chip.modelData.identity || "Lecteur")
+                    text: chip.remote ? (chip.modelData.playing ? "󰐊 " : "") + "󰄜 " + (chip.modelData.app ?? "")
+                                      : (chip.modelData.isPlaying ? "󰐊 " : "") + (chip.modelData.identity || "Lecteur")
                     color: chip.current ? Theme.accent : Theme.fg
                     font.family: Theme.iconFont
                     font.pixelSize: Theme.fontSize - 2

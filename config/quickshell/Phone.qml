@@ -17,6 +17,9 @@ Singleton {
         if (known.length > 0) return known;
         return connected && media?.title ? [{ key: "", title: media.title, artist: media.artist, playing: media.playing }] : [];
     }
+    // Whether its music is heard on this computer rather than on the phone or its headset.
+    readonly property bool soundHere: topics.sound?.here ?? false
+    property bool soundMoving: false
     readonly property var battery: topics.battery ?? null
     readonly property string hotspot: topics.hotspot?.state ?? "off"      // off, asking, joining, on
     readonly property bool hotspotBusy: hotspot === "asking" || hotspot === "joining"
@@ -101,6 +104,7 @@ Singleton {
         ["keyring is locked", "Le trousseau de clés est verrouillé"],
         ["did not show up", "Le réseau du téléphone est introuvable"],
         ["refused the connection", "Le réseau du téléphone a refusé la connexion"],
+        ["org.bluez.Error", "Le téléphone ne répond pas en Bluetooth"],
         ["Bluetooth", "Le téléphone ne répond pas en Bluetooth"],
         ["did not answer", "Le téléphone ne répond pas"],
         ["no phone", "Aucun téléphone appairé"]
@@ -117,6 +121,31 @@ Singleton {
     // An app of the phone in a window, or its whole screen for "".
     function openScreen(app: string): void {
         run("screen.open", app);
+    }
+
+    function press(player: var, command: string): void {
+        // Over Bluetooth only one player can be reached, so it has no key.
+        if (player?.key) run("player." + command, player.key);
+        else run("media." + command);
+    }
+
+    // Moves the phone's music here or back. Android pauses it when its way out disappears.
+    function moveSound(here: bool): void {
+        const playing = players.find(p => p.playing) ?? null;
+        soundMoving = true;
+        run(here ? "sound.here" : "sound.away", null, reason => {
+            root.soundMoving = false;
+            if (reason === "" && playing?.key) { resume.key = playing.key; resume.restart(); }
+        });
+    }
+    Timer {
+        id: resume
+        property string key: ""
+        interval: 1500
+        onTriggered: {
+            const player = root.players.find(p => p.key === key);
+            if (player && !player.playing) root.press(player, "play");
+        }
     }
 
     function pickFiles(): void {
@@ -176,7 +205,7 @@ Singleton {
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/my-phone.sock"
         connected: true
         parser: SplitParser { onRead: line => root.receive(line) }
-        onConnectedChanged: if (!connected) { root.topics = {}; root.waiting = {}; }
+        onConnectedChanged: if (!connected) { root.soundMoving = false; root.topics = {}; root.waiting = {}; }
     }
 
     // Starts the daemon when nobody answers. It is detached: restarting the shell must not cut the hotspot.
@@ -191,10 +220,11 @@ Singleton {
     }
     Timer { id: retry; interval: 700; onTriggered: if (!socket.connected) socket.connected = true }
 
-    // qs ipc call phone hotspot | status | open <tab>
+    // qs ipc call phone hotspot | status | open <tab> | sound <here>
     IpcHandler {
         target: "phone"
         function hotspot(): void { root.toggleHotspot(); }
+        function sound(here: bool): void { root.moveSound(here); }
         function open(tab: string): void { root.tab = tab; ShellState.panel = "phone"; }
         function status(): string { return JSON.stringify({ online: root.online, connected: root.connected, hotspot: root.hotspot }); }
     }

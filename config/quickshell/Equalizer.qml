@@ -7,8 +7,8 @@ Item {
 
     property int bars: 4
     property real barWidth: 3
-    property real level: Media.level
-    property bool running: Media.soundActive
+    property real level: Media.shownLevel
+    property bool running: Media.moving
 
     implicitWidth: bars * barWidth + (bars - 1) * 2
     implicitHeight: 14

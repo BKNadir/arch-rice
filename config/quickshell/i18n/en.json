@@ -848,5 +848,8 @@
   "Acceptez les autorisations demandées sur le téléphone.": "Accept the permissions requested on the phone.",
   "Bluetooth du téléphone": "Phone's Bluetooth",
   "À appairer aussi : c'est lui qui allume le partage de connexion.": "Pair it too: it is what turns the hotspot on.",
-  "%1 est appairé.": "%1 is paired."
+  "%1 est appairé.": "%1 is paired.",
+  "Téléphone ou son casque": "Phone or its headset",
+  "Ce PC": "This PC",
+  "Téléphone": "Phone"
 }
