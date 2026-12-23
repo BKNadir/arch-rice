@@ -203,7 +203,7 @@ impl Features {
             .with("contractVersion", CONTRACT)
     }
 
-    fn send(&self, route: &str, set: Set) -> Outcome<Set> {
+    pub fn send(&self, route: &str, set: Set) -> Outcome<Set> {
         self.link.reach()?;
         let message = Message::new(false, &[("_route", route)], self.signed(set).encode());
         let reply = self.link.request(message, PATIENCE)?;
@@ -672,6 +672,7 @@ impl Features {
                 };
                 self.send_files(&paths)?;
             }
+            "screen.try" => self.try_screen()?,
             "files.cancel" => self.lines.cancel(),
             "settings.set" => {
                 let name = given("name")?;

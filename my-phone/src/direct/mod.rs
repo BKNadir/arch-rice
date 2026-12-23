@@ -4,7 +4,7 @@
 //! A scenario (one transfer, one screen) gets a group of channels: always one for messages, and what the
 //! scenario needs besides.
 
-mod flow;
+pub mod flow;
 mod line;
 mod seal;
 
@@ -42,27 +42,37 @@ const BEHIND: u64 = 10;
 pub enum Kind {
     Messages,
     Streams,
+    /// The phone's picture.
+    Picture,
+    /// This computer's keys and pointer.
+    Input,
+    Sound,
 }
 
 impl Kind {
     fn from_wire(number: &str) -> Option<Self> {
         match number.trim() {
+            "1" => Some(Self::Picture),
+            "2" => Some(Self::Input),
+            "7" => Some(Self::Sound),
             "4" => Some(Self::Messages),
             "5" => Some(Self::Streams),
             _ => None,
         }
     }
 
-    /// The versions this side speaks, said first on each channel.
-    fn greeting(self) -> Vec<u8> {
+    /// The versions this side speaks, said first on the channel.
+    fn greeting(self) -> Option<Vec<u8>> {
         match self {
-            Self::Messages => frame(1, &[&1u32.to_le_bytes()]),
-            Self::Streams => frame(1, &[&2u32.to_le_bytes(), &3u32.to_le_bytes()]),
+            Self::Messages => Some(frame(1, &[&1u32.to_le_bytes()])),
+            Self::Streams => Some(frame(1, &[&2u32.to_le_bytes(), &3u32.to_le_bytes()])),
+            // The phone speaks first; what follows is for the one who uses the channel.
+            Self::Picture | Self::Input | Self::Sound => None,
         }
     }
 }
 
-fn frame(kind: u32, parts: &[&[u8]]) -> Vec<u8> {
+pub fn frame(kind: u32, parts: &[&[u8]]) -> Vec<u8> {
     let length = parts.iter().map(|part| part.len()).sum::<usize>() as u32;
     let mut out = kind.to_le_bytes().to_vec();
     out.extend_from_slice(&length.to_le_bytes());
@@ -89,6 +99,8 @@ pub enum Item {
     /// The phone's word on the group: how it went, and why.
     Answer(u64, u64),
     Ready(Kind),
+    /// Content of a channel this module does not read, with its step.
+    Raw(u8, Vec<u8>),
     /// A message and where it is for.
     Message(String, Vec<u8>),
     StreamStart(String),
@@ -98,8 +110,12 @@ pub enum Item {
     Closed,
 }
 
+/// What the phone says a channel is for.
+pub type Properties = HashMap<String, String>;
+
 struct Channel {
     kind: Kind,
+    properties: Properties,
     group: String,
     opened: bool,
     greeted: bool,
@@ -112,15 +128,20 @@ struct Channel {
 struct State {
     channels: HashMap<u32, Channel>,
     /// The groups, by the id this side gave them; the first channel's is empty.
-    groups: HashMap<String, Sender<Item>>,
+    groups: HashMap<String, Sender<(u32, Item)>>,
     /// Streams this side takes, and the pieces being put together.
     wanted: HashSet<String>,
     pieces: HashMap<String, Vec<u8>>,
     /// How far behind the phone's disk is, and streams it ended, by name.
     behind: HashMap<String, u64>,
     ended: HashMap<String, u32>,
+    /// The line of the phone's screen: whoever opened it gets all its channels.
+    whole: bool,
     over: bool,
 }
+
+/// Everything a group receives, with the channel it came on.
+pub type Items = Receiver<(u32, Item)>;
 
 pub struct Direct {
     line: Line,
@@ -216,19 +237,11 @@ fn address(answer: &Json) -> Outcome<(SocketAddr, [u8; 16], [u8; 14])> {
 }
 
 impl Direct {
-    /// Opens the line. `inbox` gets what the phone says about it through the relay.
-    pub fn open(link: &Link, phone: &str, own: &str, inbox: Receiver<proto::Message>) -> Outcome<Arc<Self>> {
-        link.reach()?;
-        let meeting = Meeting { link, phone, own, inbox };
-        let (place, key, salt) = meeting.agree()?;
-        let line = Line::connect(place, &key, &salt).inspect_err(|_| {
-            let sorry = proto::Message::default().text(1, "ConnectionOpenError").message(2, &trail());
-            let _ = meeting.send(false, 9, &sorry);
-        });
-        let (line, events) = line?;
+    fn start((place, key, salt): (SocketAddr, [u8; 16], [u8; 14]), whole: bool) -> Outcome<(Arc<Self>, Items)> {
+        let (line, events) = Line::connect(place, &key, &salt)?;
         trace(|| "direct line open".into());
-        let (host, ready) = mpsc::channel();
-        let state = State { groups: HashMap::from([(String::new(), host)]), ..State::default() };
+        let (host, items) = mpsc::channel();
+        let state = State { groups: HashMap::from([(String::new(), host)]), whole, ..State::default() };
         let direct = Arc::new(Self { line, state: Mutex::new(state), changed: Condvar::new() });
         let reader = Arc::downgrade(&direct);
         std::thread::spawn(move || {
@@ -239,10 +252,27 @@ impl Direct {
                 }
             }
         });
+        Ok((direct, items))
+    }
+
+    /// Opens the line the phone described in `answer`, for one user who gets everything.
+    pub fn open_whole(answer: &Json) -> Outcome<(Arc<Self>, Items)> {
+        Self::start(address(answer)?, true)
+    }
+
+    /// Opens the line. `inbox` gets what the phone says about it through the relay.
+    pub fn open(link: &Link, phone: &str, own: &str, inbox: Receiver<proto::Message>) -> Outcome<Arc<Self>> {
+        link.reach()?;
+        let meeting = Meeting { link, phone, own, inbox };
+        let line = Self::start(meeting.agree()?, false).inspect_err(|_| {
+            let sorry = proto::Message::default().text(1, "ConnectionOpenError").message(2, &trail());
+            let _ = meeting.send(false, 9, &sorry);
+        });
+        let (direct, ready) = line?;
         loop {
             match ready.recv_timeout(PATIENCE) {
-                Ok(Item::Ready(Kind::Messages)) => return Ok(direct),
-                Ok(Item::Closed) | Err(_) => return Err("the phone did not finish opening the direct line".into()),
+                Ok((_, Item::Ready(Kind::Messages))) => return Ok(direct),
+                Ok((_, Item::Closed)) | Err(_) => return Err("the phone did not finish opening the direct line".into()),
                 Ok(_) => {}
             }
         }
@@ -256,9 +286,9 @@ impl Direct {
         self.line.is_over()
     }
 
-    fn deliver(state: &State, group: &str, item: Item) {
+    fn deliver(state: &State, group: &str, id: u32, item: Item) {
         if let Some(group) = state.groups.get(group) {
-            let _ = group.send(item);
+            let _ = group.send((id, item));
         }
     }
 
@@ -269,30 +299,38 @@ impl Direct {
                 trace(|| format!("channel {id}: {name}"));
                 let mut parts = name.splitn(4, ',');
                 let kind = parts.nth(2).and_then(Kind::from_wire);
-                let properties: HashMap<&str, &str> =
-                    parts.next().unwrap_or_default().split('&').filter_map(|pair| pair.split_once('=')).collect();
-                let group = if properties.get("ScenarioId") == Some(&HOST) { "" } else { properties.get("ConsumerId").copied().unwrap_or("-") };
-                let Some(kind) = kind.filter(|_| state.groups.contains_key(group)) else {
+                let properties = parts.next().unwrap_or_default().split('&').filter_map(|pair| pair.split_once('='));
+                let properties: Properties = properties.map(|(name, value)| (name.to_owned(), value.to_owned())).collect();
+                let host = state.whole || properties.get("ScenarioId").is_some_and(|scenario| scenario == HOST);
+                let group = if host { String::new() } else { properties.get("ConsumerId").cloned().unwrap_or("-".into()) };
+                let Some(kind) = kind.filter(|_| state.groups.contains_key(&group)) else {
                     trace(|| format!("channel {id} is not for anything here"));
                     return Ok(());
                 };
-                let channel = Channel { kind, group: group.into(), opened: false, greeted: false, next_message: 0, partial: HashMap::new() };
+                let channel = Channel { kind, properties, group, opened: false, greeted: false, next_message: 0, partial: HashMap::new() };
                 state.channels.insert(id, channel);
                 self.line.open(id);
             }
             Event::Opened(id) => {
                 let Some(channel) = state.channels.get_mut(&id) else { return Ok(()) };
                 channel.opened = true;
-                let (kind, group, ready) = (channel.kind, channel.group.clone(), channel.greeted);
+                let greeting = channel.kind.greeting();
+                let (kind, group, ready) = (channel.kind, channel.group.clone(), channel.greeted || greeting.is_none());
                 if ready {
-                    Self::deliver(&state, &group, Item::Ready(kind));
+                    Self::deliver(&state, &group, id, Item::Ready(kind));
                 }
                 drop(state);
-                self.line.send(id, kind.greeting())?;
+                if let Some(greeting) = greeting {
+                    self.line.send(id, greeting)?;
+                }
             }
-            Event::Content(id, content) => {
+            Event::Content(id, step, content) => {
                 let Some(channel) = state.channels.get(&id) else { return Ok(()) };
                 let kind = channel.kind;
+                if kind.greeting().is_none() {
+                    Self::deliver(&state, &channel.group, id, Item::Raw(step, content));
+                    return Ok(());
+                }
                 let mut reader = Reader(&content);
                 let step = reader.u32()?;
                 let length = reader.size()?;
@@ -303,7 +341,7 @@ impl Direct {
                         let first = !std::mem::replace(&mut channel.greeted, true);
                         let (group, opened) = (channel.group.clone(), channel.opened);
                         if first && opened {
-                            Self::deliver(&state, &group, Item::Ready(kind));
+                            Self::deliver(&state, &group, id, Item::Ready(kind));
                         }
                     }
                     (Kind::Messages, 2) => self.message(state, id, body)?,
@@ -313,7 +351,7 @@ impl Direct {
             }
             Event::Closed(id) => {
                 if let Some(channel) = state.channels.remove(&id) {
-                    Self::deliver(&state, &channel.group, Item::Closed);
+                    Self::deliver(&state, &channel.group, id, Item::Closed);
                 }
                 self.changed.notify_all();
             }
@@ -321,7 +359,7 @@ impl Direct {
                 trace(|| format!("direct line over: {reason}"));
                 state.over = true;
                 for group in state.groups.values() {
-                    let _ = group.send(Item::Closed);
+                    let _ = group.send((0, Item::Closed));
                 }
                 self.changed.notify_all();
             }
@@ -358,9 +396,9 @@ impl Direct {
         if group.is_empty() && target.ends_with("/ProtoPeerPlatformChannelCreationResult") {
             let result = proto::Message::decode(&content)?;
             let group = result.get_text(6).unwrap_or_default();
-            Self::deliver(&state, &group, Item::Answer(result.get_number(3), result.get_number(5)));
+            Self::deliver(&state, &group, id, Item::Answer(result.get_number(3), result.get_number(5)));
         } else {
-            Self::deliver(&state, &group, Item::Message(target, content));
+            Self::deliver(&state, &group, id, Item::Message(target, content));
         }
         drop(state);
         Ok(())
@@ -385,7 +423,7 @@ impl Direct {
                 piece.extend_from_slice(part);
                 if piece.len() >= whole {
                     let piece = std::mem::take(piece);
-                    Self::deliver(&state, &group, Item::StreamPiece(name, piece));
+                    Self::deliver(&state, &group, id, Item::StreamPiece(name, piece));
                 }
             }
             3 => {
@@ -393,7 +431,7 @@ impl Direct {
                 let name = text(&mut reader)?;
                 state.ended.insert(name.clone(), how);
                 state.pieces.remove(&name);
-                Self::deliver(&state, &group, Item::StreamEnd(name, how));
+                Self::deliver(&state, &group, id, Item::StreamEnd(name, how));
                 self.changed.notify_all();
             }
             4 => {
@@ -401,7 +439,7 @@ impl Direct {
                 let name = text(&mut reader)?;
                 if state.wanted.remove(&name) {
                     state.pieces.insert(name.clone(), Vec::new());
-                    Self::deliver(&state, &group, Item::StreamStart(name));
+                    Self::deliver(&state, &group, id, Item::StreamStart(name));
                 } else {
                     drop(state);
                     self.end_stream(id, &name, end::UNWANTED)?;
@@ -418,11 +456,24 @@ impl Direct {
         Ok(())
     }
 
+    pub fn hang_up(&self) {
+        self.line.hang_up();
+    }
+
     fn end_stream(&self, channel: u32, name: &str, how: u32) -> Outcome {
         self.line.send(channel, frame(3, &[&how.to_le_bytes(), &(name.len() as u32).to_le_bytes(), name.as_bytes()]))
     }
 
-    fn send_message(&self, id: u32, target: &str, body: &[u8]) -> Outcome {
+    pub fn properties(&self, channel: u32) -> Properties {
+        self.state().channels.get(&channel).map(|channel| channel.properties.clone()).unwrap_or_default()
+    }
+
+    /// Sends on a channel this module does not read.
+    pub fn send_raw(&self, channel: u32, step: u8, content: Vec<u8>) -> Outcome {
+        self.line.send_step(channel, step, content)
+    }
+
+    pub fn send_message(&self, id: u32, target: &str, body: &[u8]) -> Outcome {
         let number = {
             let mut state = self.state();
             let channel = state.channels.get_mut(&id).ok_or("the phone closed the channel")?;
@@ -463,8 +514,8 @@ impl Direct {
         let (mut answered, mut missing) = (false, channels.to_vec());
         while !answered || !missing.is_empty() {
             match group.items.recv_timeout(until.saturating_duration_since(Instant::now())) {
-                Ok(Item::Answer(1, _)) => answered = true,
-                Ok(Item::Answer(_, why)) => {
+                Ok((_, Item::Answer(1, _))) => answered = true,
+                Ok((_, Item::Answer(_, why))) => {
                     return Err(match why {
                         2 => "the phone lacks the permission".into(),
                         4 => "the phone refuses to use its mobile data".into(),
@@ -472,9 +523,9 @@ impl Direct {
                         _ => format!("the phone refused (reason {why})").into(),
                     });
                 }
-                Ok(Item::Ready(kind)) => missing.retain(|channel| *channel != kind),
-                Ok(Item::Closed) => return Err("the phone closed the direct line".into()),
-                Ok(item) => group.early.push_back(item),
+                Ok((_, Item::Ready(kind))) => missing.retain(|channel| *channel != kind),
+                Ok((_, Item::Closed)) => return Err("the phone closed the direct line".into()),
+                Ok((_, item)) => group.early.push_back(item),
                 Err(_) => return Err("the phone did not open its channels in time".into()),
             }
         }
@@ -488,7 +539,7 @@ pub struct Group {
     id: String,
     /// What the messages' targets start with.
     target: String,
-    items: Receiver<Item>,
+    items: Items,
     early: VecDeque<Item>,
 }
 
@@ -505,7 +556,7 @@ impl Group {
             return Some(item);
         }
         match self.items.recv_timeout(patience) {
-            Ok(item) => Some(item),
+            Ok((_, item)) => Some(item),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => Some(Item::Closed),
         }

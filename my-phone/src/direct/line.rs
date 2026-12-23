@@ -17,6 +17,8 @@ use crate::Outcome;
 
 /// Kinds of packets.
 pub const CONTENT: u8 = 0x23;
+/// Sound channels tell their steps by the packet's kind.
+const CONTENT_END: u8 = CONTENT + 5;
 const CONTROL: u8 = 0x61;
 const GREETING: u8 = 0x64;
 const ALIVE: u8 = 0x65;
@@ -43,14 +45,15 @@ pub enum Event {
     Created(u32, String),
     /// Both sides opened it.
     Opened(u32),
-    Content(u32, Vec<u8>),
+    /// With the step its packet kind names, 0 for the channels that say it inside.
+    Content(u32, u8, Vec<u8>),
     Closed(u32),
     /// The line is gone.
     Ended(String),
 }
 
 enum Outgoing {
-    Content(Vec<u8>),
+    Content(u8, Vec<u8>),
     Control(u32),
 }
 
@@ -104,6 +107,10 @@ impl Line {
 
     /// Queues content; waits while too much is waiting already.
     pub fn send(&self, channel: u32, content: Vec<u8>) -> Outcome {
+        self.send_step(channel, 0, content)
+    }
+
+    pub fn send_step(&self, channel: u32, step: u8, content: Vec<u8>) -> Outcome {
         let mut waiting = self.waiting();
         while waiting.content.len() >= WAITING && !waiting.over {
             waiting = self.waiting.1.wait(waiting).unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -111,7 +118,7 @@ impl Line {
         if waiting.over {
             return Err("the direct line is closed".into());
         }
-        waiting.content.push_back((channel, Outgoing::Content(content)));
+        waiting.content.push_back((channel, Outgoing::Content(step, content)));
         drop(waiting);
         self.wake();
         Ok(())
@@ -486,10 +493,10 @@ impl Carrier {
         let Some(content) = content else { return Ok(()) };
         let result = match packet.kind {
             CONTROL => self.controlled(packet.channel, content),
-            CONTENT => match self.channels.get_mut(&packet.channel) {
+            CONTENT..CONTENT_END => match self.channels.get_mut(&packet.channel) {
                 Some(channel) => channel.take(packet.sequence, content).map(|bodies| {
                     for body in bodies {
-                        let _ = self.events.send(Event::Content(packet.channel, body));
+                        let _ = self.events.send(Event::Content(packet.channel, packet.kind - CONTENT, body));
                     }
                 }),
                 None => Ok(()),
@@ -573,8 +580,8 @@ impl Carrier {
             self.waiting.1.notify_all();
             // What is for a channel closed meanwhile has nowhere to go.
             let Some(channel) = self.channels.get_mut(&id) else { continue };
-            let content = match outgoing {
-                Outgoing::Content(content) => content,
+            let (step, content) = match outgoing {
+                Outgoing::Content(step, content) => (step, content),
                 Outgoing::Control(control) => {
                     let mut body = control.to_le_bytes().to_vec();
                     body.extend_from_slice(&0u32.to_le_bytes());
@@ -593,7 +600,7 @@ impl Carrier {
             let (sequence, order) = channel.order();
             let mut body = order.to_vec();
             body.extend_from_slice(&content);
-            return Some(Packet { kind: CONTENT, channel: id, sequence, body });
+            return Some(Packet { kind: CONTENT + step, channel: id, sequence, body });
         }
     }
 

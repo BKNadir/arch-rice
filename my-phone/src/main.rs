@@ -22,6 +22,7 @@ mod pipe;
 mod proto;
 mod relay;
 mod rfcomm;
+mod screen;
 mod settings;
 mod socket;
 mod tables;
