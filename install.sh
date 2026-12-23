@@ -57,6 +57,14 @@ install_links() {
         printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' > "$HOME/.config/kde-mimeapps.list"
     grep -qs '^\[Module-gtkconfig\]' "$HOME/.config/kded5rc" ||      # KDE 6 still reads this name
         printf '[Module-gtkconfig]\nautoload=false\n' >> "$HOME/.config/kded5rc"
+    # KDE writes its icons, cursor and buttons in the GNOME settings: give it its own database
+    mkdir -p "$HOME/.config/arch-rice" "$HOME/.config/plasma-workspace/env" "$HOME/.config/plasma-workspace/shutdown"
+    printf 'user-db:kde\nuser-db:user\n' > "$HOME/.config/arch-rice/dconf-kde.profile"
+    printf 'export DCONF_PROFILE="$HOME/.config/arch-rice/dconf-kde.profile"\n' \
+        > "$HOME/.config/plasma-workspace/env/arch-rice-dconf.sh"
+    printf '#!/bin/sh\n# Keep the KDE database out of a session opened right after\nsystemctl --user unset-environment DCONF_PROFILE\n' \
+        > "$HOME/.config/plasma-workspace/shutdown/arch-rice-dconf.sh"
+    chmod +x "$HOME/.config/plasma-workspace/shutdown/arch-rice-dconf.sh"
 }
 
 install_packages() {
