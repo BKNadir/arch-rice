@@ -190,8 +190,15 @@ Singleton {
 
     function toggleRinging(): void {
         const on = !ringing;
-        run("phone.ring", on, reason => { if (reason === "") root.ringing = on; });
+        const ring = () => run("phone.ring", on, reason => {
+            if (reason === "") root.ringing = on;
+            // Its sound comes back here once it is quiet.
+            if (!root.ringing) run("sound.back");
+        });
+        if (on && connected) run("sound.hush", null, ring); else ring();
     }
+    // Stopped on the phone itself, nobody tells: it is not left waiting for ever.
+    Timer { running: root.ringing; interval: 120000; onTriggered: root.toggleRinging() }
 
     // The same number, written the national or the international way.
     function sameNumber(a: string, b: string): bool {

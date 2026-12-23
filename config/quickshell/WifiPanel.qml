@@ -26,6 +26,9 @@ Column {
         entId.text = "";
         entPass.text = "";
         entPass.pinnedReveal = false;
+        entCert.text = "";
+        entKey.text = "";
+        root.method = root.methods[0] ?? "";
     }
     onPskOpenChanged: { if (root.pskOpen) psk.forceActiveFocus(); }
     onEntOpenChanged: { if (root.entOpen) entId.input.forceActiveFocus(); }
@@ -40,79 +43,58 @@ Column {
     function secured(n): bool {
         return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Unknown;
     }
-    function enterprise(n): bool {
-        return n !== null && n !== undefined
-            && (n.security === WifiSecurityType.Wpa2Eap || n.security === WifiSecurityType.WpaEap);
+    // What the network asks for, in the words of bin/qs-wifi.
+    function kindOf(n): string {
+        switch (n?.security) {
+        case WifiSecurityType.Open:
+        case WifiSecurityType.Unknown:
+        case undefined: return "open";
+        case WifiSecurityType.Owe: return "owe";
+        case WifiSecurityType.StaticWep: return "wep";
+        case WifiSecurityType.Leap: return "leap";
+        case WifiSecurityType.DynamicWep: return "dynwep";
+        case WifiSecurityType.WpaEap:
+        case WifiSecurityType.Wpa2Eap: return "eap";
+        case WifiSecurityType.Wpa3SuiteB192: return "eap192";
+        default: return "psk";
+        }
     }
+    // It wants a user name too, not only a password.
+    function enterprise(n): bool {
+        return ["leap", "dynwep", "eap", "eap192"].includes(root.kindOf(n));
+    }
+    // Ways of signing in to an 802.1X network; the strictest one only takes certificates.
+    readonly property var methods: ({
+        eap: ["peap", "ttls", "ttls-pap", "pwd", "tls"], dynwep: ["peap", "ttls", "ttls-pap", "tls"], eap192: ["tls"]
+    })[root.kindOf(root.pending)] ?? []
+    property string method: ""
 
-    // WPA2/WPA 802.1X (govroam, eduroam…): create the NetworkManager profile
-    // (PEAP + MSCHAPv2, system CA certificates) and activate it.
-    function connectEnterprise(n): void {
+    // Every way of joining goes through bin/qs-wifi: it makes the NetworkManager profile that fits.
+    function join(n, kind: string, more: var): void {
         if (root.entBusy || n === null) return;
-        const user = entId.text.trim();
-        const pass = entPass.text;
-        if (user === "" || pass === "") return;
         root.error = "";
         root.entBusy = true;
-        const iface = root.wifiDev ? root.wifiDev.name : "";
-        const script =
-            'add() {\n' +
-            '  nmcli connection add type wifi con-name "$1" ifname "$2" ssid "$1" ' +
-            'wifi-sec.key-mgmt wpa-eap 802-1x.eap peap 802-1x.phase2-auth mschapv2 ' +
-            '802-1x.identity "$3" 802-1x.password "$4" 802-1x.system-ca-certs "$5" ' +
-            'connection.autoconnect yes >/dev/null 2>&1\n' +
-            '}\n' +
-            'cert_error() {\n' +
-            '  journalctl -b -u wpa_supplicant --since "$SINCE" --no-pager 2>/dev/null ' +
-            '| grep -qiE "certificate verification failed|unable to get local issuer certificate|EAP-TLS-CERT-ERROR|unknown CA|certificate verify failed"\n' +
-            '}\n' +
-            'SINCE=$(date "+%Y-%m-%d %H:%M:%S")\n' +
-            'nmcli connection delete id "$1" >/dev/null 2>&1 || true\n' +
-            'add "$1" "$2" "$3" "$4" yes || exit 1\n' +
-            'nmcli -w 40 connection up id "$1" >/dev/null 2>&1 &\n' +
-            'UPID=$!\n' +
-            'CERT=0\n' +
-            'I=0\n' +
-            'while kill -0 "$UPID" 2>/dev/null && [ "$I" -lt 120 ]; do\n' +
-            '  sleep 0.25; I=$((I + 1))\n' +
-            '  if cert_error; then CERT=1; kill "$UPID" 2>/dev/null; wait "$UPID" 2>/dev/null; break; fi\n' +
-            'done\n' +
-            'if [ "$CERT" = 0 ]; then\n' +
-            '  wait "$UPID"; CODE=$?\n' +
-            '  if [ "$CODE" = 0 ]; then exit 0; fi\n' +
-            '  cert_error && CERT=1\n' +
-            'fi\n' +
-            'if [ "$CERT" = 0 ]; then\n' +
-            '  nmcli connection delete id "$1" >/dev/null 2>&1\n' +
-            '  echo AUTH_FAIL; exit 1\n' +
-            'fi\n' +
-            // Certificate signed by a private authority (e.g. govroam/fedris):
-            // retry once without CA validation (PEAP tunnel still encrypts the password).
-            'nmcli connection delete id "$1" >/dev/null 2>&1\n' +
-            'add "$1" "$2" "$3" "$4" no || exit 1\n' +
-            'if nmcli -w 40 connection up id "$1" >/dev/null 2>&1; then echo CERT_FALLBACK; exit 0; fi\n' +
-            'nmcli connection delete id "$1" >/dev/null 2>&1\n' +
-            'echo AUTH_FAIL; exit 1';
-        entConn.run(["sh", "-c", script, "sh", n.name, iface, user, pass]);
+        joinCmd.run([Quickshell.env("HOME") + "/.local/bin/qs-wifi", "connect"],
+            JSON.stringify(Object.assign({ ssid: n.name, iface: root.wifiDev?.name ?? "", kind: kind }, more)) + "\n");
+    }
+    function joinWithAccount(): void {
+        const tls = root.method === "tls";
+        if (entId.text.trim() === "" || (tls ? entCert.text === "" : entPass.text === "")) return;
+        root.join(root.pending, root.kindOf(root.pending), {
+            user: entId.text.trim(), password: entPass.text, method: root.method,
+            cert: entCert.text.trim(), key: entKey.text.trim()
+        });
     }
 
     Cmd {
-        id: entConn
+        id: joinCmd
         onDone: (out, code) => {
             root.entBusy = false;
             if (code === 0) {
-                root.error = "";
-                entPass.text = "";
-                entPass.pinnedReveal = false;
                 root.pending = null;
+                root.error = "";
             } else {
-                const msg = out + "\n" + entConn.err;
-                if (msg.includes("AUTH_FAIL") || msg.toLowerCase().includes("secrets")
-                    || msg.toLowerCase().includes("password") || msg.toLowerCase().includes("authentication")
-                    || msg.toLowerCase().includes("802-1x") || msg.toLowerCase().includes("supplicant"))
-                    root.error = I18n.t("ERR_PWD_WRONG");
-                else
-                    root.error = I18n.t("ERR_CONNECTION");
+                root.error = joinCmd.err.includes("AUTH_FAIL") ? I18n.t("ERR_PWD_WRONG") : I18n.t("ERR_CONNECTION");
             }
         }
     }
@@ -326,7 +308,7 @@ Column {
             ? I18n.t("CONNECTED") + (root.ipsFor(root.wifiDev?.name ?? "") !== ""
                 ? " · " + root.ipsFor(root.wifiDev?.name ?? "") : "")
             : n.known ? I18n.t("SAVED")
-            : root.enterprise(n) ? "802.1X"
+            : root.kindOf(n) === "leap" ? "LEAP" : root.enterprise(n) ? "802.1X"
             : root.secured(n) ? I18n.t("SECURED") : I18n.t("OPEN");
         const t = root.wifiTypeFor(n.name);
         return base + (t !== "" ? " · " + t : "");
@@ -355,9 +337,15 @@ Column {
         error = "";
         if (n.connected) {
             n.disconnect();
-        } else if (n.known || !secured(n)) {
+        } else if (n.known && kindOf(n) === "psk") {
+            pending = n;
+            join(n, "known");       // its protection may have changed since it was saved
+        } else if (n.known || kindOf(n) === "open") {
             pending = n;
             n.connect();
+        } else if (kindOf(n) === "owe") {
+            pending = n;
+            join(n, "owe");
         } else {
             pending = (pending === n) ? null : n;
         }
@@ -415,7 +403,7 @@ Column {
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
-            onAccepted: if (text !== "" && root.pending) { root.error = ""; root.pending.connectWithPsk(text); }
+            onAccepted: if (text !== "") root.join(root.pending, root.kindOf(root.pending), { password: text })
             Keys.onEscapePressed: root.pending = null
 
             Text {
@@ -428,7 +416,7 @@ Column {
         }
     }
 
-    // WPA2-Enterprise (802.1X) : identifiant + mot de passe
+    // 802.1X and LEAP: a user name with a password or a certificate
     Rectangle {
         visible: root.entOpen
         width: parent.width
@@ -452,7 +440,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - cancel.width - 8
                     elide: Text.ElideRight
-                    text: (root.pending ? root.pending.name : "") + " · 802.1X"
+                    text: (root.pending?.name ?? "") + (root.methods.length > 0 ? " · 802.1X" : " · LEAP")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize
@@ -477,10 +465,39 @@ Column {
                 }
             }
 
+            Flow {
+                visible: root.methods.length > 1
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: root.methods
+                    delegate: BandChip {
+                        required property string modelData
+                        label: modelData.toUpperCase().replace("-", " · ")
+                        selected: root.method === modelData
+                        onClicked: root.method = modelData
+                    }
+                }
+            }
+
             CcField {
                 id: entId
                 width: parent.width
                 placeholder: I18n.t("USERNAME")
+                onAccepted: (root.method === "tls" ? entCert : entPass).input.forceActiveFocus()
+            }
+            CcField {
+                id: entCert
+                visible: root.method === "tls"
+                width: parent.width
+                placeholder: I18n.t("WIFI_CLIENT_CERT")
+                onAccepted: entKey.input.forceActiveFocus()
+            }
+            CcField {
+                id: entKey
+                visible: root.method === "tls"
+                width: parent.width
+                placeholder: I18n.t("WIFI_CLIENT_KEY")
                 onAccepted: entPass.input.forceActiveFocus()
             }
             CcField {
@@ -489,7 +506,7 @@ Column {
                 password: true
                 revealable: true
                 placeholder: I18n.t("PWD")
-                onAccepted: root.connectEnterprise(root.pending)
+                onAccepted: root.joinWithAccount()
             }
             Rectangle {
                 width: parent.width
@@ -510,7 +527,7 @@ Column {
                     anchors.fill: parent
                     enabled: !root.entBusy
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.connectEnterprise(root.pending)
+                    onClicked: root.joinWithAccount()
                 }
             }
             Text {
@@ -591,7 +608,7 @@ Column {
                 subtitle: root.networkSubtitle(entry.modelData)
                 trailing: entry.modelData.connected ? "󰄬" : root.secured(entry.modelData) ? "󰌾" : ""
                 active: entry.modelData.connected
-                busy: entry.modelData.stateChanging
+                busy: entry.modelData.stateChanging || (root.entBusy && root.pending === entry.modelData)
                 removable: entry.modelData.known
                 onRemoveRequested: {
                     const net = entry.modelData;

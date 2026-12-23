@@ -961,6 +961,8 @@
   "WARM_FILTER": "مرشّح دافئ",
   "WELCOME": "مرحباً",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "ملف الشهادة (.p12 أو .pem)",
+  "WIFI_CLIENT_KEY": "ملف المفتاح الخاص، إذا كان منفصلاً",
   "WIFI_DISABLED": "Wi-Fi معطّل",
   "WIFI_FORGET_ASK": "نسيان هذه الشبكة؟",
   "WIFI_FORGET_X_HINT": "سيُحذف «%1» وكلمة سره من هذا الحاسوب.",

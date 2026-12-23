@@ -30,7 +30,7 @@ Item {
         id: scrim
         anchors.fill: parent
         radius: Theme.radiusLg
-        color: Qt.rgba(0, 0, 0, 0.45)
+        color: Qt.rgba(0, 0, 0, 0.6)
         opacity: root.req ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; onClicked: root.cancel() }
@@ -38,7 +38,9 @@ Item {
 
     Glass {
         id: box
-        strong: true
+        // Glass over glass cannot be read: this one is solid, whatever the transparency chosen.
+        color: Theme.oled ? "#0b0b10" : "#1b1c28"
+        border.color: Theme.borderHi
         anchors.centerIn: parent
         width: parent.width - 40
         height: col.implicitHeight + 36
@@ -62,6 +64,7 @@ Item {
             spacing: 10
 
             Row {
+                width: parent.width
                 spacing: 10
                 Rectangle {
                     width: 30; height: 30; radius: 15
@@ -76,6 +79,8 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 40
+                    wrapMode: Text.Wrap
                     text: root.shownReq?.title ?? ""
                     color: Theme.fg
                     font.family: Theme.font
@@ -85,7 +90,10 @@ Item {
             }
             Text {
                 width: parent.width
-                wrapMode: Text.WordWrap
+                visible: text !== ""
+                wrapMode: Text.Wrap     // file names have no space to break at
+                maximumLineCount: 6
+                elide: Text.ElideRight
                 text: root.shownReq?.text ?? ""
                 color: Theme.fgDim
                 font.family: Theme.font

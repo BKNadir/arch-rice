@@ -961,6 +961,8 @@
   "WARM_FILTER": "Bộ lọc ấm",
   "WELCOME": "Chào mừng",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Tệp chứng chỉ (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Tệp khóa riêng, nếu tách riêng",
   "WIFI_DISABLED": "Wi-Fi đã tắt",
   "WIFI_FORGET_ASK": "Quên mạng này?",
   "WIFI_FORGET_X_HINT": "« %1 » và mật khẩu của nó sẽ bị xóa khỏi máy này.",

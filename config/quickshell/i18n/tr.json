@@ -961,6 +961,8 @@
   "WARM_FILTER": "Sıcak filtre",
   "WELCOME": "Hoş geldin",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Sertifika dosyası (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Özel anahtar dosyası, ayrıysa",
   "WIFI_DISABLED": "Wi-Fi kapalı",
   "WIFI_FORGET_ASK": "Bu ağ unutulsun mu?",
   "WIFI_FORGET_X_HINT": "« %1 » ve parolası bu bilgisayardan silinecek.",

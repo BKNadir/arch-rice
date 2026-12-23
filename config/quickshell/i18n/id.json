@@ -961,6 +961,8 @@
   "WARM_FILTER": "Filter hangat",
   "WELCOME": "Selamat datang",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Berkas sertifikat (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Berkas kunci privat, jika terpisah",
   "WIFI_DISABLED": "Wi-Fi dimatikan",
   "WIFI_FORGET_ASK": "Lupakan jaringan ini?",
   "WIFI_FORGET_X_HINT": "«%1» dan kata sandinya akan dihapus dari PC ini.",

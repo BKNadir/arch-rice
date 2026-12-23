@@ -961,6 +961,8 @@
   "WARM_FILTER": "מסנן חם",
   "WELCOME": "ברוך הבא",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "קובץ אישור (‎.p12, ‎.pem)",
+  "WIFI_CLIENT_KEY": "קובץ מפתח פרטי, אם הוא נפרד",
   "WIFI_DISABLED": "Wi-Fi כבוי",
   "WIFI_FORGET_ASK": "לשכוח רשת זו?",
   "WIFI_FORGET_X_HINT": "«%1» והסיסמה שלו יימחקו מהמחשב הזה.",

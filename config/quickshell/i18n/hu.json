@@ -961,6 +961,8 @@
   "WARM_FILTER": "Meleg szűrő",
   "WELCOME": "Üdvözöljük",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Tanúsítványfájl (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Privát kulcs fájlja, ha külön van",
   "WIFI_DISABLED": "Wi-Fi kikapcsolva",
   "WIFI_FORGET_ASK": "Elfelejti ezt a hálózatot?",
   "WIFI_FORGET_X_HINT": "« %1 » és a jelszava a gépről fog törlődni.",

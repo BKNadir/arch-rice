@@ -961,6 +961,8 @@
   "WARM_FILTER": "Filtro quente",
   "WELCOME": "Bem-vindo",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Ficheiro do certificado (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Ficheiro da chave privada, se separado",
   "WIFI_DISABLED": "Wi-Fi desativado",
   "WIFI_FORGET_ASK": "Esquecer esta rede?",
   "WIFI_FORGET_X_HINT": "«%1» e a palavra-passe serão removidos deste PC.",

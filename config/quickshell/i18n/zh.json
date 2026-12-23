@@ -961,6 +961,8 @@
   "WARM_FILTER": "暖色滤镜",
   "WELCOME": "欢迎",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "证书文件 (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "私钥文件（如果单独存放）",
   "WIFI_DISABLED": "Wi-Fi 已关闭",
   "WIFI_FORGET_ASK": "取消记住此网络？",
   "WIFI_FORGET_X_HINT": "« %1 » 及其密码将从这台电脑中删除。",

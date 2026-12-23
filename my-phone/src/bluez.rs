@@ -48,6 +48,8 @@ pub struct Phone {
     heard_here: AtomicBool,
     /// The user has connected or disconnected something: the daemon no longer does it by itself.
     chosen: AtomicBool,
+    /// The way for the phone's music was cut while it rings.
+    hushed: AtomicBool,
     /// Takes what plays, for its cover, when it changes.
     songs: Mutex<(Sender<Song>, Song)>,
 }
@@ -132,7 +134,7 @@ impl Phone {
         let (sender, songs) = std::sync::mpsc::channel();
         let (follower, folder) = (hub.clone(), crate::features::cache_folder()?.join("artwork"));
         std::thread::spawn(move || covers::follow(&songs, &follower, &folder));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -250,17 +252,31 @@ impl Phone {
         if joined.as_ref().is_some_and(|active| wifi.is_active(active)) {
             return Ok(());
         }
-        let join = || -> Outcome<String> {
-            self.hotspot_state("asking", None);
-            // The phone refuses to start a hotspot that is on already; it is joined as it is.
+        // The phone refuses to start a hotspot that is on already, without telling its password: it is joined as it is,
+        // with what was kept from last time or with what the user typed once for the network named after the phone.
+        let join_known = || -> Option<String> {
             if let Some(network) = Network::remembered().filter(|network| wifi.is_near(&network.name)) {
                 self.hotspot_state("joining", None);
                 if let Ok(active) = wifi.join(&network, JOIN) {
-                    return Ok(active);
+                    return Some(active);
                 }
-                self.hotspot_state("asking", None);
             }
-            let network = hotspot::turn_on(&Identity::load()?, phone)?;
+            let name = self.hub.get("phone")["name"].as_str()?.to_owned();
+            let network = wifi.is_near(&name).then(|| wifi.saved(&name))??;
+            self.hotspot_state("joining", None);
+            wifi.join(&network, JOIN).inspect_err(|e| eprintln!("my-phone: the saved network was not joined: {e}")).ok()
+        };
+        let join = || -> Outcome<String> {
+            self.hotspot_state("asking", None);
+            if let Some(active) = join_known() {
+                return Ok(active);
+            }
+            self.hotspot_state("asking", None);
+            let network = match hotspot::turn_on(&Identity::load()?, phone) {
+                Ok(network) => network,
+                // It may have started all the same, or a moment ago.
+                Err(e) => return join_known().ok_or(e),
+            };
             if let Err(e) = network.remember() {
                 eprintln!("my-phone: the phone's network was not saved: {e}");
             }
@@ -326,6 +342,33 @@ impl Phone {
         match name {
             "hotspot.on" => return self.hotspot_on(phone),
             "hotspot.off" => return self.hotspot_off(),
+            _ => {}
+        }
+        match name {
+            // A phone that rings to be found must be heard itself, not through this computer.
+            "sound.hush" => {
+                if way_here(&objects, phone).is_some() {
+                    Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?;
+                    self.hushed.store(true, Ordering::Relaxed);
+                }
+                return Ok(());
+            }
+            "sound.back" => {
+                if self.hushed.swap(false, Ordering::Relaxed) {
+                    let device = Proxy::new(&self.bus, BLUEZ, phone.clone(), DEVICE)?;
+                    // Refused for a few seconds after a cut.
+                    std::thread::spawn(move || {
+                        for _ in 0..ATTEMPTS {
+                            match device.call_method("ConnectProfile", &(MUSIC_SERVICE,)) {
+                                Ok(_) => return,
+                                Err(e) => eprintln!("my-phone: the phone's sound does not come back yet: {e}"),
+                            }
+                            std::thread::sleep(Duration::from_secs(2));
+                        }
+                    });
+                }
+                return Ok(());
+            }
             _ => {}
         }
         self.chosen.store(true, Ordering::Relaxed);

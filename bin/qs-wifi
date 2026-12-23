@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Wi-Fi helper for the Wi-Fi menu (WifiPanel.qml).
+
+  qs-wifi connect    join a network described by one line of JSON on stdin
+                     (stdin, so that passwords never show up in the process list)
+
+  {"ssid", "iface", "kind", "user", "password", "method", "cert", "key"}
+
+kind:  known    saved already; follows the network when it moved between WPA2 and WPA3
+       open, owe (encrypted without a password), psk (WPA, WPA2, WPA3), wep, leap,
+       eap (WPA/WPA2/WPA3 802.1X), eap192 (WPA3 with 192 bits), dynwep (802.1X with WEP keys)
+method (802.1X): peap, ttls, ttls-pap, pwd, tls
+
+Errors go to stderr with exit code 1; AUTH_FAIL means that the password or the certificate was refused.
+A profile created for a connection that failed is removed.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import uuid
+
+import gi
+gi.require_version("NM", "1.0")
+from gi.repository import GLib, NM  # noqa: E402
+
+TIMEOUT = 45
+FLAGS = getattr(NM, "80211ApSecurityFlags")
+CERT_ERROR = re.compile("certificate verification failed|unable to get local issuer certificate"
+                        "|EAP-TLS-CERT-ERROR|unknown CA|certificate verify failed", re.I)
+# What the device says when the access point or its server refuses us.
+REFUSED = (NM.DeviceStateReason.NO_SECRETS, NM.DeviceStateReason.SUPPLICANT_DISCONNECT,
+           NM.DeviceStateReason.SUPPLICANT_FAILED, NM.DeviceStateReason.SUPPLICANT_TIMEOUT)
+
+
+class WifiError(Exception):
+    pass
+
+
+class AuthError(WifiError):
+    pass
+
+
+class CertError(WifiError):
+    pass
+
+
+def wait(start, finish):
+    """Run one asynchronous libnm call and return its result."""
+    loop = GLib.MainLoop()
+    box = {}
+
+    def done(source, result, *_):
+        try:
+            box["value"] = finish(source, result)
+        except GLib.Error as e:
+            box["error"] = e.message
+        loop.quit()
+
+    start(done)
+    loop.run()
+    if "error" in box:
+        raise WifiError(box["error"])
+    return box["value"]
+
+
+def protection(flags):
+    """key-mgmt of a password network: WPA3 only when nothing older is taken."""
+    return "sae" if flags & FLAGS.KEY_MGMT_SAE and not flags & FLAGS.KEY_MGMT_PSK else "wpa-psk"
+
+
+def flags_of(device, ssid):
+    flags = 0
+    for point in device.get_access_points():
+        name = point.get_ssid()
+        if name and name.get_data() == ssid.encode():
+            flags |= int(point.get_rsn_flags()) | int(point.get_wpa_flags())
+    return flags
+
+
+def security(kind, password, user, flags, shared=False):
+    """The Wi-Fi part of the protection, None for an open network."""
+    if kind == "open":
+        return None
+    s = NM.SettingWirelessSecurity.new()
+    if kind == "owe":
+        s.props.key_mgmt = "owe"
+    elif kind == "psk":
+        s.props.key_mgmt = protection(flags)
+        s.props.psk = password
+    elif kind == "wep":
+        s.props.key_mgmt = "none"
+        s.props.auth_alg = "shared" if shared else "open"
+        plain = len(password) in (5, 13) or re.fullmatch("[0-9a-fA-F]{10}|[0-9a-fA-F]{26}", password)
+        s.props.wep_key_type = NM.WepKeyType.KEY if plain else NM.WepKeyType.PASSPHRASE
+        s.set_wep_key(0, password)
+    elif kind == "leap":
+        s.props.key_mgmt = "ieee8021x"
+        s.props.auth_alg = "leap"
+        s.props.leap_username = user
+        s.props.leap_password = password
+    elif kind in ("eap", "eap192", "dynwep"):
+        s.props.key_mgmt = {"eap": "wpa-eap", "eap192": "wpa-eap-suite-b-192", "dynwep": "ieee8021x"}[kind]
+    else:
+        raise WifiError(f"unknown protection: {kind}")
+    return s
+
+
+def enterprise(data, verify):
+    """The 802.1X part: who signs in, and how."""
+    method = data.get("method") or "peap"
+    s = NM.Setting8021x.new()
+    s.add_eap_method(method.split("-")[0])
+    s.props.identity = data["user"]
+    s.props.system_ca_certs = verify and method != "pwd"
+    if method == "tls":
+        cert = os.path.expanduser(data.get("cert") or "")
+        key = os.path.expanduser(data.get("key") or "") or cert
+        if not os.path.isfile(cert) or not os.path.isfile(key):
+            raise WifiError("the certificate file is missing")
+        try:
+            # A .p12 file, or a .pem with both, holds the key too.
+            unknown = NM.Setting8021xCKFormat.UNKNOWN
+            s.set_client_cert(cert, NM.Setting8021xCKScheme.PATH, unknown)
+            s.set_private_key(key, data["password"], NM.Setting8021xCKScheme.PATH, unknown)
+        except GLib.Error as e:
+            raise AuthError(e.message)
+    else:
+        s.props.password = data["password"]
+        if method != "pwd":
+            s.props.phase2_auth = "pap" if method == "ttls-pap" else "mschapv2"
+    return s
+
+
+def profile(data, flags, verify=True, shared=False):
+    con = NM.SimpleConnection.new()
+    s = NM.SettingConnection.new()
+    s.props.id = data["ssid"]
+    s.props.uuid = str(uuid.uuid4())
+    s.props.type = "802-11-wireless"
+    con.add_setting(s)
+    w = NM.SettingWireless.new()
+    w.props.ssid = GLib.Bytes.new(data["ssid"].encode())
+    con.add_setting(w)
+    protected = security(data["kind"], data["password"], data["user"], flags, shared)
+    if protected:
+        con.add_setting(protected)
+    if data["kind"] in ("eap", "eap192", "dynwep"):
+        con.add_setting(enterprise(data, verify))
+    try:
+        con.verify()
+        con.verify_secrets()
+    except GLib.Error as e:
+        raise AuthError(e.message)   # a password too short, for instance
+    return con
+
+
+def cert_refused(since):
+    log = subprocess.run(["journalctl", "-b", "-u", "wpa_supplicant", "--since", f"@{since}", "--no-pager"],
+                         capture_output=True, text=True).stdout
+    return bool(CERT_ERROR.search(log))
+
+
+def settle(device, active, since):
+    """Wait until the connection is up. `since`: also watch for a refused certificate."""
+    loop = GLib.MainLoop()
+    end = time.time() + TIMEOUT
+    out = {}
+    state = NM.ActiveConnectionState
+
+    def look():
+        now = active.get_state()
+        if now == state.ACTIVATED:
+            out["ok"] = True
+        elif now == state.DEACTIVATED:
+            out["error"] = WifiError("the network did not accept the connection")
+        elif since and cert_refused(since):
+            out["error"] = CertError("the server's certificate is not known")
+        elif time.time() > end:
+            out["error"] = WifiError("the network did not answer")
+        if out:
+            loop.quit()
+        return not out
+
+    def changed(_device, _new, _old, reason):
+        if reason in [int(r) for r in REFUSED]:
+            out["refused"] = True
+
+    watch = device.connect("state-changed", changed)
+    if look():
+        GLib.timeout_add(300, look)
+        loop.run()
+    device.handler_disconnect(watch)
+    if out.get("ok"):
+        return
+    if since and cert_refused(since):
+        raise CertError("the server's certificate is not known")
+    if out.get("refused") or active.get_state_reason() in (NM.ActiveConnectionStateReason.NO_SECRETS,
+                                                           NM.ActiveConnectionStateReason.LOGIN_FAILED):
+        raise AuthError("the password was refused")
+    raise out["error"]
+
+
+def join_new(client, device, con, watch_cert=False):
+    since = int(time.time()) if watch_cert else None
+    active = wait(lambda cb: client.add_and_activate_connection_async(con, device, None, None, cb),
+                  lambda c, r: c.add_and_activate_connection_finish(r))
+    try:
+        settle(device, active, since)
+    except WifiError:
+        saved = client.get_connection_by_uuid(con.get_uuid())
+        if saved:
+            wait(lambda cb: saved.delete_async(None, cb), lambda c, r: c.delete_finish(r))
+        raise
+
+
+def join_known(client, device, ssid, flags):
+    def is_it(con):
+        w = con.get_setting_wireless()
+        return w is not None and w.get_ssid() is not None and w.get_ssid().get_data() == ssid.encode()
+
+    con = max(filter(is_it, client.get_connections()),
+              key=lambda c: c.get_setting_connection().get_timestamp(), default=None)
+    if con is None:
+        raise WifiError("the network is not saved")
+    s = con.get_setting_wireless_security()
+    if s and flags and s.get_key_mgmt() in ("wpa-psk", "sae") and s.get_key_mgmt() != protection(flags):
+        name = "802-11-wireless-security"
+        secrets = wait(lambda cb: con.get_secrets_async(name, None, cb), lambda c, r: c.get_secrets_finish(r))
+        con.update_secrets(name, secrets)
+        s.props.key_mgmt = protection(flags)
+        wait(lambda cb: con.commit_changes_async(True, None, cb), lambda c, r: c.commit_changes_finish(r))
+    active = wait(lambda cb: client.activate_connection_async(con, device, None, None, cb),
+                  lambda c, r: c.activate_connection_finish(r))
+    settle(device, active, None)
+
+
+def connect(data):
+    data = {"user": "", "password": "", **data}
+    client = NM.Client.new(None)
+    device = client.get_device_by_iface(data.get("iface") or "")
+    if not isinstance(device, NM.DeviceWifi):
+        raise WifiError("no Wi-Fi card")
+    flags = flags_of(device, data["ssid"])
+    kind = data["kind"]
+    if kind == "known":
+        join_known(client, device, data["ssid"], flags)
+    elif kind == "wep":
+        # Nothing tells which of its two ways of signing in an old network wants.
+        try:
+            join_new(client, device, profile(data, flags))
+        except WifiError:
+            join_new(client, device, profile(data, flags, shared=True))
+    elif kind in ("eap", "dynwep") and data.get("method") != "pwd":
+        try:
+            join_new(client, device, profile(data, flags), watch_cert=True)
+        except CertError:
+            # Signed by a private authority (govroam…): once more without checking it, the password being
+            # still hashed. Never when it would be handed over as it is.
+            if data.get("method") == "ttls-pap":
+                raise
+            join_new(client, device, profile(data, flags, verify=False))
+    else:
+        join_new(client, device, profile(data, flags))
+
+
+def main():
+    if sys.argv[1:] != ["connect"]:
+        sys.exit(__doc__)
+    try:
+        connect(json.loads(sys.stdin.readline()))
+    except AuthError as e:
+        sys.exit(f"AUTH_FAIL {e}")
+    except WifiError as e:
+        sys.exit(str(e))
+
+
+if __name__ == "__main__":
+    main()

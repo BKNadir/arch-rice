@@ -961,6 +961,8 @@
   "WARM_FILTER": "Varmt filter",
   "WELCOME": "Välkommen",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Certifikatfil (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Fil med privat nyckel, om separat",
   "WIFI_DISABLED": "Wi-Fi avstängt",
   "WIFI_FORGET_ASK": "Glömma det här nätverket?",
   "WIFI_FORGET_X_HINT": "\"%1\" och dess lösenord tas bort från datorn.",

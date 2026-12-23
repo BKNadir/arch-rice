@@ -961,6 +961,8 @@
   "WARM_FILTER": "Тёплый фильтр",
   "WELCOME": "Добро пожаловать",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Файл сертификата (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Файл закрытого ключа, если он отдельный",
   "WIFI_DISABLED": "Wi-Fi выключен",
   "WIFI_FORGET_ASK": "Забыть эту сеть?",
   "WIFI_FORGET_X_HINT": "« %1 » и его пароль будут удалены с этого ПК.",

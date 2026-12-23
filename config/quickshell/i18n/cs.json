@@ -961,6 +961,8 @@
   "WARM_FILTER": "Teplý filtr",
   "WELCOME": "Vítej",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Soubor certifikátu (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Soubor soukromého klíče, je-li zvlášť",
   "WIFI_DISABLED": "Wi-Fi vypnuto",
   "WIFI_FORGET_ASK": "Zapomenout tuto síť?",
   "WIFI_FORGET_X_HINT": "„%1“ a jeho heslo budou smazány z tohoto PC.",

@@ -961,6 +961,8 @@
   "WARM_FILTER": "Varmt filter",
   "WELCOME": "Velkommen",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Sertifikatfil (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Fil med privat nøkkel, hvis separat",
   "WIFI_DISABLED": "Wi-Fi er av",
   "WIFI_FORGET_ASK": "Glem dette nettverket?",
   "WIFI_FORGET_X_HINT": "\"%1\" og passordet den slettes fra denne PC-en.",

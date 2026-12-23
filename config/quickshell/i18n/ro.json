@@ -961,6 +961,8 @@
   "WARM_FILTER": "Filtru cald",
   "WELCOME": "Bine ai venit",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Fișierul certificatului (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Fișierul cheii private, dacă este separat",
   "WIFI_DISABLED": "Wi-Fi dezactivat",
   "WIFI_FORGET_ASK": "Uiți această rețea?",
   "WIFI_FORGET_X_HINT": "« %1 » și parola lui vor fi șterse din acest PC.",

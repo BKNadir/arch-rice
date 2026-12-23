@@ -961,6 +961,8 @@
   "WARM_FILTER": "Warm filter",
   "WELCOME": "Welkom",
   "WIFI": "Wi-Fi",
+  "WIFI_CLIENT_CERT": "Certificaatbestand (.p12, .pem)",
+  "WIFI_CLIENT_KEY": "Bestand met privésleutel, indien apart",
   "WIFI_DISABLED": "Wi-Fi uitgeschakeld",
   "WIFI_FORGET_ASK": "Dit netwerk vergeten?",
   "WIFI_FORGET_X_HINT": "‘%1’ en het wachtwoord worden van deze pc verwijderd.",
