@@ -168,13 +168,22 @@ impl Computer {
     }
 }
 
-/// Takes a saved identity off the account.
+/// Whether the relay refused because the computer is off the account already, removed from the phone for instance.
+fn gone(error: &str) -> bool {
+    error.contains("\"DeviceUnlinked\"")
+}
+
+/// Takes a saved identity off the account; one that is off it already is no failure.
 fn withdraw(own: &Identity, app: &'static App) -> Outcome {
     let service = Service::new(own.logical_device.clone(), app);
     let owner = Account::load()?.token(SCOPE, app.client)?;
     let relay = service.enter(&owner, "SignIn", &own.device, |nonce| {
         token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)
-    })?;
+    });
+    let relay = match relay {
+        Err(e) if gone(&e.to_string()) => return Ok(()),
+        relay => relay?,
+    };
     service.call("DELETE", &devices("DeleteDeviceInfo", "&device-id="), Access::Computer { owner: &owner, relay: &relay }, None)?;
     Ok(())
 }
@@ -355,6 +364,48 @@ impl Setup {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_removed_computer_counts_as_gone() {
+        let refusal = |code: &str| format!("the relay refused Auth/SignIn: 403 Forbidden {{\"error\":{{\"code\":\"{code}\"}}}}");
+        assert!(gone(&refusal("DeviceUnlinked")));
+        assert!(!gone(&refusal("InvalidParameters")));
+    }
+
+    /// Run by hand: walks through an unlinking up to the removal itself, and changes nothing.
+    #[test]
+    #[ignore = "talks to the real account"]
+    fn an_unlinking_would_be_accepted() {
+        for (name, app) in [("companion", &COMPANION), ("identity", &MAIN)] {
+            let Some(saved) = keyring::load(name).unwrap() else {
+                println!("{name}: none");
+                continue;
+            };
+            println!("{name}: own {}", saved["own"]);
+            let own = Identity::read(&saved).unwrap();
+            let service = Service::new(own.logical_device.clone(), app);
+            let owner = match Account::load().and_then(|account| account.token(SCOPE, app.client)) {
+                Ok(owner) => owner,
+                Err(e) => {
+                    println!("{name}: account: {e}");
+                    continue;
+                }
+            };
+            let relay = service.enter(&owner, "SignIn", &own.device, |nonce| {
+                token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)
+            });
+            println!("{name}: sign-in {:?}", relay.map(|_| ()).map_err(|e| e.to_string()));
+            let list = service.call("GET", &devices("GetDeviceInfoList", "&filter=&top=20"), Access::Owner(&owner), None);
+            match list {
+                Ok(list) => {
+                    let all = list.as_array().cloned().unwrap_or_default();
+                    let here = all.iter().any(|one| one["id"].as_str().is_some_and(|id| id.eq_ignore_ascii_case(&own.device)));
+                    println!("{name}: {} devices listed, this one {here}", all.len());
+                }
+                Err(e) => println!("{name}: list: {e}"),
+            }
+        }
+    }
 
     /// Run by hand, on a linked computer: joins the account as a new computer, then leaves it.
     #[test]

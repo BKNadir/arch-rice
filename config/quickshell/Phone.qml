@@ -81,6 +81,7 @@ Singleton {
         ["another Microsoft account", "Le téléphone utilise un autre compte Microsoft"],
         ["code to scan has expired", "Le code QR a expiré : recommencez"],
         ["linking has already started", "La liaison est déjà en cours"],
+        ["DeviceUnlinked", "Ce PC a été retiré du compte : déliez-le ici, puis refaites la liaison"],
         ["the relay refused", "Le service de Microsoft a refusé la demande"],
         ["nobody accepted", "Personne n'a accepté sur le téléphone"],
         ["over 500 MB", "Le téléphone n'accepte pas les fichiers de plus de 500 Mo"],
