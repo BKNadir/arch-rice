@@ -12,7 +12,7 @@ Column {
     property bool agentRunning: false
 
     Cmd { id: agent; onDone: (out, code) => root.agentRunning = code === 0 }
-    Component.onCompleted: agent.run(["pgrep", "-f", "/bt-agent$"])
+    Component.onCompleted: agent.run(["pgrep", "-f", "^python3 .*/bt-agent$"])
 
     CcCard {
         width: root.w
@@ -49,7 +49,7 @@ Column {
                 visible: !root.agentRunning
                 text: I18n.t("Démarrer")
                 onClicked: { Quickshell.execDetached(["sh", "-c", "setsid ~/.local/bin/bt-agent >/dev/null 2>&1 &"]); restart.start(); }
-                Timer { id: restart; interval: 1500; onTriggered: agent.run(["pgrep", "-f", "/bt-agent$"]) }
+                Timer { id: restart; interval: 1500; onTriggered: agent.run(["pgrep", "-f", "^python3 .*/bt-agent$"]) }
             }
         }
     }

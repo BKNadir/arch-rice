@@ -85,7 +85,7 @@ hl.on("hyprland.start", function()
     -- QS_GREETER_FIRST marks only this first launch: restarting Quickshell later
     -- (qs-restart) must not show the welcome overlay again.
     hl.exec_cmd(fromGreeter and "QS_GREETER_FIRST=1 qs" or "qs")
-    hl.exec_cmd("pgrep -f '/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
+    hl.exec_cmd("pgrep -f '^python3 .*/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
     hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("~/.local/bin/arch-rice-keyring auto")   -- unlock the keyring with the saved key (if any)
     hl.exec_cmd("~/.local/bin/qs-battery-limit")         -- applique la limite de charge de la batterie
