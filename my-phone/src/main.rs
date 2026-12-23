@@ -8,6 +8,7 @@
 mod account;
 mod banners;
 mod bluez;
+mod calls;
 mod client;
 mod clipboard;
 mod direct;
@@ -96,11 +97,17 @@ fn daemon() -> Outcome {
     std::thread::spawn(move || watcher.watch_hotspot());
     let features = relay_link(&hub).inspect_err(|e| eprintln!("my-phone: no link through the relay: {e}")).ok();
     let commands = phone.clone();
+    let calls = Arc::new(calls::Calls::new(hub.clone())?);
+    let follower = calls.clone();
+    std::thread::spawn(move || follower.follow());
     std::thread::spawn(move || {
         socket::serve(&listener, &hub, move |name, value| {
             // The Bluetooth part knows these; the rest goes through the relay.
             if ["media.", "hotspot."].iter().any(|group| name.starts_with(group)) || ["phone.connect", "phone.disconnect"].contains(&name) {
                 return commands.command(name, value);
+            }
+            if name.starts_with("call.") {
+                return calls.command(name, value);
             }
             features.as_ref().ok_or("this computer is not linked to the phone yet")?.command(name, value)
         });

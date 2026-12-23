@@ -115,6 +115,16 @@ impl Tables {
         self.tables.get(name)?.rows.get(&id).map(|(_, row)| row)
     }
 
+    pub fn checksum(&self, name: &str, id: i64) -> Option<i64> {
+        self.tables.get(name)?.rows.get(&id).map(|(checksum, _)| *checksum)
+    }
+
+    pub fn forget(&mut self, name: &str, id: i64) {
+        if let Some(table) = self.tables.get_mut(name) {
+            table.rows.remove(&id);
+        }
+    }
+
     /// Takes the phone's lists in: forgets the rows it no longer has, and adds the ids to ask for to
     /// `answer`. Returns how many there are.
     pub fn announced(&mut self, content: &str, lists: &Set, answer: &mut Set) -> usize {

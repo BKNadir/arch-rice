@@ -1,6 +1,6 @@
 import QtQuick
 
-// The phone's latest photos; a click fetches one in full and opens it.
+// The phone's latest photos; a click fetches one in full and opens it, the bin deletes it on the phone.
 GridView {
     id: root
     property int fetching: -1
@@ -32,6 +32,20 @@ GridView {
             onClicked: {
                 root.fetching = photo.modelData.id;
                 Phone.run("photos.open", photo.modelData.id, () => { if (root) root.fetching = -1; });
+            }
+
+            BarItem {
+                anchors { right: parent.right; top: parent.top; margins: 5 }
+                visible: area.containsMouse || containsMouse
+                icon: "󰩹"
+                iconColor: Theme.bad
+                active: true
+                onClicked: ShellState.confirm = {
+                    title: I18n.t("Supprimer cette photo du téléphone ?"),
+                    text: photo.modelData.name ?? "",
+                    button: I18n.t("Supprimer"),
+                    action: () => Phone.run("photos.delete", photo.modelData.id)
+                }
             }
         }
     }

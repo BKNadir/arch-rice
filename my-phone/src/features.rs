@@ -674,6 +674,7 @@ impl Features {
                 let path = self.photo(id)?;
                 std::process::Command::new("xdg-open").arg(path).spawn()?;
             }
+            "photos.delete" => self.delete_photo(value.as_i64().ok_or("the photo is missing")?)?,
             "files.send" => {
                 let paths: Vec<PathBuf> = match value {
                     Json::String(path) => vec![path.into()],
@@ -740,6 +741,20 @@ impl Features {
             16 | 17 => Err("the phone has no network".into()),
             _ => Err("the message was not sent".into()),
         }
+    }
+
+    /// Deletes a photo on the phone, for good.
+    fn delete_photo(&self, id: i64) -> Outcome {
+        let checksum = self.state().tables.checksum("photos", id).ok_or("the photo is not known")?;
+        let set = Set::default().with("requestType", 0i32).with("mediaIds", vec![id]).with("checksums", vec![checksum]);
+        let reply = self.ask("/media/v1", "photos", true, set)?;
+        // The phone names what it deleted; anything else is still there.
+        if !matches!(reply.get("mediaSuccessfullyDeletedIds"), Some(Item::Longs(ids)) if ids.contains(&id)) {
+            return Err("the phone did not delete the photo".into());
+        }
+        self.state().tables.forget("photos", id);
+        self.publish("mediaInfo");
+        Ok(())
     }
 
     /// Fetches a photo in full; returns its file.

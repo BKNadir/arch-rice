@@ -20,8 +20,20 @@ Singleton {
     readonly property bool linked: topics.linked ?? false
     readonly property var settings: topics.settings ?? ({})
     property bool ringing: false
-    property string tab: "home"     // the panel's: home, messages, notifications, people, photos
+    property string tab: "home"     // the panel's: home, messages, notifications, people, photos, apps
     onLinkedChanged: if (!linked) ringing = false
+
+    // The phone's screen and apps in windows: closed, connecting, accept (on the phone), open, failed.
+    readonly property var screen: topics.screen ?? ({})
+    readonly property bool screenBusy: screen.state === "connecting" || screen.state === "accept"
+    readonly property var transfer: topics.transfer ?? null
+    readonly property bool sending: transfer?.state === "running"
+
+    // The calls that go through this computer, when its hands-free part is on.
+    readonly property bool canCall: topics.telephony?.available ?? false
+    readonly property var calls: topics.telephony?.calls ?? []
+    readonly property bool called: calls.some(call => call.state === "incoming")
+    onCalledChanged: if (called) { tab = "home"; ShellState.panel = "phone"; }
 
     property string error: ""
     property int lastId: 0
@@ -42,6 +54,15 @@ Singleton {
 
     // The daemon speaks English; its usual refusals are shown in the interface's language.
     readonly property var reasons: [
+        ["nobody accepted", "Personne n'a accepté sur le téléphone"],
+        ["agree on a direct line", "Le téléphone n'a pas ouvert de connexion directe"],
+        ["direct line", "La connexion directe avec le téléphone est coupée"],
+        ["closed the line", "La connexion directe avec le téléphone est coupée"],
+        ["closed its screen", "Le téléphone a fermé son écran"],
+        ["its screen in time", "Le téléphone n'a pas ouvert son écran"],
+        ["not set up on this computer", "Les appels ne sont pas activés sur ce PC"],
+        ["the call is over", "L'appel est terminé"],
+        ["did not delete", "Le téléphone n'a pas supprimé la photo"],
         ["is in airplane mode", "Le mode avion du téléphone est activé"],
         ["no SIM card", "Le téléphone n'a pas de carte SIM"],
         ["no network", "Le téléphone n'a pas de réseau"],
@@ -77,6 +98,16 @@ Singleton {
         if (!hotspotBusy) run(hotspot === "on" ? "hotspot.off" : "hotspot.on");
     }
 
+    // An app of the phone in a window, or its whole screen for "".
+    function openScreen(app: string): void {
+        run("screen.open", app);
+    }
+
+    function pickFiles(): void {
+        ShellState.panel = "";
+        picker.running = true;
+    }
+
     function toggleRinging(): void {
         const on = !ringing;
         run("phone.ring", on, reason => { if (reason === "") root.ringing = on; });
@@ -110,6 +141,17 @@ Singleton {
             const done = waiting[message.id];
             delete waiting[message.id];
             if (done) done(reason);
+        }
+    }
+
+    Process {
+        id: picker
+        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + I18n.t("Envoyer au téléphone")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const files = text.split("\n").filter(file => file !== "");
+                if (files.length > 0) { root.tab = "home"; ShellState.panel = "phone"; root.run("files.send", files); }
+            }
         }
     }
 

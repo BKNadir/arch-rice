@@ -45,6 +45,20 @@ Item {
             subtitleColor: modelData.kind === "missed" ? Theme.bad : Theme.fgDim
             trailing: root.searching ? "" : Phone.when(modelData.time)
             onClicked: if (modelData.number) root.write(modelData.name || modelData.number, modelData.number)
+
+            BarItem {
+                anchors { right: parent.right; rightMargin: root.searching ? 8 : 52; verticalCenter: parent.verticalCenter }
+                visible: Phone.canCall && (parent.containsMouse || containsMouse) && !!parent.modelData.number
+                icon: "󰏲"
+                iconColor: Theme.accent
+                active: true
+                onClicked: ShellState.confirm = {
+                    title: I18n.t("Appeler %1 ?", [parent.modelData.name || parent.modelData.number]),
+                    text: parent.modelData.number,
+                    button: I18n.t("Appeler"),
+                    action: () => Phone.run("call.dial", parent.modelData.number)
+                }
+            }
         }
     }
 }
