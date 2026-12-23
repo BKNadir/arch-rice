@@ -123,7 +123,8 @@ impl Clipboard {
         if let Some(content) = read() {
             self.cross(&content);
         }
-        let mut child = Command::new("wl-paste").args(["--watch", "echo"]).stdout(Stdio::piped()).spawn()?;
+        // It must not outlive the daemon: it would watch for nobody, for ever.
+        let mut child = Command::new("setpriv").args(["--pdeathsig", "TERM", "wl-paste", "--watch", "echo"]).stdout(Stdio::piped()).spawn()?;
         let output = child.stdout.take().ok_or("wl-paste says nothing")?;
         for line in BufReader::new(output).lines() {
             line?;

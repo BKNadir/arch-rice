@@ -103,7 +103,7 @@ Singleton {
         locked = true;
     }
 
-    // État de verrouillage lisible par Phone Link (qs ipc call lockstate status)
+    // État de verrouillage lisible par les scripts (qs ipc call lockstate status)
     IpcHandler {
         target: "lockstate"
         function status(): string { return locked ? "locked" : "unlocked"; }

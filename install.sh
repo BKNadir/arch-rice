@@ -124,6 +124,13 @@ install_system() {
     info "Batterie : limite de charge modifiable depuis les réglages"
     sudo install -Dm644 "$DOT/system/etc/udev/rules.d/71-battery-charge-limit.rules" /etc/udev/rules.d/71-battery-charge-limit.rules
     sudo udevadm control --reload && sudo udevadm trigger
+    info "Bluetooth : le PC s'annonce comme un ordinateur"
+    # BlueZ does not know every chassis ("convertible" for one) and then announces no kind of device at all.
+    if [ -f /etc/bluetooth/main.conf ]; then
+        local class=0x000104   # desktop computer
+        compgen -G "/sys/class/power_supply/BAT*" >/dev/null && class=0x00010c   # laptop
+        sudo sed -i -E "s/^#?Class *=.*/Class = $class/" /etc/bluetooth/main.conf
+    fi
     sudo systemctl disable sddm gdm lightdm 2>/dev/null || true
     sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
 

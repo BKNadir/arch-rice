@@ -30,6 +30,7 @@ mod screen;
 mod settings;
 mod setup;
 mod socket;
+mod status;
 mod tables;
 mod token;
 mod values;

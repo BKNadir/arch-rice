@@ -159,6 +159,9 @@ pub fn keep(path: &Path) -> Outcome<PathBuf> {
     Ok(kept)
 }
 
+/// The kind of resource that file sharing is to the phone.
+const FILE_SHARE: u64 = 9;
+
 /// The transfer as the interface shows it.
 struct Shown<'a> {
     hub: &'a Hub,
@@ -271,6 +274,18 @@ impl Features {
         });
         trace(|| format!("files permission: status {}, granted {granted}", answer.get_number(1)));
         Ok(granted)
+    }
+
+    /// Has the phone get ready to exchange files as soon as it meets the companion, as its share sheet needs.
+    /// Nothing is asked of its user.
+    pub fn prepare_files(&self) -> Outcome {
+        let link = &self.companion()?.link;
+        let answer = Self::resource_on(link, FILE_SHARE, "", 1, &proto::Message::default().number(1, 1))?;
+        trace(|| format!("files: the phone's word on sharing: {}", answer.get_number(1)));
+        if self.may_share_files(false)? {
+            self.may_share_files(true)?;
+        }
+        Ok(())
     }
 
     /// Waits until the phone takes requests for a direct line.

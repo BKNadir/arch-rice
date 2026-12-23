@@ -32,11 +32,6 @@ Singleton {
             writeAdapter();
             hyprExport.restart();
             GreeterSync.schedule();
-            if (lastAppThemeMode === "") lastAppThemeMode = adapter.appThemeMode;
-            else if (lastAppThemeMode !== adapter.appThemeMode) {
-                lastAppThemeMode = adapter.appThemeMode;
-                refreshPhonelink.running = true;
-            }
         }
         onLoadFailed: writeAdapter()
 
@@ -128,7 +123,7 @@ Singleton {
             property string iconTheme: "Papirus"
             property string cursorTheme: "Bibata-Modern-Ice"
             property bool appsDark: true           // applications GTK / Qt en sombre (compatibilité)
-            property string appThemeMode: "auto"   // auto | light | dark | oled (applications / Phone Link)
+            property string appThemeMode: "auto"   // auto | light | dark | oled (applications)
         }
     }
 
@@ -188,12 +183,7 @@ Singleton {
         blockLoading: false
     }
 
-    property string lastAppThemeMode: ""
     Process { id: applyTheme }
-    Process {
-        id: refreshPhonelink
-        command: [Quickshell.env("HOME") + "/.local/bin/qs-phonelink", "--refresh-theme"]
-    }
 
     Process {
         id: reloadHypr

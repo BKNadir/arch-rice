@@ -65,7 +65,12 @@ impl Features {
                     std::thread::spawn(move || {
                         let Ok(companion) = this.companion() else { return };
                         match companion.link.validate() {
-                            Ok(()) => companion.set(Stage::Met),
+                            Ok(()) => {
+                                companion.set(Stage::Met);
+                                if let Err(e) = this.prepare_files() {
+                                    eprintln!("my-phone: preparing file exchange: {e}");
+                                }
+                            }
                             Err(e) => eprintln!("my-phone: meeting the phone for files: {e}"),
                         }
                     });

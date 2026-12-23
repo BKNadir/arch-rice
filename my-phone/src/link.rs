@@ -23,7 +23,9 @@ const WAKE: Duration = Duration::from_secs(20);
 const FRAGMENT: usize = 16 * 1024 * 1024;
 const RETRY_FIRST: Duration = Duration::from_secs(5);
 /// The pauses between two calls to a phone that does not come.
-const CALL_FIRST: Duration = Duration::from_secs(15);
+const CALL_FIRST: Duration = Duration::from_secs(3);
+/// How long the phone stays when it stays.
+const STAY: Duration = Duration::from_secs(60);
 const CALL_LAST: Duration = Duration::from_secs(900);
 const RETRY_LAST: Duration = Duration::from_secs(300);
 
@@ -386,36 +388,45 @@ impl Link {
         }
     }
 
-    /// Calls the phone back whenever it is away, for ever: at once after a new hub connection, then less and
-    /// less often, since each call wakes it.
+    /// Calls the phone back whenever it is away, for ever: at once after a new hub connection or a real stay,
+    /// less and less often while it does not answer, since each call wakes it.
     pub fn keep(&self) -> ! {
         let mut pause = CALL_FIRST;
         let mut last = 0;
         loop {
-            let connection = self.wait_for(CALL_LAST, |state| (state.hub.is_some() && !state.present).then_some(state.connection));
-            let Some(connection) = connection else { continue };
+            let away = |state: &State| (state.hub.is_some() && !state.present).then_some(state.connection);
+            let Some(connection) = self.wait_for(CALL_LAST, away) else { continue };
             if connection == last {
                 // Waits, unless the phone or a new connection comes first.
                 let news = self.wait_for(pause, |state| (state.present || state.connection != last).then_some(state.present));
                 pause = (pause * 2).min(CALL_LAST);
                 if news == Some(true) {
-                    pause = CALL_FIRST;
+                    pause = self.stay(pause);
                     continue;
                 }
             } else {
                 pause = CALL_FIRST;
             }
             last = self.state().connection;
-            if let Err(e) = self.reach() {
-                eprintln!("my-phone: reaching the phone: {e}");
+            match self.reach() {
+                Ok(()) => pause = self.stay(pause),
+                Err(e) => eprintln!("my-phone: reaching the phone: {e}"),
             }
         }
+    }
+
+    /// Waits for the phone to leave; returns the pause before calling it again.
+    fn stay(&self, pause: Duration) -> Duration {
+        let since = Instant::now();
+        while self.wait_for(CALL_LAST, |state| (!state.present).then_some(())).is_none() {}
+        // One that leaves as soon as it came is not called at the same pace for ever.
+        if since.elapsed() >= STAY { CALL_FIRST } else { pause }
     }
 
     /// Brings the phone on the hub, waking it when it sleeps.
     pub fn reach(&self) -> Outcome {
         let hub = self.wait_for(Duration::from_secs(10), |state| state.hub.as_ref().map(|_| state.access.clone()));
-        let access = hub.ok_or("the relay is not connected")?;
+        let mut access = hub.ok_or("the relay is not connected")?;
         if self.present() {
             return Ok(());
         }
@@ -425,7 +436,12 @@ impl Link {
             if self.present() {
                 return Ok(());
             }
-            self.client.wake(&access, region.as_deref(), WAKE, urgent)?;
+            if self.client.wake(&access, region.as_deref(), WAKE, urgent).is_err() {
+                // The access of a long connection runs out.
+                access = self.client.sign_in()?;
+                self.state().access.clone_from(&access);
+                self.client.wake(&access, region.as_deref(), WAKE, urgent)?;
+            }
             if self.wait_for(WAKE, |state| state.present.then_some(())).is_some() {
                 return Ok(());
             }

@@ -12,6 +12,7 @@ use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
 use crate::Outcome;
+use crate::status;
 use crate::banners::{self, Banners};
 use crate::clipboard::{self, Clipboard, Content};
 use crate::files::{self, Lines};
@@ -38,6 +39,7 @@ const STATUS_NEWS: u64 = 8;
 const CLIPBOARD_NEWS: u64 = 9;
 /// The clipboard's requests and answers.
 const CLIPBOARD: &str = "/clipboard";
+const OWN_STATUS: &str = "/remotedevicestatus";
 const CONTENT_WANTED: u64 = 1;
 const SHARING_ON: u64 = 2;
 const SHARING_OFF: u64 = 3;
@@ -423,6 +425,10 @@ impl Features {
         trace(|| format!("< wants {path}"));
         if path.starts_with(files::OFFER) {
             return self.offered(link, message, &request);
+        }
+        if path.split('?').next() == Some(OWN_STATUS) {
+            let body = proto::Message::default().message(1, &status::answer()).number(2, 1);
+            return link.respond(message, &[("ms-content-type", "application/x-binary")], body.encode());
         }
         if path.split('?').next() != Some(CLIPBOARD) {
             return link.refuse(message);

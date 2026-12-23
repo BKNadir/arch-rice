@@ -124,36 +124,6 @@ Column {
             .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (strength(b) - strength(a)))
         : []
 
-    // Partage Wi-Fi instantané du téléphone via Phone Link (menu du tray)
-    property var phoneHotspot: ({ available: false })
-    property bool hotspotBusy: false
-    function refreshPhoneHotspot(): void {
-        if (!hotspotStatusCmd.running)
-            hotspotStatusCmd.run([Quickshell.env("HOME") + "/.local/bin/qs-phonelink-hotspot", "status"]);
-    }
-    Cmd {
-        id: hotspotStatusCmd
-        onDone: (out, code) => {
-            try {
-                root.phoneHotspot = JSON.parse(out.trim());
-            } catch (e) {
-                root.phoneHotspot = { available: false };
-            }
-        }
-    }
-    function togglePhoneHotspot(): void {
-        if (root.hotspotBusy || root.phoneHotspot.busy === true) return;
-        root.hotspotBusy = true;
-        hotspotToggleCmd.run([Quickshell.env("HOME") + "/.local/bin/qs-phonelink-hotspot", "toggle"]);
-    }
-    Cmd {
-        id: hotspotToggleCmd
-        onDone: (out, code) => {
-            root.hotspotBusy = false;
-            root.refreshPhoneHotspot();
-        }
-    }
-
     // Adresses IPv4 des interfaces connectées (Wi-Fi / Ethernet)
     property var ipv4: ({})
     function ipsFor(iface: string): string {
@@ -346,7 +316,6 @@ Column {
         onTriggered: {
             root.refreshIps();
             root.refreshWifiTypes();
-            root.refreshPhoneHotspot();
             if (!profilesCmd.running) root.refreshProfiles();
         }
     }
@@ -405,15 +374,15 @@ Column {
     }
 
     PanelRow {
-        visible: root.phoneHotspot.available === true
+        visible: Phone.linked || Phone.connected || Phone.hotspot !== "off"
         icon: "󰤨"
         title: I18n.t("Partage Wi-Fi du téléphone")
-        subtitle: root.phoneHotspot.joined === true
+        subtitle: Phone.hotspot === "on"
             ? I18n.t("Connecté · cliquer pour déconnecter")
             : I18n.t("Cliquer pour activer le partage sur le téléphone")
-        active: root.phoneHotspot.joined === true
-        busy: root.hotspotBusy || root.phoneHotspot.busy === true
-        onClicked: root.togglePhoneHotspot()
+        active: Phone.hotspot === "on"
+        busy: Phone.hotspotBusy
+        onClicked: Phone.toggleHotspot()
     }
 
     PanelRow {

@@ -57,8 +57,7 @@ Singleton {
                       p["media.name"], p["media.filename"]];
         for (let i = 0; i < vals.length; i++) {
             const v = (vals[i] ?? "").toString().toLowerCase();
-            if (v.includes("pw-play") || v.includes("qs-notify") || v.includes("/quickshell/sounds/")
-                || v.includes("phone link") || v.includes("phonelink"))
+            if (v.includes("pw-play") || v.includes("qs-notify") || v.includes("/quickshell/sounds/"))
                 return true;
         }
         return false;
