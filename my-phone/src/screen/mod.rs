@@ -20,7 +20,7 @@ use crate::features::Features;
 use crate::hub::Hub;
 use crate::relay::{guid, hex};
 use crate::values::Set;
-use drop::{Drop as Dropped, Files};
+use drop::{Drop as Dropped, Files, Next};
 use sound::Sound;
 use window::{Handle, News};
 
@@ -196,15 +196,13 @@ impl Show {
     fn drop_files(&mut self, files: Files) -> Outcome {
         let told = files.told.clone();
         let session = self.seats.iter().find(|(_, seat)| seat.package == WHOLE_SCREEN).map(|(session, _)| session.clone());
-        let ready = session.filter(|session| [Kind::Messages, Kind::Streams].iter().all(|kind| self.channel(session, *kind).is_some()));
+        let ready = session.filter(|session| [Kind::Messages, Kind::Streams, Kind::Input, Kind::Picture].iter().all(|kind| self.channel(session, *kind).is_some()));
         let Some(session) = ready else {
             let _ = told.send(drop::Told::NotYet);
             return Ok(());
         };
         match Dropped::new(session, files) {
             Ok(dropped) => {
-                // Over an app the files would go to it: at home the phone keeps them.
-                self.tell(&dropped.session.clone(), News::Home)?;
                 self.dropped = Some(dropped);
             }
             Err(e) => drop(told.send(drop::Told::Done(Err(e.to_string())))),
@@ -220,8 +218,9 @@ impl Show {
             self.dropped = None;
             return Ok(());
         }
-        let Some((target, body)) = dropped.due() else { return Ok(()) };
+        let Some(next) = dropped.due() else { return Ok(()) };
         let session = dropped.session.clone();
+        let Next::Say(target, body) = next else { return self.tell(&session, News::Home) };
         self.tell(&session, News::Middle)?;
         self.say(self.channel(&session, Kind::Messages), target, &body)
     }

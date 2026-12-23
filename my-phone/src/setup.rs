@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 
 use crate::account::Account;
 use crate::hub::Hub;
-use crate::identity::{certificate_key, new_key};
-use crate::relay::{Access, CLIENT, SCOPE, SYSTEM_VERSION, Service, VERSION, guid};
+use crate::identity::{Identity, certificate_key, new_key};
+use crate::relay::{Access, App, CLIENT, COMPANION, MAIN, SCOPE, SYSTEM_VERSION, Service, guid};
 use crate::{Outcome, browser, keyring, token};
 
 const DEVICES: &str = "DeviceAuthProxy";
@@ -55,6 +55,11 @@ fn picture(text: &str) -> Outcome<Vec<String>> {
     Ok(code.to_colors().chunks(code.width()).map(|row| row.iter().map(dark).collect()).collect())
 }
 
+/// The phone writes its certificate on several lines.
+fn one_line(certificate: &str) -> String {
+    certificate.split_whitespace().collect()
+}
+
 fn computer_name() -> String {
     let name = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
     let name = name.trim();
@@ -86,9 +91,9 @@ fn keep_aside() -> Outcome {
 
 impl Computer {
     /// Makes this computer known to the account, under a new identity.
-    fn enroll(owner: String) -> Outcome<Self> {
+    fn enroll(owner: String, app: &'static App) -> Outcome<Self> {
         let (logical_device, device) = (guid(), guid());
-        let service = Service::new(logical_device.clone());
+        let service = Service::new(logical_device.clone(), app);
         let (sign_in_key, sign_in_certificate) = new_key(&device)?;
         let sign_in_certificate = BASE64_STANDARD.encode(sign_in_certificate);
         let relay = service.enter(&owner, "CreateIdentity", &device, |nonce| {
@@ -101,9 +106,9 @@ impl Computer {
         };
         let about = json!({
             "metadata": {
-                "capabilities": ["UNLINKABLE_V1", "UNLINKABLE_V2"],
-                "clientType": "PL",
-                "clientVersion": VERSION,
+                "capabilities": app.capabilities,
+                "clientType": app.kind,
+                "clientVersion": app.version,
                 "consentVersion": 0,
                 "customData": "",
                 "displayName": computer_name(),
@@ -144,7 +149,8 @@ impl Computer {
             .into_iter()
             .find_map(Value::as_str)
             .ok_or("the phone has no certificate on the account")?;
-        certificate_key(&BASE64_STANDARD.decode(certificate)?)?;
+        let certificate = one_line(certificate);
+        certificate_key(&BASE64_STANDARD.decode(&certificate)?)?;
         let secret = |key: &SigningKey| -> Outcome<String> { Ok(BASE64_STANDARD.encode(key.to_pkcs8_der()?.as_bytes())) };
         Ok(json!({
             "own": true,
@@ -160,6 +166,38 @@ impl Computer {
             "signInCertificate": self.sign_in_certificate,
         }))
     }
+}
+
+/// Takes a saved identity off the account.
+fn withdraw(own: &Identity, app: &'static App) -> Outcome {
+    let service = Service::new(own.logical_device.clone(), app);
+    let owner = Account::load()?.token(SCOPE, app.client)?;
+    let relay = service.enter(&owner, "SignIn", &own.device, |nonce| {
+        token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)
+    })?;
+    service.call("DELETE", &devices("DeleteDeviceInfo", "&device-id="), Access::Computer { owner: &owner, relay: &relay }, None)?;
+    Ok(())
+}
+
+/// The companion's identity beside the one linked to `phone`; it joins the account the first time.
+pub fn companion(phone: &str) -> Outcome<Identity> {
+    if let Some(known) = Identity::named("companion")? {
+        if known.phone.eq_ignore_ascii_case(phone) {
+            return Ok(known);
+        }
+        // It belongs to an earlier link.
+        withdraw(&known, &COMPANION)?;
+        keyring::forget("companion")?;
+    }
+    let computer = Computer::enroll(Account::load()?.token(SCOPE, COMPANION.client)?, &COMPANION)?;
+    let saved = computer.saved(phone).and_then(|saved| {
+        keyring::save("companion", &saved)?;
+        Identity::read(&saved)
+    });
+    if saved.is_err() {
+        computer.leave()?;
+    }
+    saved
 }
 
 impl Setup {
@@ -224,7 +262,7 @@ impl Setup {
         self.show("code", json!({ "code": code.code, "address": code.address }));
         let tokens = code.wait(CLIENT, || self.go_on(number))?;
         self.show("starting", json!({}));
-        let computer = Computer::enroll(tokens.access.clone())?;
+        let computer = Computer::enroll(tokens.access.clone(), &MAIN)?;
         let linked = self.pair(&computer, number).and_then(|phone| computer.saved(&phone));
         let identity = match linked {
             Ok(identity) => identity,
@@ -298,16 +336,13 @@ impl Setup {
             return Err("the linking has already started".into());
         }
         let saved = keyring::load("identity")?.ok_or("this computer is not linked to the phone yet")?;
+        if let Some(companion) = Identity::named("companion")? {
+            withdraw(&companion, &COMPANION)?;
+            keyring::forget("companion")?;
+        }
         // An identity shared with another program is still in use there.
         if saved["own"] == true {
-            let own = crate::identity::Identity::load()?;
-            let service = Service::new(own.logical_device.clone());
-            let owner = Account::load()?.token(SCOPE, CLIENT)?;
-            let relay = service.enter(&owner, "SignIn", &own.device, |nonce| {
-                token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)
-            })?;
-            let access = Access::Computer { owner: &owner, relay: &relay };
-            service.call("DELETE", &devices("DeleteDeviceInfo", "&device-id="), access, None)?;
+            withdraw(&Identity::load()?, &MAIN)?;
         } else {
             keep_aside()?;
         }
@@ -330,8 +365,8 @@ mod tests {
             let list = service.call("GET", &devices("GetDeviceInfoList", "&filter=&top=20"), Access::Owner(&owner), None);
             list.unwrap().as_array().unwrap().iter().map(|one| one["id"].as_str().unwrap().to_owned()).collect()
         };
-        let before = ids(&Service::new(guid()));
-        let computer = Computer::enroll(owner.clone()).unwrap();
+        let before = ids(&Service::new(guid(), &MAIN));
+        let computer = Computer::enroll(owner.clone(), &MAIN).unwrap();
         let during = ids(&computer.service);
         let session = computer.session("POST", "", Some(&json!({ "flow": "QRLINK_CHALLENGEPIN_SIGNIN", "optionalPermission": ["ALL"] })));
         let polled = session.as_ref().map(|one| computer.session("GET", &format!("/{}", one["pairingSessionId"].as_str().unwrap()), None));
@@ -339,6 +374,15 @@ mod tests {
         assert!(during.contains(&computer.device));
         assert_eq!(polled.unwrap().unwrap()["state"], "PENDING_PAIRING_LINK_VISIT");
         assert_eq!(ids(&computer.service), before);
+    }
+
+    #[test]
+    fn a_certificate_on_several_lines_is_read() {
+        let (key, certificate) = new_key("trust_d1").unwrap();
+        let text = BASE64_STANDARD.encode(certificate);
+        let lines: Vec<&str> = text.as_bytes().chunks(76).map(|line| std::str::from_utf8(line).unwrap()).collect();
+        let read = BASE64_STANDARD.decode(one_line(&(lines.join("\n") + "\n"))).unwrap();
+        assert_eq!(certificate_key(&read).unwrap(), *key.verifying_key());
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value as Json, json};
@@ -17,6 +17,7 @@ use crate::clipboard::{self, Clipboard, Content};
 use crate::files::{self, Lines};
 use crate::hub::Hub;
 use crate::players;
+use crate::companion::{Companion, Stage};
 use crate::link::{Event, Link, Message, trace, Why};
 use crate::proto;
 use crate::relay::{guid, hex};
@@ -27,6 +28,8 @@ use crate::values::{Item, Set};
 
 const CONTENT: &str = "/legacy/phonecontent";
 const RESOURCES: &str = "/DeviceResourceManager";
+/// The phone's word on the files permission.
+const FILES_NEWS: u64 = 3;
 const NEWS: &str = "/Context/Publish";
 /// What is said about a direct line goes to the speaker's id below this.
 const CONTEXT: &str = "/Context/Message/";
@@ -70,6 +73,8 @@ struct State {
 
 pub struct Features {
     pub link: Arc<Link>,
+    /// The way for files, once it is known.
+    pub companion: OnceLock<Companion>,
     pub hub: Arc<Hub>,
     pub name: String,
     installation: String,
@@ -153,6 +158,7 @@ impl Features {
         hub.set("settings", settings.json());
         Ok(Self {
             link,
+            companion: OnceLock::new(),
             hub,
             device: device.to_owned(),
             lines: Lines::default(),
@@ -256,10 +262,14 @@ impl Features {
 
     /// Asks one of the phone's resources, by its number or its path; returns its answer.
     pub fn resource(&self, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
-        self.link.reach()?;
+        Self::resource_on(&self.link, kind, path, action, payload)
+    }
+
+    pub fn resource_on(link: &Link, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
+        link.reach()?;
         let body = proto::Message::default().number(1, kind).number(2, action).message(3, payload).text(4, path);
         let headers = [("_route", RESOURCES), ("ms-content-type", "application/x-binary")];
-        let reply = self.link.request(Message::new(true, &headers, body.encode()), PATIENCE)?;
+        let reply = link.request(Message::new(true, &headers, body.encode()), PATIENCE)?;
         let reply = proto::Message::decode(&reply.body)?;
         if reply.get_number(2) == 2 {
             return Err("the phone does not offer this".into());
@@ -364,13 +374,18 @@ impl Features {
     }
 
     /// News the phone publishes.
-    fn news(self: &Arc<Self>, message: &Message) -> Outcome {
-        self.link.respond(message, &[("ms-content-type", "text/json")], b"{}".to_vec())?;
+    fn news(self: &Arc<Self>, link: &Link, message: &Message) -> Outcome {
+        link.respond(message, &[("ms-content-type", "text/json")], b"{}".to_vec())?;
         let news = proto::Message::decode(&message.body)?;
         let payload = news.get_message(4)?.unwrap_or_default();
         let payload = payload.get_message(2)?.unwrap_or_default();
         trace(|| format!("< news {}", news.get_number(1)));
         match news.get_number(1) {
+            FILES_NEWS => {
+                if let Ok(companion) = self.companion() && companion.link.is(link) {
+                    companion.set(Stage::Open);
+                }
+            }
             STATUS_NEWS if payload.get_number(1) == 1 => {
                 if let Some(state) = payload.get_message(2)? {
                     self.status(&status_news(&state));
@@ -396,15 +411,15 @@ impl Features {
     }
 
     /// Answers a request for one of this computer's resources.
-    fn own_resource(self: &Arc<Self>, message: &Message) -> Outcome {
+    fn own_resource(self: &Arc<Self>, link: &Link, message: &Message) -> Outcome {
         let request = proto::Message::decode(&message.body)?;
         let path = request.get_text(4).unwrap_or_default();
         trace(|| format!("< wants {path}"));
         if path.starts_with(files::OFFER) {
-            return self.offered(message, &request);
+            return self.offered(link, message, &request);
         }
         if path.split('?').next() != Some(CLIPBOARD) {
-            return self.link.refuse(message);
+            return link.refuse(message);
         }
         let wanted = request.get_message(3)?.unwrap_or_default();
         let answer = proto::Message::default();
@@ -419,7 +434,7 @@ impl Features {
         };
         let answer = answer.text(3, &wanted.get_text(2).filter(|id| !id.is_empty()).unwrap_or_else(guid));
         let body = proto::Message::default().message(1, &answer).number(2, 1);
-        self.link.respond(message, &[("ms-content-type", "application/x-binary")], body.encode())
+        link.respond(message, &[("ms-content-type", "application/x-binary")], body.encode())
     }
 
     fn known_notifications(&self) -> Set {
@@ -433,22 +448,30 @@ impl Features {
             .with("postTimes", times)
     }
 
+    /// Answers a request that is not about the phone's content, on the link it came by.
+    pub fn platform(self: &Arc<Self>, link: &Link, message: &Message) -> Outcome {
+        match message.header("_route") {
+            Some(NEWS) => self.news(link, message),
+            Some(RESOURCES) => self.own_resource(link, message),
+            Some(route) if route.starts_with(CONTEXT) => {
+                let news = proto::Message::decode(&message.body)?;
+                link.respond(message, &[("ms-content-type", "text/json")], br#"{"processStatus":"Success"}"#.to_vec())?;
+                self.lines.told(news);
+                Ok(())
+            }
+            route => {
+                trace(|| format!("< refused {route:?}"));
+                link.refuse(message)
+            }
+        }
+    }
+
     /// Answers one request from the phone.
     fn answer(self: &Arc<Self>, message: &Message) -> Outcome {
         if message.platform {
-            match message.header("_route") {
-                Some(NEWS) => return self.news(message),
-                Some(RESOURCES) => return self.own_resource(message),
-                Some(route) if route.starts_with(CONTEXT) => {
-                    let news = proto::Message::decode(&message.body)?;
-                    self.link.respond(message, &[("ms-content-type", "text/json")], br#"{"processStatus":"Success"}"#.to_vec())?;
-                    self.lines.told(news);
-                    return Ok(());
-                }
-                _ => {}
-            }
+            return self.platform(&self.link, message);
         }
-        if message.platform || message.header("_route").is_some_and(|route| route != CONTENT) {
+        if message.header("_route").is_some_and(|route| route != CONTENT) {
             trace(|| format!("< refused {:?}", message.header("_route")));
             return self.link.refuse(message);
         }

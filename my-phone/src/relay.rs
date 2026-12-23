@@ -13,13 +13,43 @@ use crate::token;
 const BASE: &str = "https://dcg.microsoft.com/";
 pub const SCOPE: &str = "service::msatoken.dcg.microsoft.com::MBI_SSL";
 pub const CLIENT: &str = "8CF55838-E496-42C5-829B-F8D6945288F3";
-/// What this computer says it runs.
-pub const VERSION: &str = "1.26102.185.0";
 pub const SYSTEM_VERSION: &str = "10.0.26100";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// What this computer says it runs.
+pub struct App {
+    pub kind: &'static str,
+    /// The id it signs in to the account with.
+    pub client: &'static str,
+    package: &'static str,
+    pub version: &'static str,
+    /// What it tells the phone it can do.
+    pub capabilities: &'static [&'static str],
+    /// Whether waking the phone starts a new session there.
+    fresh: bool,
+}
+
+pub const MAIN: App = App {
+    kind: "PL",
+    client: CLIENT,
+    package: "Microsoft.YourPhone_8wekyb3d8bbwe",
+    version: "1.26102.185.0",
+    capabilities: &["UNLINKABLE_V1", "UNLINKABLE_V2"],
+    fresh: false,
+};
+
+pub const COMPANION: App = App {
+    kind: "WEA",
+    client: "ca3b40e4-3001-4842-8f21-49c0045404f8",
+    package: "MicrosoftWindows.CrossDevice_cw5n1h2txyewy",
+    version: "1.26102.73.0",
+    capabilities: &["DEVICE_STATUS", "UNLINKABLE_V1", "FILE_TRANSFER"],
+    fresh: true,
+};
+
 /// The relay's services, as this computer calls them; they only serve the clients they know.
 pub struct Service {
+    app: &'static App,
     logical_device: String,
     session: String,
 }
@@ -72,8 +102,8 @@ fn escape(text: &str) -> String {
 }
 
 impl Service {
-    pub fn new(logical_device: String) -> Self {
-        Self { logical_device, session: guid() }
+    pub fn new(logical_device: String, app: &'static App) -> Self {
+        Self { app, logical_device, session: guid() }
     }
 
     fn headers(&self) -> Vec<(&'static str, String)> {
@@ -81,8 +111,8 @@ impl Service {
         let state = format!("yppHttpParent={span}");
         vec![
             ("DCG-LogicalDeviceId", self.logical_device.clone()),
-            ("DCG-AppVersion", VERSION.into()),
-            ("DCG-AppId", "Microsoft.YourPhone_8wekyb3d8bbwe".into()),
+            ("DCG-AppVersion", self.app.version.into()),
+            ("DCG-AppId", self.app.package.into()),
             ("DCG-SessionId", self.session.clone()),
             ("DCG-RingName", "Public".into()),
             ("DCG-OS", "Windows".into()),
@@ -148,16 +178,17 @@ impl Service {
 }
 
 impl Client {
-    pub fn new(identity: Identity) -> Self {
-        Self { service: Service::new(identity.logical_device.clone()), identity }
+    pub fn new(identity: Identity, app: &'static App) -> Self {
+        Self { service: Service::new(identity.logical_device.clone(), app), identity }
     }
 
     /// Asks the relay to wake the phone, so that it joins the hub of `region`.
     pub fn wake(&self, access: &str, region: Option<&str>, ttl: Duration, urgent: bool) -> Outcome {
+        let fresh = if self.service.app.fresh { "True" } else { "False" };
         let mut data = json!({
             "DCG-Environment": "Prod",
-            "IgnoreDeviceDisabledStatus": "False",
-            "DCG-RequestNewSession": "False",
+            "IgnoreDeviceDisabledStatus": fresh,
+            "DCG-RequestNewSession": fresh,
         });
         if let Some(region) = region {
             data["DCG-HubRegion"] = json!(region);
@@ -219,7 +250,7 @@ impl Client {
 
     /// Signs in to the relay; returns its access token.
     pub fn sign_in(&self) -> Outcome<String> {
-        let owner = Account::load()?.token(SCOPE, CLIENT)?;
+        let owner = Account::load()?.token(SCOPE, self.service.app.client)?;
         let own = &self.identity;
         self.service.enter(&owner, "SignIn", &own.device, |nonce| {
             token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)

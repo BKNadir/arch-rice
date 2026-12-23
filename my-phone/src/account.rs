@@ -176,8 +176,9 @@ impl Account {
     pub fn token(&self, scope: &str, client: &str) -> Outcome<String> {
         match self {
             Self::Bound(account) => account.token(scope, client),
+            // The browser's token only serves the application it was made for.
             Self::Browser(token) => {
-                let tokens = browser::renew(token, scope, client)?;
+                let tokens = browser::renew(token, scope, crate::relay::CLIENT)?;
                 keyring::save("account", &tokens.saved())?;
                 Ok(tokens.access)
             }

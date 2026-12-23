@@ -12,6 +12,7 @@ mod browser;
 mod calls;
 mod client;
 mod clipboard;
+mod companion;
 mod direct;
 mod features;
 mod files;
@@ -40,7 +41,7 @@ use std::sync::Arc;
 
 /// Checks the way to the phone through the relay, without the daemon.
 fn check() -> Outcome {
-    let (link, _events) = link::Link::new(relay::Client::new(identity::Identity::load()?));
+    let (link, _events) = link::Link::new(relay::Client::new(identity::Identity::load()?, &relay::MAIN));
     let runner = link.clone();
     std::thread::spawn(move || runner.run());
     link.reach()?;
@@ -77,7 +78,8 @@ type Outcome<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn relay_link(hub: &Arc<hub::Hub>) -> Outcome<Arc<features::Features>> {
     let identity = identity::Identity::load()?;
     let device = identity.device.clone();
-    let (link, events) = link::Link::new(relay::Client::new(identity));
+    let phone = identity.phone.clone();
+    let (link, events) = link::Link::new(relay::Client::new(identity, &relay::MAIN));
     let features = Arc::new(features::Features::new(link.clone(), hub.clone(), &device)?);
     let follower = features.clone();
     std::thread::spawn(move || follower.follow(events));
@@ -88,6 +90,18 @@ fn relay_link(hub: &Arc<hub::Hub>) -> Outcome<Arc<features::Features>> {
     let listener = features.clone();
     std::thread::spawn(move || listener.watch_banners());
     std::thread::spawn(move || link.keep());
+    let files = features.clone();
+    std::thread::spawn(move || match setup::companion(&phone) {
+        Ok(identity) => {
+            let (companion, events) = companion::Companion::new(identity);
+            let (runner, keeper) = (companion.link.clone(), companion.link.clone());
+            let _ = files.companion.set(companion);
+            std::thread::spawn(move || runner.run());
+            std::thread::spawn(move || keeper.keep());
+            files.follow_companion(events);
+        }
+        Err(e) => eprintln!("my-phone: no way for files: {e}"),
+    });
     Ok(features)
 }
 

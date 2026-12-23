@@ -77,7 +77,15 @@ pub fn certificate_key(der: &[u8]) -> Outcome<VerifyingKey> {
 
 impl Identity {
     pub fn load() -> Outcome<Self> {
-        let saved = keyring::load("identity")?.ok_or("this computer is not linked to the phone yet")?;
+        Self::named("identity")?.ok_or_else(|| "this computer is not linked to the phone yet".into())
+    }
+
+    /// The identity saved as `name`, if there is one.
+    pub fn named(name: &str) -> Outcome<Option<Self>> {
+        keyring::load(name)?.map(|saved| Self::read(&saved)).transpose()
+    }
+
+    pub fn read(saved: &Value) -> Outcome<Self> {
         let text = |name: &str| saved[name].as_str().map(str::to_owned).ok_or("a saved name is missing");
         Ok(Self {
             device: text("device")?,

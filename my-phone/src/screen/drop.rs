@@ -16,7 +16,7 @@ use crate::relay::guid;
 /// The most the phone takes at once, and the largest file.
 const MOST: usize = 100;
 const LARGEST: u64 = 500 << 20;
-/// The phone needs a moment to go home, and another between hearing of the files and their drop.
+/// The phone needs a moment before each step: a window just open does not hear its keys yet.
 const HOLD: Duration = Duration::from_millis(900);
 /// How long the phone may stay silent.
 const SILENCE: Duration = Duration::from_secs(20);
@@ -30,6 +30,13 @@ pub enum Told {
     NotYet,
     Sent(u64),
     Done(Result<(), String>),
+}
+
+/// What to do next for a drop.
+pub enum Next {
+    /// Over an app the files would go to it: at home the phone keeps them.
+    Home,
+    Say(&'static str, Json),
 }
 
 /// The files to drop, and who follows them.
@@ -79,16 +86,17 @@ impl Drop {
         Ok(Self { id: guid(), session, items, waiting, told: files.told, begun: now, steps: 0, heard: now, running: 0 })
     }
 
-    /// The next thing to tell the phone, once its time has come: the files, then their drop.
-    pub fn due(&mut self) -> Option<(&'static str, Json)> {
-        if self.steps == 2 || self.begun.elapsed() < HOLD {
+    /// The next step, once its time has come: home, the files, then their drop.
+    pub fn due(&mut self) -> Option<Next> {
+        if self.steps == 3 || self.begun.elapsed() < HOLD {
             return None;
         }
         self.steps += 1;
         (self.begun, self.heard) = (Instant::now(), Instant::now());
         Some(match self.steps {
-            1 => ("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items })),
-            _ => ("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })),
+            1 => Next::Home,
+            2 => Next::Say("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items })),
+            _ => Next::Say("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })),
         })
     }
 
@@ -148,11 +156,14 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert!(drop.due().is_none());
         drop.begun -= HOLD;
-        let (target, body) = drop.due().unwrap();
+        assert!(matches!(drop.due(), Some(Next::Home)));
+        drop.begun -= HOLD;
+        let Some(Next::Say(target, body)) = drop.due() else { panic!("no files") };
         assert_eq!((target, &body["clipItems"][0]["fileSize"]), ("/drag/startPc", &json!(5)));
         assert!(drop.due().is_none());
         drop.begun -= HOLD;
-        assert_eq!(drop.due().unwrap().1["correlationId"], body["correlationId"]);
+        let Some(Next::Say("/drag/dropPc", end)) = drop.due() else { panic!("no drop") };
+        assert_eq!(end["correlationId"], body["correlationId"]);
         drop.begun -= HOLD;
         assert!(drop.due().is_none());
     }
