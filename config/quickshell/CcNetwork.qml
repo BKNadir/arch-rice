@@ -9,14 +9,12 @@ Column {
     readonly property real w: Math.min(width, 760)
 
     property var details: ({})      // propriétés de l'interface active (nmcli device show)
-    property var vpns: []           // [{ name, type, active }]
     property var ethernet: []       // [{ device, state, connection }]
     property bool airplane: false
     property string hostname: ""
 
     function refresh(): void {
         dev.run(["sh", "-c", "d=$(nmcli -t -f DEVICE,TYPE,STATE device | awk -F: '$3==\"connected\" && ($2==\"wifi\"||$2==\"ethernet\"){print $1; exit}'); [ -n \"$d\" ] && nmcli -t device show \"$d\""]);
-        conns.run(["nmcli", "-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"]);
         eth.run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]);
         radio.run(["nmcli", "-t", "radio", "all"]);
         host.run(["hostnamectl", "hostname"]);
@@ -36,12 +34,6 @@ Column {
         }
     }
     Cmd {
-        id: conns
-        onDone: out => root.vpns = out.split("\n").filter(l => /:(vpn|wireguard):/.test(l)).map(l => {
-            const p = l.split(":"); return { name: p[0], type: p[1], active: p[2] === "yes" };
-        })
-    }
-    Cmd {
         id: eth
         onDone: out => root.ethernet = out.split("\n").filter(l => l.split(":")[1] === "ethernet").map(l => {
             const p = l.split(":"); return { device: p[0], state: p[2], connection: p[3] };
@@ -50,8 +42,6 @@ Column {
     Cmd { id: radio; onDone: out => root.airplane = !out.includes("enabled") }
     Cmd { id: host; onDone: out => root.hostname = out.trim() }
     Cmd { id: action; onDone: root.refresh() }
-
-    function nm(args: var): void { action.run(["nmcli"].concat(args)); }
 
     // ---- Mode avion
     CcCard {
@@ -120,44 +110,8 @@ Column {
         }
     }
 
-    // ---- VPN
-    CcCard {
-        width: root.w
-        title: I18n.t("VPN")
-        hint: root.vpns.length === 0 ? I18n.t("Aucun VPN. Importer un fichier .ovpn ou WireGuard (.conf) l'ajoute ici.") : ""
-        Repeater {
-            model: root.vpns
-            CcRow {
-                required property var modelData
-                icon: "󰖂"
-                label: modelData.name
-                hint: modelData.type === "wireguard" ? "WireGuard" : "OpenVPN"
-                Toggle {
-                    checked: modelData.active
-                    onToggled: root.nm(["connection", modelData.active ? "down" : "up", "id", modelData.name])
-                }
-            }
-        }
-        CcRow {
-            icon: "󰁅"
-            label: I18n.t("Importer un VPN…")
-            hint: I18n.t("Fichier OpenVPN (.ovpn) ou WireGuard (.conf) depuis ~/Téléchargements")
-            clickable: true
-            separator: false
-            onClicked: {
-                vpnFiles.run(["sh", "-c", "find \"$(xdg-user-dir DOWNLOAD)\" \"$HOME\" -maxdepth 2 -type f \\( -name '*.ovpn' -o -name '*.conf' \\) 2>/dev/null | head -50"]);
-            }
-        }
-    }
-    Cmd {
-        id: vpnFiles
-        onDone: out => {
-            const files = out.split("\n").filter(f => f.length > 0);
-            ShellState.askPick(I18n.t("Importer un VPN"),
-                files.map(f => ({ value: f, label: f.split("/").pop(), hint: f })), "",
-                f => root.nm(["connection", "import", "type", f.endsWith(".ovpn") ? "openvpn" : "wireguard", "file", f]));
-        }
-    }
+    // ---- VPN and Tailscale
+    CcVpn { width: root.w }
 
     // ---- Avancé
     CcCard {

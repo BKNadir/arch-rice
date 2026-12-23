@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""VPN helper for the settings (CcVpn.qml).
+
+  qs-vpn add              create a NetworkManager VPN profile from one line of JSON on stdin
+                          (stdin, so that passwords and keys never show up in the process list)
+  qs-vpn tailscale-login [server]
+                          sign in to Tailscale (or a Headscale server) through the browser
+
+`add` prints {"uuid": ..., "publicKey": ...} on success; errors go to stderr with exit code 1.
+Profiles never connect on their own: autoconnect is off.
+"""
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+import uuid
+
+SERVICE = "org.freedesktop.NetworkManager."
+
+
+class VpnError(Exception):
+    pass
+
+
+def libnm():
+    import gi
+    gi.require_version("NM", "1.0")
+    from gi.repository import GLib, NM
+    return NM, GLib
+
+
+def wait(GLib, start, finish):
+    """Run one asynchronous libnm call and return its result."""
+    loop = GLib.MainLoop()
+    box = {}
+
+    def done(source, result, *_):
+        try:
+            box["value"] = finish(source, result)
+        except GLib.Error as e:
+            box["error"] = e.message
+        loop.quit()
+
+    start(done)
+    loop.run()
+    if "error" in box:
+        raise VpnError(box["error"])
+    return box["value"]
+
+
+def base_connection(NM, name, kind):
+    con = NM.SimpleConnection.new()
+    s = NM.SettingConnection.new()
+    s.props.id = name
+    s.props.uuid = str(uuid.uuid4())
+    s.props.type = kind
+    s.props.autoconnect = False
+    con.add_setting(s)
+    return con
+
+
+def save(NM, GLib, con):
+    client = NM.Client.new(None)
+    wait(GLib, lambda cb: client.add_connection_async(con, True, None, cb),
+         lambda c, r: c.add_connection_finish(r))
+    return con.get_uuid()
+
+
+# ---- Plugin based VPNs: (service, data, secrets)
+def plugin_settings(f):
+    server, user, password = f["server"], f.get("user", ""), f.get("password", "")
+    kind = f["type"]
+    if kind == "openconnect":
+        # The session cookie is asked for at every connection (flag 2 = not saved)
+        data = {"gateway": server, "protocol": f["protocol"], "cookie-flags": "2",
+                "gateway-flags": "2", "gwcert-flags": "2", "resolve-flags": "2"}
+        return "openconnect", data, {}
+    if kind == "ikev2":
+        data = {"address": server, "method": "eap", "user": user, "virtual": "yes",
+                "encap": "no", "ipcomp": "no", "password-flags": "0"}
+        if f.get("ca"):
+            data["certificate"] = existing_file(f["ca"])
+        return "strongswan", data, {"password": password}
+    if kind == "vpnc":
+        data = {"IPSec gateway": server, "IPSec ID": f["group"], "Xauth username": user,
+                "IPSec secret-flags": "0", "Xauth password-flags": "0",
+                "NAT Traversal Mode": "natt", "Vendor": "cisco"}
+        return "vpnc", data, {"IPSec secret": f["psk"], "Xauth password": password}
+    data = {"gateway": server, "user": user, "password-flags": "0"}
+    secrets = {"password": password}
+    if kind == "l2tp":
+        if f.get("psk"):
+            data.update({"ipsec-enabled": "yes", "machine-auth-type": "psk", "ipsec-psk-flags": "0"})
+            secrets["ipsec-psk"] = f["psk"]
+    elif kind == "pptp":
+        data["require-mppe"] = "yes"   # never fall back to an unencrypted tunnel
+    elif kind != "sstp":
+        raise VpnError("unknown VPN type: " + kind)
+    return kind, data, secrets
+
+
+def existing_file(path):
+    path = os.path.expanduser(path)
+    if not os.path.isfile(path):
+        raise VpnError("file not found: " + path)
+    return path
+
+
+def fill_vpn(setting, data, secrets):
+    for k, v in data.items():
+        if v:
+            setting.add_data_item(k, v)
+    for k, v in secrets.items():
+        if v:
+            setting.add_secret(k, v)
+        else:
+            setting.add_data_item(k + "-flags", "2")   # left empty: ask at every connection
+
+
+def add_plugin(f):
+    NM, GLib = libnm()
+    service, data, secrets = plugin_settings(f)
+    con = base_connection(NM, f.get("name") or f["server"], "vpn")
+    vpn = NM.SettingVpn.new()
+    vpn.props.service_type = SERVICE + service
+    fill_vpn(vpn, data, secrets)
+    con.add_setting(vpn)
+    return {"uuid": save(NM, GLib, con)}
+
+
+# ---- OpenVPN: NetworkManager reads the .ovpn, then the name and credentials are filled in
+def add_openvpn(f):
+    path = existing_file(f["file"])
+    r = subprocess.run(["nmcli", "connection", "import", "type", "openvpn", "file", path],
+                       capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    m = re.search(r"\(([0-9a-f-]{36})\)", r.stdout)
+    if r.returncode or not m:
+        raise VpnError((r.stderr or r.stdout).strip())
+    NM, GLib = libnm()
+    client = NM.Client.new(None)
+    con = client.get_connection_by_uuid(m[1])
+    s = con.get_setting_connection()
+    s.props.autoconnect = False
+    if f.get("name"):
+        s.props.id = f["name"]
+    vpn = con.get_setting_vpn()
+    if f.get("user"):
+        vpn.add_data_item("username", f["user"])
+    if f.get("password"):
+        vpn.add_data_item("password-flags", "0")
+        vpn.add_secret("password", f["password"])
+    wait(GLib, lambda cb: con.commit_changes_async(True, None, cb),
+         lambda c, r: c.commit_changes_finish(r))
+    return {"uuid": m[1]}
+
+
+# ---- WireGuard: read here rather than with `nmcli import`, which connects at once
+def parse_wireguard(text):
+    iface, peers, cur = {}, [], None
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            section = line.strip("[]").strip().lower()
+            if section == "peer":
+                peers.append({})
+                cur = peers[-1]
+            else:
+                cur = iface if section == "interface" else None
+        elif "=" in line and cur is not None:
+            k, v = (x.strip() for x in line.split("=", 1))
+            k = k.lower()
+            # Address, DNS and AllowedIPs may be repeated
+            cur[k] = cur[k] + "," + v if k in cur and k in ("address", "dns", "allowedips") else v
+    return iface, peers
+
+
+def split(value):
+    return [x.strip() for x in (value or "").split(",") if x.strip()]
+
+
+def add_wireguard(f):
+    public = None
+    if f.get("file"):
+        path = existing_file(f["file"])
+        with open(path, encoding="utf-8-sig") as fh:
+            iface, peers = parse_wireguard(fh.read())
+        name = f.get("name") or os.path.splitext(os.path.basename(path))[0]
+    else:
+        key = f.get("privateKey")
+        if not key:
+            key = subprocess.run(["wg", "genkey"], capture_output=True, text=True, check=True).stdout.strip()
+            public = subprocess.run(["wg", "pubkey"], input=key, capture_output=True, text=True, check=True).stdout.strip()
+        iface = {"privatekey": key, "address": f["address"], "dns": f.get("dns", "")}
+        peers = [{"publickey": f["publicKey"], "presharedkey": f.get("psk", ""), "endpoint": f["server"],
+                  "allowedips": f.get("allowedIps") or "0.0.0.0/0, ::/0", "persistentkeepalive": "25"}]
+        name = f.get("name") or f["server"]
+    if not iface.get("privatekey") or not peers:
+        raise VpnError("not a WireGuard configuration")
+
+    NM, GLib = libnm()
+    con = base_connection(NM, name, "wireguard")
+    # Interface names: 15 characters at most, unique among the profiles
+    used = {c.get_interface_name() for c in NM.Client.new(None).get_connections()}
+    stem = re.sub(r"[^A-Za-z0-9_-]", "", name)[:11] or "wg"
+    ifname = next(n for n in [stem] + [f"{stem}-{i}" for i in range(1, 999)]
+                  if n not in used and not os.path.exists("/sys/class/net/" + n))
+    con.get_setting_connection().props.interface_name = ifname
+
+    wg = NM.SettingWireGuard.new()
+    wg.props.private_key = iface["privatekey"]
+    if iface.get("listenport"):
+        wg.props.listen_port = int(iface["listenport"])
+    if iface.get("mtu"):
+        wg.props.mtu = int(iface["mtu"])
+    full = set()   # address families whose whole traffic goes through the tunnel
+    for p in peers:
+        peer = NM.WireGuardPeer.new()
+        if not peer.set_public_key(p.get("publickey", ""), False):
+            raise VpnError("invalid public key")
+        if p.get("presharedkey"):
+            if not peer.set_preshared_key(p["presharedkey"], False):
+                raise VpnError("invalid preshared key")
+            peer.set_preshared_key_flags(NM.SettingSecretFlags.NONE)
+        if p.get("endpoint") and not peer.set_endpoint(p["endpoint"], False):
+            raise VpnError("invalid server (host:port): " + p["endpoint"])
+        keepalive = p.get("persistentkeepalive", "")
+        if keepalive.isdigit():
+            peer.set_persistent_keepalive(int(keepalive))
+        for ip in split(p.get("allowedips")):
+            if not peer.append_allowed_ip(ip, False):
+                raise VpnError("invalid address: " + ip)
+            net = ipaddress.ip_network(ip, strict=False)
+            if net.prefixlen == 0:
+                full.add(net.version)
+        wg.append_peer(peer)
+    con.add_setting(wg)
+
+    addresses = [ipaddress.ip_interface(a) for a in split(iface.get("address"))]
+    servers, domains = [], []
+    for d in split(iface.get("dns")):
+        try:
+            servers.append(ipaddress.ip_address(d))
+        except ValueError:
+            domains.append(d)
+    for version, cls, family in ((4, NM.SettingIP4Config, 2), (6, NM.SettingIP6Config, 10)):
+        ip = cls.new()
+        own = [a for a in addresses if a.version == version]
+        ip.props.method = "manual" if own else "disabled"
+        for a in own:
+            ip.add_address(NM.IPAddress.new(family, str(a.ip), a.network.prefixlen))
+        if own:
+            for d in servers:
+                if d.version == version:
+                    ip.add_dns(str(d))
+            if any(d.version == version for d in servers):
+                for d in domains:
+                    ip.add_dns_search(d)
+                if version in full:
+                    # Every DNS query goes to the tunnel, as wg-quick does
+                    ip.props.dns_priority = -50
+                    ip.add_dns_search("~")
+        con.add_setting(ip)
+    out = {"uuid": save(NM, GLib, con)}
+    if public:
+        out["publicKey"] = public
+    return out
+
+
+def tailscale_login(server):
+    cmd = ["tailscale", "login", "--timeout=5m"]
+    if server:
+        cmd.append("--login-server=" + server)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    last, opened = "", False
+    for line in p.stdout:
+        last = line.strip() or last
+        m = re.search(r"https?://\S+", line)
+        if m and not opened:
+            opened = True
+            subprocess.Popen(["xdg-open", m[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if p.wait():
+        raise VpnError(last)
+
+
+def main():
+    args = sys.argv[1:]
+    try:
+        if args == ["add"]:
+            f = {k: v.strip() if k not in ("password", "psk") else v for k, v in json.loads(sys.stdin.readline()).items()}
+            add = {"openvpn": add_openvpn, "wireguard": add_wireguard}.get(f["type"], add_plugin)
+            print(json.dumps(add(f)))
+        elif args and args[0] == "tailscale-login":
+            tailscale_login(args[1] if len(args) > 1 else "")
+        else:
+            sys.exit(__doc__)
+    except (VpnError, ValueError, OSError, ImportError, subprocess.CalledProcessError) as e:
+        print(e, file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

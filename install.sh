@@ -134,6 +134,10 @@ install_system() {
     sudo systemctl disable sddm gdm lightdm 2>/dev/null || true
     sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
 
+    info "VPN : service Tailscale, réglable sans mot de passe depuis les réglages"
+    sudo systemctl enable --now tailscaled || warn "tailscaled n'a pas démarré : il le fera au redémarrage"
+    sudo tailscale set --operator="$USER" || warn "Tailscale : relance « sudo tailscale set --operator=$USER » après le redémarrage"
+
     info "Thème, fond d'écran et traductions du gestionnaire de session"
     "$DOT/bin/arch-rice-greeter-sync" || true
     printf '%s\n' "$USER" > /var/lib/arch-rice-greeter/last-user 2>/dev/null || true
