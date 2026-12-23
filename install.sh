@@ -47,8 +47,16 @@ install_links() {
     for f in "$DOT"/applications/*.desktop; do
         link "$f" "$HOME/.local/share/applications/$(basename "$f")"
     done
+    for f in "$DOT"/dbus/*.service; do
+        link "$f" "$HOME/.local/share/dbus-1/services/$(basename "$f")"
+    done
     # Folders open in the DE's file manager
     xdg-mime default arch-rice-folder.desktop inode/directory || true
+    # KDE, if it is installed too: its own file manager there, and it leaves the GTK theme of the DE alone
+    [ -e "$HOME/.config/kde-mimeapps.list" ] ||
+        printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' > "$HOME/.config/kde-mimeapps.list"
+    [ -e "$HOME/.config/kded6rc" ] ||
+        printf '[Module-gtkconfig]\nautoload=false\n' > "$HOME/.config/kded6rc"
 }
 
 install_packages() {
