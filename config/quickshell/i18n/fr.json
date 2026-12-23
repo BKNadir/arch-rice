@@ -354,7 +354,7 @@
   "ERR_PC_REMOVED_FROM_ACCOUNT": "Ce PC a été retiré du compte : déliez-le ici, puis refaites la liaison",
   "ERR_PHONE_AIRPLANE_MODE": "Le mode avion du téléphone est activé",
   "ERR_PHONE_BT_NO_ANSWER": "Le téléphone ne répond pas en Bluetooth",
-  "ERR_PHONE_BUTTON_NOT_RUN": "Le téléphone n'a pas exécuté le bouton (défaut de son application de liaison) : faites-le sur le téléphone",
+  "ERR_PHONE_BUTTON_NOT_RUN": "Le téléphone n'a pas exécuté le bouton : faites-le sur le téléphone",
   "ERR_PHONE_CLOSED_SCREEN": "Le téléphone a fermé son écran",
   "ERR_PHONE_DATA_SAVER": "L'économiseur de données du téléphone est activé",
   "ERR_PHONE_DECLINED": "Refusé sur le téléphone",
