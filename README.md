@@ -1,57 +1,59 @@
+[Lire en français](README.fr.md)
+
 # arch-rice
 
-Bureau Wayland pour **Arch Linux** : **Hyprland** (config Lua) avec une interface entièrement
-écrite en **Quickshell** (style « verre liquide »), et un **gestionnaire de session** (greeter)
-Quickshell aux mêmes couleurs, qui lance Hyprland ou tout autre DE installé (KDE, GNOME, Xfce…).
-Interface traduite en 27 langues.
+A Wayland desktop for **Arch Linux**: **Hyprland** (Lua configuration) with an interface written
+entirely in **Quickshell** ("liquid glass" style), and a matching Quickshell **login screen**
+(greeter) that starts Hyprland or any other installed desktop (KDE, GNOME, Xfce…).
+The interface is translated into 27 languages.
 
-> **Projet en cours de développement** : le dépôt évolue encore, certaines parties peuvent
-> changer ou être instables.
+> **Work in progress**: this repository is still changing, and some parts may change or be
+> unstable.
 
-## Aperçu
+## Preview
 
-![Bureau](docs/screenshots/desktop.webp)
-![Centre de contrôle](docs/screenshots/control-center.webp)
-![Lanceur](docs/screenshots/launcher.webp)
-![Gestionnaire de session](docs/screenshots/greeter.webp)
-![Choix de la session](docs/screenshots/greeter-sessions.webp)
+![Desktop](docs/screenshots/desktop.webp)
+![Control center](docs/screenshots/control-center.webp)
+![Launcher](docs/screenshots/launcher.webp)
+![Login screen](docs/screenshots/greeter.webp)
+![Session choice](docs/screenshots/greeter-sessions.webp)
 
 ## Installation
 
-Sur un Arch Linux installé (base + réseau + un compte avec sudo) :
+On an installed Arch Linux (base system, network and an account with sudo):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh | bash
 ```
 
-Ou avec le script, depuis le dépôt :
+Or with the script, from the repository:
 
 ```sh
 git clone https://github.com/BKNadir/arch-rice.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
-Le script demande d'abord quels logiciels ajouter (navigateur, bureautique, discussion, jeux, VPN,
-yay, Flatpak…) : ce qui est déjà installé est indiqué, et rien n'est ajouté sans être choisi. Il
-installe aussi le pilote de la carte graphique détectée.
+The script first asks which programs to add (browser, office, chat, games, VPN, yay, Flatpak…):
+those already installed are marked, and nothing is added unless you choose it. It also installs the
+driver for the graphics card it detects.
 
 ```sh
-~/dotfiles/install.sh --apps   # choisir d'autres logiciels plus tard
-~/dotfiles/install.sh --gpu    # voir les pilotes prévus, sans rien installer
+~/dotfiles/install.sh --apps   # choose other programs later
+~/dotfiles/install.sh --gpu    # show the drivers needed, without installing anything
 ```
 
-La liste proposée est dans `packages/apps.txt`.
+The programs offered are listed in `packages/apps.txt`.
 
-Redémarrer une fois l'installation terminée.
+Restart once the installation is finished.
 
-## Raccourcis utiles
+## Useful shortcuts
 
-| Touches | Action |
+| Keys | Action |
 |---|---|
-| `Super + Entrée` | Terminal |
-| `Super + D` | Lanceur |
-| `Super + I` | Centre de contrôle |
-| `Super + H` | Aide : tous les raccourcis |
-| `Super + L` | Verrouiller |
-| `Super + Ctrl + Q` | Menu d'alimentation |
-| `Super + Shift + B` | Redémarrer Quickshell |
+| `Super + Enter` | Terminal |
+| `Super + D` | Launcher |
+| `Super + I` | Control center |
+| `Super + H` | Help: all the shortcuts |
+| `Super + L` | Lock |
+| `Super + Ctrl + Q` | Power menu |
+| `Super + Shift + B` | Restart Quickshell |

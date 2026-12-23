@@ -1,12 +1,12 @@
 import QtQuick
 import Quickshell
 
-// Network page: VPN profiles (every NetworkManager VPN type), Tailscale and ZeroTier.
+// Network page: VPN profiles (every NetworkManager VPN type), Tailscale, NetBird and ZeroTier.
 // Profiles are created by bin/qs-vpn. Only what is installed is shown (install.sh --apps adds the rest).
 Column {
     id: root
     spacing: 16
-    visible: plugins.length > 0 || vpns.length > 0 || tailShown || zeroShown
+    visible: plugins.length > 0 || vpns.length > 0 || tailShown || birdShown || zeroShown
 
     property var vpns: []           // [{ uuid, name, type, service, active }]
     property var plugins: []        // installed NetworkManager plugins ("openvpn", "l2tp"…)
@@ -78,13 +78,15 @@ Column {
         ts.run(["sh", "-c", "command -v tailscale >/dev/null || { echo '{\"missing\":true}'; exit; }; "
             + "s=$(tailscale status --json 2>/dev/null) && p=$(tailscale debug prefs 2>/dev/null) || { echo '{\"stopped\":true}'; exit; }; "
             + "printf '{\"status\":%s,\"prefs\":%s}' \"$s\" \"$p\""]);
+        nb.run(["sh", "-c", "command -v netbird >/dev/null || { echo '{\"missing\":true}'; exit; }; "
+            + "systemctl is-active -q netbird@main netbird && timeout 3 netbird status --json 2>/dev/null || echo '{\"stopped\":true}'"]);
         zt.run(["sh", "-c", "command -v zerotier-cli >/dev/null || { echo '{\"missing\":true}'; exit; }; "
             + "systemctl is-active -q zerotier-one || { echo '{\"stopped\":true}'; exit; }; "
             + "i=$(zerotier-cli -j info 2>/dev/null) && n=$(zerotier-cli -j listnetworks 2>/dev/null) || { echo '{\"denied\":true}'; exit; }; "
             + "printf '{\"info\":%s,\"networks\":%s}' \"$i\" \"$n\""]);
     }
     Component.onCompleted: refresh()
-    Timer { interval: 4000; running: root.parent?.visible ?? false; repeat: true; onTriggered: if (!list.running && !ts.running && !zt.running) root.refresh() }
+    Timer { interval: 4000; running: root.parent?.visible ?? false; repeat: true; onTriggered: if (!list.running && !ts.running && !nb.running && !zt.running) root.refresh() }
 
     Cmd {
         id: list
@@ -175,8 +177,7 @@ Column {
         width: root.width
         visible: root.plugins.length > 0 || root.vpns.length > 0
         title: I18n.t("VPN")
-        hint: root.msg !== "" ? root.msg
-            : root.vpns.length === 0 ? I18n.t("VPN_NONE_ADD_HINT") : ""
+        hint: root.msg
         Repeater {
             model: root.vpns
             CcRow {
@@ -281,7 +282,7 @@ Column {
             if (code !== 0) {
                 // Changing settings without root needs this user to be the Tailscale operator
                 if (/access denied|operator/i.test(err)) {
-                    root.tailMsg = I18n.t("ERR_TS_NOT_ALLOWED");
+                    root.tailMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["Tailscale"]);
                     Terminal.run("Tailscale", root.operatorCmd);
                 } else root.tailMsg = err.trim();
             }
@@ -299,7 +300,7 @@ Column {
         onDone: (out, code) => {
             root.tailMsg = code === 0 ? "" : err.trim();
             if (code !== 0 && /access denied|operator/i.test(err)) {
-                root.tailMsg = I18n.t("ERR_TS_NOT_ALLOWED");
+                root.tailMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["Tailscale"]);
                 Terminal.run("Tailscale", root.operatorCmd);
             }
             root.refresh();
@@ -315,7 +316,7 @@ Column {
         CcRow {
             visible: root.tail.stopped === true
             icon: "󰖂"
-            label: I18n.t("ERR_TS_SERVICE_STOPPED")
+            label: I18n.t("ERR_VPN_SERVICE_STOPPED_X", ["Tailscale"])
             separator: false
             CcButton {
                 primary: true
@@ -405,9 +406,97 @@ Column {
             label: I18n.t("SIGN_OUT")
             clickable: true
             separator: false
-            onClicked: ShellState.askConfirm(I18n.t("TS_SIGN_OUT_ASK"),
-                I18n.t("TS_SIGN_OUT_HINT"),
+            onClicked: ShellState.askConfirm(I18n.t("VPN_SIGN_OUT_ASK_X", ["Tailscale"]),
+                I18n.t("VPN_SIGN_OUT_HINT_X", ["Tailscale"]),
                 I18n.t("SIGN_OUT_CONFIRM"), () => root.tailscale(["logout"]))
+        }
+    }
+
+    // ---- NetBird
+    property var bird: ({})            // { missing } | { stopped } | what `netbird status` tells
+    property string birdMsg: ""
+    readonly property string birdState: bird.daemonStatus ?? ""
+    readonly property bool birdShown: birdState !== "" || bird.stopped === true
+    readonly property bool birdSigned: birdState === "Connected" || birdState === "Connecting" || birdState === "Idle"
+    readonly property string birdSetup: "\"$HOME/.local/bin/qs-vpn\" netbird-setup"
+
+    Cmd {
+        id: nb
+        onDone: out => { try { root.bird = JSON.parse(out); } catch (e) { root.bird = { stopped: true }; } }
+    }
+    function netbird(args: var): void {
+        if (nbAct.running) return;
+        root.birdMsg = "";
+        nbAct.run(args);
+    }
+    function birdUp(server: string): void {
+        root.netbird([Quickshell.env("HOME") + "/.local/bin/qs-vpn", "netbird-up"].concat(server ? [server] : []));
+        if (!root.birdSigned) root.birdMsg = I18n.t("TS_FINISH_IN_BROWSER");
+    }
+    Cmd {
+        id: nbAct
+        onDone: (out, code) => {
+            const said = err.trim() || out.trim();
+            root.birdMsg = code === 0 ? "" : said.split("\n")[0];
+            // Only the owner of the profile controls it
+            if (code !== 0 && /owner|another user/i.test(said)) {
+                root.birdMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["NetBird"]);
+                Terminal.run("NetBird", root.birdSetup);
+            }
+            root.refresh();
+        }
+    }
+
+    CcCard {
+        width: root.width
+        visible: root.birdShown
+        title: "NetBird"
+        hint: root.birdMsg
+
+        CcRow {
+            visible: root.bird.stopped === true
+            icon: "󰖂"
+            label: I18n.t("ERR_VPN_SERVICE_STOPPED_X", ["NetBird"])
+            separator: false
+            CcButton { primary: true; text: I18n.t("START"); onClicked: Terminal.run("NetBird", root.birdSetup) }
+        }
+
+        // Signed out
+        CcRow {
+            visible: root.birdState !== "" && !root.birdSigned
+            icon: "󰒍"
+            label: I18n.t("TS_CUSTOM_SERVER")
+            hint: I18n.t("OPTIONAL")
+            CcField { id: birdServer; width: 300; placeholder: "https://netbird.example.com" }
+        }
+        CcRow {
+            visible: root.birdState !== "" && !root.birdSigned
+            icon: "󰖂"
+            label: I18n.t("TS_NO_ACCOUNT")
+            separator: false
+            CcButton { primary: true; busy: nbAct.running; text: I18n.t("SIGN_IN"); onClicked: root.birdUp(birdServer.text.trim()) }
+        }
+
+        // Signed in
+        CcRow {
+            visible: root.birdSigned
+            icon: "󰖂"
+            label: root.bird.fqdn || "NetBird"
+            hint: root.birdState === "Idle" ? I18n.t("DISABLED")
+                : root.birdState === "Connecting" ? I18n.t("CONNECTING") : (root.bird.netbirdIp ?? "").split("/")[0]
+            Toggle {
+                checked: root.birdState !== "Idle"
+                onToggled: if (checked) root.netbird(["netbird", "down"]); else root.birdUp("")
+            }
+        }
+        CcRow {
+            visible: root.birdSigned
+            icon: "󰍃"
+            label: I18n.t("SIGN_OUT")
+            clickable: true
+            separator: false
+            onClicked: ShellState.askConfirm(I18n.t("VPN_SIGN_OUT_ASK_X", ["NetBird"]), I18n.t("VPN_SIGN_OUT_HINT_X", ["NetBird"]),
+                I18n.t("SIGN_OUT_CONFIRM"), () => root.netbird(["netbird", "logout"]))
         }
     }
 

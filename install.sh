@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Installation des dotfiles (Arch Linux + Hyprland + Quickshell).
+# Installs the dotfiles (Arch Linux + Hyprland + Quickshell).
 #
-#   ./install.sh            installe les paquets, crée les liens, configure le système
-#   ./install.sh --links    crée uniquement les liens symboliques
-#   ./install.sh --apps     choisit des logiciels à ajouter (navigateur, bureautique, VPN…)
-#   ./install.sh --gpu      montre les pilotes graphiques prévus pour ce PC, sans rien installer
+#   ./install.sh            installs the packages, creates the links, sets up the system
+#   ./install.sh --links    only creates the symbolic links
+#   ./install.sh --apps     chooses programs to add (browser, office, VPN…)
+#   ./install.sh --gpu      shows the graphics drivers this computer needs, installs nothing
 #
-# Sur une machine neuve, le plus simple est bootstrap.sh (une seule commande, voir README).
-# Le script peut être relancé sans risque : il ne refait que ce qui manque.
+# On a new computer, the easiest is bootstrap.sh (a single command, see the README).
+# The script can safely be run again: it only does what is missing.
 #
-# Les fichiers existants sont déplacés dans ~/.dotfiles-backup-<date> avant d'être remplacés.
+# Existing files are moved to ~/.dotfiles-backup-<date> before they are replaced.
 set -euo pipefail
 
-[ "$(id -u)" -ne 0 ] || { echo "Lance install.sh avec ton compte utilisateur, pas en root." >&2; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "Run install.sh with your user account, not as root." >&2; exit 1; }
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
@@ -28,11 +28,11 @@ link() {
     if [ -e "$dst" ] || [ -L "$dst" ]; then
         mkdir -p "$BACKUP"
         mv "$dst" "$BACKUP/"
-        warn "sauvegardé : $dst -> $BACKUP/"
+        warn "saved: $dst -> $BACKUP/"
     fi
     mkdir -p "$(dirname "$dst")"
     ln -s "$src" "$dst"
-    info "lien : $dst"
+    info "link: $dst"
 }
 
 install_links() {
@@ -75,8 +75,8 @@ installed() { pacman -T "$@" >/dev/null 2>&1; }
 
 ask_yes() {   # <question>
     local a
-    read -rp "$1 [o/N] " a || a=""
-    [[ "$a" =~ ^[oOyY] ]]
+    read -rp "$1 [y/N] " a || a=""
+    [[ "$a" =~ ^[yY] ]]
 }
 
 # Language of the system for the programs that have a package per language: "<prefix>-fr"
@@ -95,7 +95,7 @@ choose_category() {   # <category> <lines of apps.txt>…
         IFS='|' read -r _ source pkgs name text <<<"$line"
         # shellcheck disable=SC2086
         if installed $pkgs; then
-            printf '   \033[1;32m✓\033[0m %s — déjà installé\n' "$name"
+            printf '   \033[1;32m✓\033[0m %s — already installed\n' "$name"
         elif [ "$source" = aur ] && [ -z "$WANT_YAY" ]; then
             found+=("$name")
         else
@@ -103,13 +103,13 @@ choose_category() {   # <category> <lines of apps.txt>…
             printf '  %2d) %s — %s%s\n' "$n" "$name" "$text" "$([ "$source" != aur ] || echo ' (AUR)')"
         fi
     done
-    [ ${#found[@]} -eq 0 ] || printf '      Avec yay seulement : %s\n' "$(printf '%s, ' "${found[@]}" | sed 's/, $//')"
+    [ ${#found[@]} -eq 0 ] || printf '      Only with yay: %s\n' "$(printf '%s, ' "${found[@]}" | sed 's/, $//')"
     [ $n -gt 0 ] || return 0
     while :; do
-        read -rp "Numéros à installer, séparés par des espaces (Entrée : aucun) : " answer || answer=""
+        read -rp "Numbers to install, separated by spaces (Enter: none): " answer || answer=""
         answer="${answer//,/ }" ok=1
         for a in $answer; do
-            [[ "$a" =~ ^[0-9]{1,3}$ ]] && [ $((10#$a)) -ge 1 ] && [ $((10#$a)) -le $n ] || { warn "« $a » n'est pas dans la liste"; ok=""; }
+            [[ "$a" =~ ^[0-9]{1,3}$ ]] && [ $((10#$a)) -ge 1 ] && [ $((10#$a)) -le $n ] || { warn "'$a' is not in the list"; ok=""; }
         done
         [ -z "$ok" ] || break
     done
@@ -131,18 +131,18 @@ choose_category() {   # <category> <lines of apps.txt>…
 
 choose_apps() {
     if [ ! -t 0 ]; then
-        warn "Pas de clavier : aucun logiciel proposé. Plus tard : $DOT/install.sh --apps"
+        warn "No keyboard: no program offered. Later: $DOT/install.sh --apps"
         return
     fi
-    info "Logiciels à installer (tout peut être passé avec Entrée)"
+    info "Programs to install (press Enter to skip any question)"
     if command -v yay >/dev/null; then
-        info "yay est déjà installé"; WANT_YAY=1
-    elif ask_yes "Installer yay ? Il donne accès aux logiciels de l'AUR (Brave, ONLYOFFICE…) et les met à jour."; then
+        info "yay is already installed"; WANT_YAY=1
+    elif ask_yes "Install yay? It gives access to the programs of the AUR (Brave, ONLYOFFICE…) and updates them."; then
         WANT_YAY=1
     fi
     if command -v flatpak >/dev/null; then
-        info "Flatpak est déjà installé"
-    elif ask_yes "Installer Flatpak ? Il donne accès aux logiciels de Flathub."; then
+        info "Flatpak is already installed"
+    elif ask_yes "Install Flatpak? It gives access to the programs of Flathub."; then
         WANT_FLATPAK=1; APPS_REPO+=(flatpak)
     fi
     local c line; local -a lines=() categories=() part
@@ -156,14 +156,14 @@ choose_apps() {
     echo
     local -a all=("${APPS_REPO[@]}" "${APPS_AUR[@]}")
     [ -z "$WANT_YAY" ] || command -v yay >/dev/null || all=(yay "${all[@]}")
-    if [ ${#all[@]} -gt 0 ]; then info "À installer : ${all[*]}"; else info "Aucun logiciel à ajouter"; fi
+    if [ ${#all[@]} -gt 0 ]; then info "To install: ${all[*]}"; else info "No program to add"; fi
 }
 
 # Steam needs the 32-bit repository, and the 32-bit side of the graphics drivers
 enable_multilib() {
     [ -n "$WANT_MULTILIB" ] || return 0
     if ! grep -qE '^\[multilib\]' /etc/pacman.conf; then
-        info "Activation du dépôt multilib"
+        info "Enabling the multilib repository"
         sudo sed -i '/^#\[multilib\]$/,/^#Include/s/^#//' /etc/pacman.conf
     fi
     local p
@@ -186,12 +186,12 @@ get_yay() {
     local tmp; tmp="$(mktemp -d)"
     git clone -q https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
     if [ -n "$WANT_YAY" ]; then
-        info "Installation de yay"
+        info "Installing yay"
         (cd "$tmp/yay-bin" && makepkg -si --noconfirm --needed)
         rm -rf "$tmp"
         YAY=yay
     else
-        info "Outil temporaire pour l'AUR (yay ne sera pas installé)"
+        info "Temporary tool for the AUR (yay will not be installed)"
         (cd "$tmp/yay-bin" && PKGDEST="$tmp" makepkg -s --noconfirm && bsdtar -xf "$tmp"/yay-bin-[0-9]*.pkg.tar* -C "$tmp" usr/bin/yay)
         YAY="$tmp/usr/bin/yay"
         # shellcheck disable=SC2064
@@ -203,29 +203,33 @@ from_aur() { get_yay && "$YAY" -S --needed --answerdiff None --answerclean None 
 # On their own: a program that fails does not stop the desktop
 install_apps() {
     if [ ${#APPS_REPO[@]} -gt 0 ]; then
-        info "Installation des logiciels choisis"
-        sudo pacman -S --needed "${APPS_REPO[@]}" || warn "Des logiciels n'ont pas été installés : relance $DOT/install.sh --apps"
+        info "Installing the chosen programs"
+        sudo pacman -S --needed "${APPS_REPO[@]}" || warn "Some programs were not installed: run again $DOT/install.sh --apps"
     fi
-    if [ -n "$WANT_YAY" ]; then get_yay || warn "yay n'a pas pu être installé"; fi
+    if [ -n "$WANT_YAY" ]; then get_yay || warn "yay could not be installed"; fi
     if [ ${#APPS_AUR[@]} -gt 0 ]; then
-        from_aur "${APPS_AUR[@]}" || warn "Des logiciels de l'AUR n'ont pas été installés : relance $DOT/install.sh --apps"
+        from_aur "${APPS_AUR[@]}" || warn "Some programs of the AUR were not installed: run again $DOT/install.sh --apps"
     fi
     if [ -n "$WANT_FLATPAK" ] && command -v flatpak >/dev/null; then
         sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
-            warn "Flathub n'a pas pu être ajouté"
+            warn "Flathub could not be added"
     fi
 }
 
 # Services of the VPN programs that are there
 install_vpn() {
     if command -v tailscale >/dev/null; then
-        info "VPN : service Tailscale, réglable sans mot de passe depuis les réglages"
-        sudo systemctl enable --now tailscaled || warn "tailscaled n'a pas démarré : il le fera au redémarrage"
-        sudo tailscale set --operator="$USER" || warn "Tailscale : relance « sudo tailscale set --operator=$USER » après le redémarrage"
+        info "VPN: Tailscale service, managed from the settings without a password"
+        sudo systemctl enable --now tailscaled || warn "tailscaled did not start: it will after a restart"
+        sudo tailscale set --operator="$USER" || warn "Tailscale: run 'sudo tailscale set --operator=$USER' after the restart"
     fi
     if command -v zerotier-cli >/dev/null; then
-        info "VPN : service ZeroTier, réglable sans mot de passe depuis les réglages"
-        "$DOT/bin/qs-vpn" zerotier-setup || warn "ZeroTier : à terminer depuis Réglages > Réseau et Internet"
+        info "VPN: ZeroTier service, managed from the settings without a password"
+        "$DOT/bin/qs-vpn" zerotier-setup || warn "ZeroTier: to be finished from Settings > Network & Internet"
+    fi
+    if command -v netbird >/dev/null; then
+        info "VPN: NetBird service, managed from the settings without a password"
+        "$DOT/bin/qs-vpn" netbird-setup || warn "NetBird: to be finished from Settings > Network & Internet"
     fi
 }
 
@@ -250,7 +254,7 @@ detect_gpus() {
     while read -r line; do
         [[ "$line" =~ \[03[0-9a-f]{2}\]:\ (.*)\ \[([0-9a-f]{4}):([0-9a-f]{4})\] ]] || continue
         name="${BASH_REMATCH[1]}" vendor="${BASH_REMATCH[2]}" id="${BASH_REMATCH[3]}"
-        info "Carte graphique : $name"
+        info "Graphics card: $name"
         case "$vendor" in
             8086) GPU_PKGS+=(vulkan-intel intel-media-driver libva-intel-driver); others=1 ;;   # video: since Broadwell, and before
             1002) GPU_PKGS+=(vulkan-radeon); others=1 ;;
@@ -261,16 +265,16 @@ detect_gpus() {
                     open) [ -n "$nvidia" ] || nvidia=open ;;
                 esac ;;
             1af4|15ad|1b36|1234|80ee) GPU_PKGS+=(vulkan-virtio); others=1 ;;                     # virtual machines
-            *) warn "Carte non reconnue : pilote générique" ;;
+            *) warn "Unknown card: generic driver" ;;
         esac
     done < <(LC_ALL=C lspci -nn)
 
     list="$(kernels)"
     if [ "$nvidia" = old ]; then
-        warn "Carte NVIDIA ancienne : NVIDIA ne la prend plus en charge, pilote libre nouveau"
+        warn "Old NVIDIA card, no longer supported by NVIDIA: free driver nouveau"
         GPU_PKGS+=(vulkan-nouveau)
     elif [ -n "$nvidia" ] && pacman -T NVIDIA-MODULE >/dev/null; then
-        info "Pilote NVIDIA déjà installé : conservé"
+        info "NVIDIA driver already installed: kept"
     elif [ -n "$nvidia" ]; then
         GPU_PKGS+=(libva-nvidia-driver)
         if [ "$nvidia" = open ] && [ "$list" = linux ]; then
@@ -294,20 +298,20 @@ detect_gpus() {
         GPU_LAST+=(nvidia-prime)
     fi
     mapfile -t GPU_PKGS < <(printf '%s\n' "${GPU_PKGS[@]}" | awk '!seen[$0]++')
-    info "Pilotes : ${GPU_PKGS[*]} ${GPU_AUR[*]/%/ (AUR)} ${GPU_LAST[*]}"
+    info "Drivers: ${GPU_PKGS[*]} ${GPU_AUR[*]/%/ (AUR)} ${GPU_LAST[*]}"
 }
 
 install_packages() {
     choose_apps
-    info "Pilotes graphiques"
+    info "Graphics drivers"
     command -v lspci >/dev/null || sudo pacman -S --needed pciutils
     detect_gpus
     enable_multilib
 
-    info "Mise à jour du système"
+    info "Updating the system"
     sudo pacman -Syu
 
-    info "Installation des paquets officiels"
+    info "Installing the official packages"
     local pkgs=() p local_v repo_v
     while read -r p; do
         [ -z "$p" ] && continue
@@ -315,7 +319,7 @@ install_packages() {
             local_v="$(pacman -Q "$p" | awk '{print $2}')"
             repo_v="$(pacman -Si "$p" 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')"
             if [ -n "$repo_v" ] && [ "$(vercmp "$local_v" "$repo_v")" -gt 0 ]; then
-                warn "$p $local_v est plus récent que le dépôt ($repo_v) : conservé"
+                warn "$p $local_v is newer than the repository ($repo_v): kept"
                 continue
             fi
         fi
@@ -324,22 +328,22 @@ install_packages() {
     printf '%s\n' "${pkgs[@]}" | sudo pacman -S --needed -
 
     if [ ${#GPU_AUR[@]} -gt 0 ]; then
-        info "Pilote NVIDIA pour carte ancienne (AUR, compilation)"
+        info "NVIDIA driver for an older card (AUR, built here)"
         # On its own: the desktop still gets installed if it fails, with the free driver
         if from_aur "${GPU_AUR[@]}"; then
             [ ${#GPU_LAST[@]} -eq 0 ] || sudo pacman -S --needed "${GPU_LAST[@]}"
         else
-            warn "Le pilote NVIDIA n'a pas pu être installé : relance install.sh"
+            warn "The NVIDIA driver could not be installed: run install.sh again"
         fi
     fi
-    info "Installation des paquets AUR"
+    info "Installing the AUR packages"
     local -a aur; mapfile -t aur < <(grep -vE '^\s*(#|$)' "$DOT/packages/aur.txt")
     installed "${aur[@]}" || from_aur "${aur[@]}"
     install_apps
 }
 
 install_system() {
-    info "Gestionnaire de session (greeter Quickshell) et écran de connexion greetd"
+    info "Login screen (greetd and the Quickshell greeter)"
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
     # Unlock the GNOME keyring (login keyring) with the login password at session start
     sudo install -Dm644 "$DOT/system/etc/pam.d/greetd" /etc/pam.d/greetd
@@ -363,7 +367,7 @@ install_system() {
     # Its cache, kept between two starts (greetd's package creates the `greeter` user)
     sudo install -d -m700 -o greeter -g greeter /var/cache/arch-rice-greeter
 
-    info "Écran de démarrage Plymouth (logo Arch animé)"
+    info "Plymouth boot screen (animated Arch logo)"
     sudo rm -rf /usr/share/plymouth/themes/arch-animated
     sudo install -d -m755 /usr/share/plymouth/themes/arch-animated
     sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
@@ -386,12 +390,12 @@ install_system() {
         sudo mkinitcpio -P
     fi
 
-    info "Mode tablette : interrupteur « écran replié » lisible par la session"
+    info "Tablet mode: the 'screen folded' switch, readable by the session"
     sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
-    info "Batterie : limite de charge modifiable depuis les réglages"
+    info "Battery: charge limit, changed from the settings"
     sudo install -Dm644 "$DOT/system/etc/udev/rules.d/71-battery-charge-limit.rules" /etc/udev/rules.d/71-battery-charge-limit.rules
     sudo udevadm control --reload && sudo udevadm trigger
-    info "Bluetooth : le PC s'annonce comme un ordinateur"
+    info "Bluetooth: this PC shows up as a computer"
     # BlueZ does not know every chassis ("convertible" for one) and then announces no kind of device at all.
     if [ -f /etc/bluetooth/main.conf ]; then
         local class=0x000104   # desktop computer
@@ -403,46 +407,46 @@ install_system() {
 
     install_vpn
 
-    info "Thème, fond d'écran et traductions du gestionnaire de session"
+    info "Theme, wallpaper and translations of the login screen"
     "$DOT/bin/arch-rice-greeter-sync" || true
     printf '%s\n' "$USER" > /var/lib/arch-rice-greeter/last-user 2>/dev/null || true
 }
 
 install_my_phone() {
-    info "My Phone : service du téléphone"
+    info "My Phone: the phone service"
     (cd "$DOT/my-phone" && cargo build --release --locked)
     install -Dm755 "$DOT/my-phone/target/release/my-phone" "$HOME/.local/bin/my-phone"
 }
 
 install_user() {
-    info "Dossiers utilisateur (Images, Documents…)"
+    info "User folders (Pictures, Documents…)"
     xdg-user-dirs-update || true
 
     if [ "$(getent passwd "$USER" | cut -d: -f7)" != "/usr/bin/zsh" ]; then
-        info "Shell par défaut : zsh"
+        info "Default shell: zsh"
         sudo chsh -s /usr/bin/zsh "$USER"
     fi
 
     # The terminal's zsh plugins
     local omz="$HOME/.oh-my-zsh" plug
-    [ -e "$omz" ] || git clone -q --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$omz" || warn "oh-my-zsh n'a pas pu être téléchargé"
+    [ -e "$omz" ] || git clone -q --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$omz" || warn "oh-my-zsh could not be downloaded"
     for plug in zsh-users/zsh-autosuggestions zdharma-continuum/fast-syntax-highlighting; do
         [ ! -d "$omz" ] || [ -e "$omz/custom/plugins/${plug#*/}" ] ||
-            git clone -q --depth 1 "https://github.com/$plug.git" "$omz/custom/plugins/${plug#*/}" || warn "$plug n'a pas pu être téléchargé"
+            git clone -q --depth 1 "https://github.com/$plug.git" "$omz/custom/plugins/${plug#*/}" || warn "$plug could not be downloaded"
     done
 
-    # Fond d'écran : images dans ~/Pictures/wallpaper
+    # Wallpaper: pictures in ~/Pictures/wallpaper
     local wall="$HOME/Pictures/wallpaper"
     mkdir -p "$wall"
     if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
-        info "Fond d'écran par défaut : $wall/arch-rice.png"
+        info "Default wallpaper: $wall/arch-rice.png"
         mkdir -p "$wall"
         magick -size 3840x2160 -define gradient:angle=135 gradient:'#1b1f3a'-'#5b3a8c' \
             \( -size 3840x2160 radial-gradient:'#7aa2ff66'-'#00000000' \) -compose screen -composite \
             "$wall/arch-rice.png"
     fi
 
-    info "Synchronisation du thème pour le gestionnaire de session"
+    info "Sharing the theme with the login screen"
     "$DOT/bin/arch-rice-greeter-sync" || true
 }
 
@@ -464,7 +468,7 @@ else
     install_links
     install_system
     install_user
-    install_my_phone || warn "My Phone n'a pas pu être installé"
-    info "Terminé. Redémarre : le gestionnaire de session Quickshell s'affiche, puis Hyprland démarre avec l'interface Quickshell."
-    info "Raccourcis : Super + H. Réglages : clic sur l'icône des réglages dans la barre."
+    install_my_phone || warn "My Phone could not be installed"
+    info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
+    info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

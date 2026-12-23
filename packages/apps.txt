@@ -1,61 +1,62 @@
 # Programs offered by install.sh: nothing here is installed without being chosen.
 # category | source (repo, multilib, aur) | packages | name | description
-Navigateurs internet|repo|firefox|Firefox|le navigateur libre de Mozilla
-Navigateurs internet|repo|chromium|Chromium|la base libre de Chrome
-Navigateurs internet|aur|brave-bin|Brave|bloque les publicités, base Chromium
-Navigateurs internet|repo|vivaldi|Vivaldi|très personnalisable, base Chromium
-Navigateurs internet|repo|librewolf|LibreWolf|Firefox réglé pour la vie privée
-Navigateurs internet|aur|google-chrome|Google Chrome|le navigateur de Google
-Navigateurs internet|repo|torbrowser-launcher|Tor Browser|navigation anonyme
-Vidéo et musique|repo|vlc vlc-plugins-all|VLC|lit presque tout
-Vidéo et musique|repo|mpv|mpv|lecteur vidéo léger
-Vidéo et musique|repo|haruna|Haruna|lecteur vidéo simple, basé sur mpv
-Vidéo et musique|repo|spotify-launcher|Spotify|musique en ligne
-Vidéo et musique|repo|strawberry|Strawberry|bibliothèque musicale
-Bureautique et documents|repo|libreoffice-fresh|LibreOffice|textes, tableaux, présentations
-Bureautique et documents|aur|onlyoffice-bin|ONLYOFFICE|proche de Microsoft Office
-Bureautique et documents|aur|openoffice-bin|Apache OpenOffice|peu mis à jour, LibreOffice est conseillé
-Bureautique et documents|repo|papers|Papers|lecteur de PDF
-Bureautique et documents|repo|loupe|Loupe|visionneuse d'images
-Bureautique et documents|repo|obsidian|Obsidian|prise de notes
-Discussion et mail|repo|discord|Discord|salons vocaux et messages
-Discussion et mail|aur|vesktop-bin|Vesktop|Discord adapté à Wayland (partage d'écran)
-Discussion et mail|repo|telegram-desktop|Telegram|messagerie
-Discussion et mail|repo|signal-desktop|Signal|messagerie chiffrée
-Discussion et mail|repo|element-desktop|Element|messagerie Matrix
-Discussion et mail|repo|thunderbird|Thunderbird|mails et agenda
-Jeux|multilib|steam|Steam|active le dépôt multilib d'Arch
-Jeux|repo|lutris|Lutris|jeux Windows et autres plateformes
-Jeux|aur|heroic-games-launcher-bin|Heroic|jeux Epic, GOG et Amazon
-Jeux|repo|prismlauncher|Prism Launcher|Minecraft
-Jeux|repo|gamemode mangohud|GameMode et MangoHud|performances et images par seconde
-Création|repo|gimp|GIMP|retouche de photos
-Création|repo|krita|Krita|dessin
-Création|repo|inkscape|Inkscape|dessin vectoriel
-Création|repo|obs-studio|OBS Studio|enregistrement et diffusion de l'écran
-Création|repo|kdenlive|Kdenlive|montage vidéo
-Création|repo|audacity|Audacity|montage audio
-Création|repo|blender|Blender|3D
-Éditeurs de texte et code|repo|code|Code - OSS|la version libre de VS Code
-Éditeurs de texte et code|repo|zed|Zed|éditeur rapide
-Éditeurs de texte et code|repo|neovim|Neovim|dans le terminal
-Éditeurs de texte et code|repo|vim|Vim|dans le terminal
-Outils|repo|bitwarden|Bitwarden|mots de passe en ligne
-Outils|repo|keepassxc|KeePassXC|mots de passe dans un fichier
-Outils|repo|qbittorrent|qBittorrent|téléchargement de torrents
-Outils|repo|filezilla|FileZilla|transferts FTP et SFTP
-Outils|repo|syncthing|Syncthing|synchronise des dossiers entre appareils
-Outils|repo|gparted|GParted|partitions des disques
-Outils|repo|timeshift|Timeshift|sauvegarde et restauration du système
-Outils|repo|btop|btop|état du PC dans le terminal
-Outils|aur|oh-my-posh-bin|Oh My Posh|décore l'invite du terminal (dossier, git, heure)
-VPN|repo|tailscale|Tailscale|relie tes appareils entre eux
-VPN|repo|zerotier-one|ZeroTier|réseau privé virtuel
-VPN|repo|wireguard-tools|WireGuard|fichier .conf
-VPN|repo|networkmanager-openvpn|OpenVPN|fichier .ovpn
-VPN|repo|networkmanager-strongswan strongswan|IKEv2 / IPsec|VPN d'entreprise
-VPN|repo|networkmanager-l2tp strongswan xl2tpd|L2TP / IPsec|VPN d'entreprise
-VPN|repo|network-manager-sstp|SSTP|VPN Microsoft
+Web browsers|repo|firefox|Firefox|Mozilla's free browser
+Web browsers|repo|chromium|Chromium|the free base of Chrome
+Web browsers|aur|brave-bin|Brave|blocks ads, based on Chromium
+Web browsers|repo|vivaldi|Vivaldi|very customizable, based on Chromium
+Web browsers|repo|librewolf|LibreWolf|Firefox set up for privacy
+Web browsers|aur|google-chrome|Google Chrome|Google's browser
+Web browsers|repo|torbrowser-launcher|Tor Browser|anonymous browsing
+Video and music|repo|vlc vlc-plugins-all|VLC|plays almost everything
+Video and music|repo|mpv|mpv|light video player
+Video and music|repo|haruna|Haruna|simple video player, based on mpv
+Video and music|repo|spotify-launcher|Spotify|online music
+Video and music|repo|strawberry|Strawberry|music library
+Office and documents|repo|libreoffice-fresh|LibreOffice|documents, spreadsheets, presentations
+Office and documents|aur|onlyoffice-bin|ONLYOFFICE|close to Microsoft Office
+Office and documents|aur|openoffice-bin|Apache OpenOffice|rarely updated, LibreOffice is recommended
+Office and documents|repo|papers|Papers|PDF reader
+Office and documents|repo|loupe|Loupe|image viewer
+Office and documents|repo|obsidian|Obsidian|notes
+Chat and mail|repo|discord|Discord|voice channels and messages
+Chat and mail|aur|vesktop-bin|Vesktop|Discord made for Wayland (screen sharing)
+Chat and mail|repo|telegram-desktop|Telegram|messages
+Chat and mail|repo|signal-desktop|Signal|encrypted messages
+Chat and mail|repo|element-desktop|Element|Matrix messages
+Chat and mail|repo|thunderbird|Thunderbird|mail and calendar
+Games|multilib|steam|Steam|enables Arch's multilib repository
+Games|repo|lutris|Lutris|Windows games and other platforms
+Games|aur|heroic-games-launcher-bin|Heroic|Epic, GOG and Amazon games
+Games|repo|prismlauncher|Prism Launcher|Minecraft
+Games|repo|gamemode mangohud|GameMode and MangoHud|performance and frames per second
+Creation|repo|gimp|GIMP|photo editing
+Creation|repo|krita|Krita|drawing
+Creation|repo|inkscape|Inkscape|vector drawing
+Creation|repo|obs-studio|OBS Studio|screen recording and streaming
+Creation|repo|kdenlive|Kdenlive|video editing
+Creation|repo|audacity|Audacity|audio editing
+Creation|repo|blender|Blender|3D
+Text and code editors|repo|code|Code - OSS|the free version of VS Code
+Text and code editors|repo|zed|Zed|fast editor
+Text and code editors|repo|neovim|Neovim|in the terminal
+Text and code editors|repo|vim|Vim|in the terminal
+Tools|repo|bitwarden|Bitwarden|passwords, online
+Tools|repo|keepassxc|KeePassXC|passwords, in a file
+Tools|repo|qbittorrent|qBittorrent|torrent downloads
+Tools|repo|filezilla|FileZilla|FTP and SFTP transfers
+Tools|repo|syncthing|Syncthing|keeps folders in sync between devices
+Tools|repo|gparted|GParted|disk partitions
+Tools|repo|timeshift|Timeshift|system backup and restore
+Tools|repo|btop|btop|state of the PC in the terminal
+Tools|aur|oh-my-posh-bin|Oh My Posh|decorates the terminal prompt (folder, git, time)
+VPN|repo|tailscale|Tailscale|connects your devices to each other
+VPN|aur|netbird-bin|NetBird|like Tailscale, with an open source server you can host
+VPN|repo|zerotier-one|ZeroTier|virtual private network
+VPN|repo|wireguard-tools|WireGuard|.conf file
+VPN|repo|networkmanager-openvpn|OpenVPN|.ovpn file
+VPN|repo|networkmanager-strongswan strongswan|IKEv2 / IPsec|company VPN
+VPN|repo|networkmanager-l2tp strongswan xl2tpd|L2TP / IPsec|company VPN
+VPN|repo|network-manager-sstp|SSTP|Microsoft VPN
 VPN|repo|networkmanager-openconnect|OpenConnect|Cisco AnyConnect, GlobalProtect, Fortinet, Pulse…
-VPN|repo|networkmanager-vpnc|Cisco IPsec|ancien VPN Cisco
-VPN|repo|networkmanager-pptp|PPTP|ancien, peu sûr
+VPN|repo|networkmanager-vpnc|Cisco IPsec|old Cisco VPN
+VPN|repo|networkmanager-pptp|PPTP|old, not secure

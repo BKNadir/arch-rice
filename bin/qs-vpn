@@ -5,6 +5,9 @@
                           (stdin, so that passwords and keys never show up in the process list)
   qs-vpn tailscale-login [server]
                           sign in to Tailscale (or a Headscale server) through the browser
+  qs-vpn netbird-up [server]
+                          connect NetBird, signing in through the browser when it is needed
+  qs-vpn netbird-setup    start the NetBird service, and let this user control it (uses sudo)
   qs-vpn zerotier-setup   install and start ZeroTier, and let this user control it (uses sudo)
 
 `add` prints {"uuid": ..., "publicKey": ...} on success; errors go to stderr with exit code 1.
@@ -289,6 +292,35 @@ def tailscale_login(server):
         raise VpnError(last)
 
 
+def netbird_up(server):
+    cmd = ["timeout", "300", "netbird", "up", "--no-browser"]
+    if server:
+        cmd.append("--management-url=" + server)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    said, opened = [], False
+    for line in p.stdout:
+        if line.strip():
+            said.append(line.strip())
+        # Its error messages have links too, to the documentation
+        m = re.search(r"https?://\S+", line)
+        if m and not opened and "docs.netbird.io" not in line and said[-1].startswith("http"):
+            opened = True
+            subprocess.Popen(["xdg-open", m[0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if p.wait():
+        raise VpnError(next((s for s in said if s.startswith("Error")), said[0] if said else "netbird up"))
+
+
+def netbird_setup():
+    subprocess.run(["sudo", "systemctl", "enable", "--now", "netbird@main"], check=True)
+    # Nobody but root may use a profile without an owner. The service needs a moment after its start.
+    cmd = ["sudo", "netbird", "profile", "claim", "default", "--owner", f"uid:{os.getuid()}"]
+    for _ in range(4):
+        if subprocess.run(cmd).returncode == 0:
+            return
+        time.sleep(1)
+    raise VpnError("netbird profile claim")
+
+
 def zerotier_setup():
     if not shutil.which("zerotier-cli"):
         subprocess.run(["sudo", "pacman", "-S", "--needed", "zerotier-one"], check=True)
@@ -313,6 +345,10 @@ def main():
             print(json.dumps(add(f)))
         elif args and args[0] == "tailscale-login":
             tailscale_login(args[1] if len(args) > 1 else "")
+        elif args and args[0] == "netbird-up":
+            netbird_up(args[1] if len(args) > 1 else "")
+        elif args == ["netbird-setup"]:
+            netbird_setup()
         elif args == ["zerotier-setup"]:
             zerotier_setup()
         else:
