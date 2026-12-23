@@ -5,13 +5,13 @@
 # switches back to console text until Hyprland takes over the display. Instead of a
 # terminal flash or a console welcome message, this wrapper clears the console to
 # black and hides the cursor, then starts the session with its output redirected to a
-# log file so nothing overwrites the screen while Hyprland initializes. The DE's
-# Quickshell Welcome overlay shows the same greeting as the greeter as soon as
-# Hyprland draws its first frame (QS_GREETER_WELCOME is set by the greeter).
+# log file so nothing overwrites the screen while Hyprland initializes.
 #
 # Usage (from Greeter.qml): arch-rice-greeter-session /usr/bin/start-hyprland
 import os
 import sys
+
+FAST_START = "/usr/local/lib/arch-rice/fast-start"    # see the lspci in there
 
 
 def clear_console():
@@ -27,9 +27,11 @@ def main():
         return 2
 
     clear_console()
+    # hyprland.lua takes it out again before it starts anything
+    os.environ["PATH"] = FAST_START + ":" + os.environ.get("PATH", os.defpath)
 
     # Keep Hyprland's startup output off the console: the screen stays black until
-    # the compositor draws its first frame (and the DE Welcome overlay appears).
+    # the compositor draws its first frame.
     state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
         os.path.expanduser("~"), ".local", "state")
     log_path = os.path.join(state_home, "arch-rice", "greeter-session.log")

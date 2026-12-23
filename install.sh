@@ -93,6 +93,7 @@ install_system() {
     sudo systemctl daemon-reload
     sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter" /usr/local/bin/arch-rice-greeter
     sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter-session" /usr/local/bin/arch-rice-greeter-session
+    sudo install -Dm755 "$DOT/system/usr/local/lib/arch-rice/fast-start/lspci" /usr/local/lib/arch-rice/fast-start/lspci
     # Greeter files, outside $HOME so the `greeter` user can read them
     sudo rm -rf /usr/share/arch-rice-greeter
     sudo install -d -m755 /usr/share/arch-rice-greeter
@@ -115,6 +116,10 @@ install_system() {
     fi
     if [ -f /etc/default/grub ] && ! grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*\bsplash\b' /etc/default/grub; then
         sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=")([^"]*)"/\1\2 splash"/' /etc/default/grub
+    fi
+    # The text console settles at power-on, not for more than a second on the way to the desktop
+    if [ -f /etc/default/grub ] && ! grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*\bfbcon=nodefer\b' /etc/default/grub; then
+        sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=")([^"]*)"/\1\2 fbcon=nodefer"/' /etc/default/grub
     fi
     [ -f /etc/grub.d/10_linux ] && sudo "$DOT/system/boot/quiet-grub.sh"
     if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then

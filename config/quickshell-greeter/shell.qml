@@ -25,7 +25,7 @@ ShellRoot {
     FloatingWindow {
         id: preview
         visible: !GreeterInfo.live
-        title: "arch-rice — gestionnaire de session (aperçu)"
+        title: "arch-rice — " + I18n.t("DEMO_PREVIEW")
         implicitWidth: 1120
         implicitHeight: 760
         minimumSize: Qt.size(860, 620)

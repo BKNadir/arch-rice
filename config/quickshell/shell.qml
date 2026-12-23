@@ -14,6 +14,16 @@ import Quickshell.Io
 //   qs ipc call wallpaper toggle | open | close | next | prev | random | set <chemin>
 //   qs ipc call files toggle | open [chemin/uri] | close
 ShellRoot {
+    id: root
+    // The wallpaper and the bar show up first: loading everything took over half a second more
+    property bool shown: false
+    readonly property var surfaces: [
+        "Launcher", "PowerMenu", "Idle", "Notifications", "PolkitDialog", "Osd",
+        "Panels", "Help", "WallpaperPicker", "FileManager", "FilePicker", "Osk",
+        "OskHandle", "ControlCenter", "NightLight", "Calibration"
+    ]
+    Timer { interval: 1; running: true; onTriggered: root.shown = true }
+
     Variants {
         model: Quickshell.screens
 
@@ -26,24 +36,17 @@ ShellRoot {
         }
     }
 
-    Launcher {}
-    PowerMenu {}
-    Lock {}
-    Idle {}
-    Welcome {}
-    Notifications {}
-    PolkitDialog {}
-    Osd {}
-    Panels {}
-    Help {}
-    WallpaperPicker {}
-    FileManager {}
-    FilePicker {}
-    Osk {}
-    OskHandle {}
-    ControlCenter {}
-    NightLight {}
-    Calibration {}
+    Lock {}      // never late: a reload must not leave the screen unlocked
+
+    // Everything else comes right after the first picture, without holding it back
+    Variants {
+        model: root.surfaces
+        LazyLoader {
+            required property string modelData
+            source: Qt.resolvedUrl(modelData + ".qml")
+            loading: root.shown
+        }
+    }
 
     IpcHandler {
         target: "panel"

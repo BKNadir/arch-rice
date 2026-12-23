@@ -27,14 +27,12 @@ FocusScope {
     property string toastText: ""
     property real shakeX: 0
     property real appear: 0
-    // Welcome screen shown briefly between successful auth and the session start
-    property bool welcoming: false
-    property real welcomeAppear: 0
+    property bool leaving: false        // signed in, the session is starting
 
     readonly property bool demo: !root.live
     readonly property var session: Sessions.current
     readonly property real pad: Math.round(30 * Theme.ts)
-    readonly property bool modal: sessionOpen || langOpen || pendingPower !== "" || success || welcoming
+    readonly property bool modal: sessionOpen || langOpen || pendingPower !== "" || success || leaving
 
     onUsernameChanged: if (root.editingUser) userField.text = root.username
 
@@ -68,18 +66,15 @@ FocusScope {
         root.statusText = message !== "" ? message : I18n.t("ERR_PWD_WRONG");
         root.busy = false;
         root.password = "";
-        if (root.welcoming) {
-            root.welcoming = false;
-            launchTimer.stop();
-            welcomeAnim.stop();
+        if (root.leaving) {
+            root.leaving = false;
             root.showPointer(true);
         }
         shakeAnim.restart();
         if (!root.modal) field.forceActiveFocus();
     }
 
-    // Our own Hyprland session shows its welcome screen itself: once is enough.
-    function greetsItself(s): bool {
+    function isHyprland(s): bool {
         return s !== null && s.session_type !== "x11"
             && [s.id, s.desktop_names || "", s.argv.join(" ")].join(" ").toLowerCase().includes("hyprland");
     }
@@ -97,9 +92,8 @@ FocusScope {
         if (s.session_type === "x11" && argv.length > 0 && argv[0] !== "startx" && argv[0] !== "/usr/bin/startx")
             argv = ["startx"].concat(argv);
         // Hyprland: go through the session wrapper, which clears the console to black
-        // while the compositor starts (no terminal output flash); the DE's Welcome
-        // overlay then shows the same greeting as the greeter.
-        if (root.greetsItself(s))
+        // while the compositor starts (no terminal output flash).
+        if (root.isHyprland(s))
             argv = ["/usr/local/bin/arch-rice-greeter-session"].concat(argv);
         return argv;
     }
@@ -113,53 +107,16 @@ FocusScope {
             "XDG_SESSION_DESKTOP=" + desktop,
             "XDG_CURRENT_DESKTOP=" + names.join(":"),
             "DESKTOP_SESSION=" + s.id,
-            // Language, session name and user: used by the DE's Welcome overlay
-            // shown right after Hyprland starts (replaces the old console message).
-            "QS_GREETER_LANG=" + I18n.lang,
-            "QS_GREETER_SESSION_NAME=" + (s.name || ""),
-            "QS_GREETER_USER=" + root.username.trim(),
-            "QS_GREETER_WELCOME=1",
-            "QS_GREETER_WELCOME_TEXT=" + I18n.t("WELCOME"),
-            "QS_GREETER_ACCENT=" + Settings.data.accent
+            "QS_FROM_GREETER=1"         // read by hyprland.lua
         ];
     }
 
-    // Smooth hand-off: the greeter fades to black, then greetd starts the session. The
-    // session wrapper keeps the VT black until Hyprland starts and the DE says welcome.
-    // Another desktop does not greet: it is done here, before the session starts.
-    function startWelcome(): void {
-        if (root.welcoming) return;
-        root.welcoming = true;
+    // The session starts at once, this screen stays until its last moment.
+    function launch(): void {
+        root.leaving = true;
         root.password = "";
-        root.welcomeAppear = 0;
         root.showPointer(false);
-        welcomeAnim.restart();
-        launchTimer.restart();
-    }
-
-    function finishLaunch(): void {
-        if (!root.session) return;
         Greetd.launch(root.launchArgv(root.session), root.launchEnv(root.session), true);
-    }
-
-    Timer {
-        id: launchTimer
-        interval: root.greetsItself(root.session) ? welcomeFade.duration + 40 : Math.round(1500 * Math.max(0.4, Theme.tk))
-        onTriggered: root.finishLaunch()
-    }
-
-    SequentialAnimation {
-        id: welcomeAnim
-        running: false
-        NumberAnimation {
-            id: welcomeFade
-            target: root
-            property: "welcomeAppear"
-            from: 0
-            to: 1
-            duration: Math.round(280 * Theme.tk)
-            easing.type: Easing.OutCubic
-        }
     }
 
     Timer {
@@ -190,7 +147,7 @@ FocusScope {
                 root.fail(I18n.t("ERR_NO_SESSION"));
                 return;
             }
-            root.startWelcome();
+            root.launch();
         }
         function onError(error) {
             root.fail(error && error.length > 0 ? error : I18n.t("ERR_SIGN_IN"));
@@ -1820,54 +1777,6 @@ FocusScope {
                         font.weight: Font.Medium
                     }
                 }
-            }
-        }
-    }
-
-    // ───────────── Welcome transition (real sign-in) ─────────────
-
-    // Covers the greeter right after authentication, then greetd starts the session.
-    Item {
-        id: welcomeLayer
-        anchors.fill: parent
-        visible: root.welcoming
-        z: 30
-        opacity: root.welcomeAppear
-
-        Rectangle {
-            anchors.fill: parent
-            color: "#000000"
-        }
-
-        Column {
-            visible: !root.greetsItself(root.session)
-            anchors.centerIn: parent
-            spacing: 12
-            transform: Translate { y: (1 - root.welcomeAppear) * 18 }
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: I18n.t("WELCOME")
-                color: Theme.fg
-                font.family: Theme.font
-                font.pixelSize: Math.round(64 * Theme.ts)
-                font.bold: true
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.username
-                color: Theme.accent
-                font.family: Theme.font
-                font.pixelSize: Math.round(24 * Theme.ts)
-                font.weight: Font.DemiBold
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: root.session !== null
-                text: root.session ? (root.session.name + " · " + (root.session.session_type === "x11" ? "X11" : "Wayland")) : ""
-                color: Theme.fgDim
-                font.family: Theme.font
-                font.pixelSize: Math.round(15 * Theme.ts)
             }
         }
     }

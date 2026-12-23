@@ -1,0 +1,5 @@
+#!/bin/sh
+# Hyprland runs lspci when it starts, only to write the graphics card in its log, and waits
+# for half a second of black screen. The greeter and its session wrapper put this folder
+# first in PATH for that moment; the session itself gets the real lspci back.
+echo "0000:00:00.0 VGA compatible controller: not looked up, to start faster"
