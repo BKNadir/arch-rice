@@ -68,7 +68,8 @@ Item {
                 // Whole turns only, so that the waves loop without a jump.
                 readonly property real wave: 0.18 + 0.36 * (0.5 + 0.5 * Math.sin(root.t * 2 - place * 14)) * (0.5 + 0.5 * Math.sin(root.t + place * 9))
                 property real h: !root.running ? 0 : root.heard ? root.heights[index] ?? 0 : wave
-                Behavior on h { NumberAnimation { duration: 70 } }
+                // The waves are smooth already, and a target that moves at each frame would restart this for ever.
+                Behavior on h { enabled: root.heard; NumberAnimation { duration: 70 } }
 
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.barWidth
