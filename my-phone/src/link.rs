@@ -35,6 +35,8 @@ pub struct Message {
     pub body: Vec<u8>,
     /// What made this computer send it, told beside the message: the phone acts on some requests only
     /// when it knows.
+    /// The id its content is followed by, which its envelope must repeat.
+    pub vector: Option<String>,
     pub why: Option<Why>,
 }
 
@@ -52,7 +54,7 @@ impl Message {
 
     pub fn new(platform: bool, headers: &[(&str, &str)], body: Vec<u8>) -> Self {
         let headers = headers.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
-        Self { platform, headers, body, why: None }
+        Self { platform, headers, body, why: None, vector: None }
     }
 
     fn encode(&self) -> Vec<u8> {
@@ -93,7 +95,7 @@ impl Message {
             headers.push((text()?, text()?));
         }
         let size = usize::try_from(i64::from_le_bytes(take(&mut rest, 8)?.try_into()?))?;
-        Ok(Self { platform, headers, body: take(&mut rest, size)?.to_vec(), why: None })
+        Ok(Self { platform, headers, body: take(&mut rest, size)?.to_vec(), why: None, vector: None })
     }
 }
 
@@ -148,10 +150,10 @@ fn entry<'a>(map: &'a Value, name: &str) -> &'a Value {
         .map_or(&Value::Nil, |(_, value)| value)
 }
 
-fn context(names: &[(&str, &str)]) -> Value {
+fn context(names: &[(&str, &str)], vector: Option<&str>) -> Value {
     map(vec![
         ("TraceId", hex(16).into()),
-        ("ParentId", hex(8).into()),
+        ("ParentId", vector.map_or_else(|| hex(8), str::to_owned).into()),
         ("TraceFlags", 0.into()),
         ("TraceState", map(names.iter().map(|(name, value)| (*name, (*value).into())).collect())),
     ])
@@ -241,7 +243,7 @@ impl Link {
     fn greet(&self) -> Outcome {
         let why = [("ypScenarioId", "SendConnectedMessage"), ("ypTriggerId", "ConnectingWithPartner")];
         let phone = self.client.identity.phone.as_str();
-        self.invoke("SendConnectedAsync", vec![context(&why), phone.into(), Value::Map(Vec::new())])
+        self.invoke("SendConnectedAsync", vec![context(&why, None), phone.into(), Value::Map(Vec::new())])
     }
 
     fn from_phone(&self, sender: &Value) -> bool {
@@ -315,7 +317,7 @@ impl Link {
         }
         let session = entry(properties, "SessionId").as_str().unwrap_or_default().to_owned();
         let phone = self.client.identity.phone.as_str();
-        self.invoke("SendMessageAsync", vec![context(&[]), phone.into(), map(vec![
+        self.invoke("SendMessageAsync", vec![context(&[], None), phone.into(), map(vec![
             ("Properties", map(vec![
                 ("Version", 1.0.into()),
                 ("Type", 1.into()),
@@ -453,7 +455,7 @@ impl Link {
                 state.acks.insert(sequence, sender);
                 sequence
             };
-            self.invoke("SendMessageAsync", vec![context(&why), phone.into(), map(vec![
+            self.invoke("SendMessageAsync", vec![context(&why, message.vector.as_deref()), phone.into(), map(vec![
                 ("Properties", map(vec![
                     ("Version", 1.0.into()),
                     ("Type", 2.into()),

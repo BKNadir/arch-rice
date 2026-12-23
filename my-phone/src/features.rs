@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -214,7 +214,10 @@ impl Features {
     }
 
     fn message(&self, route: &str, set: Set) -> Message {
-        Message::new(false, &[("_route", route)], self.signed(set).encode())
+        let vector = set.text("correlationVector").map(str::to_owned);
+        let mut message = Message::new(false, &[("_route", route)], self.signed(set).encode());
+        message.vector = vector;
+        message
     }
 
     /// What the reply holds, unless it is a refusal.
@@ -653,8 +656,14 @@ impl Features {
             "notifications.dismiss" => {
                 let key = value.as_str().ok_or("the notification is missing")?;
                 self.notify("NotificationsDismiss", Set::default().with("operation", DISMISS).with("key", key))?;
-                self.state().notifications.remove(key);
-                self.publish("notifications");
+                // The phone says when it is gone; until then it is still there.
+                let until = Instant::now() + REFUSAL;
+                while self.state().notifications.contains_key(key) {
+                    if Instant::now() > until {
+                        return Err("the phone kept the notification".into());
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
             }
             "notifications.clear" => {
                 let keys: Vec<String> = self.state().notifications.keys().cloned().collect();

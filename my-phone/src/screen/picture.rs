@@ -7,8 +7,9 @@ use crate::Outcome;
 use crate::direct::flow::Reader;
 
 const VERSION: u32 = 6;
-/// How long a whole picture waits for the ones before it.
-const PATIENCE: Duration = Duration::from_millis(25);
+/// How long a whole picture waits for the ones before it. A lost piece sent again over Wi-Fi takes
+/// up to 100 ms, and giving up costs more: nothing moves until the phone makes a whole picture.
+const PATIENCE: Duration = Duration::from_millis(150);
 const LARGEST: usize = 32 * 1024 * 1024;
 
 const OFFER: u32 = 1;
@@ -79,6 +80,34 @@ pub struct Picture {
     parts: BTreeMap<u32, Part>,
     pub format: Option<Format>,
     replies: Vec<Vec<u8>>,
+    pub tally: Tally,
+}
+
+/// What happened since the last look, to know why a picture is not smooth.
+#[derive(Debug, Default)]
+pub struct Tally {
+    pub whole: u32,
+    pub bytes: usize,
+    pub holes: u32,
+    pub restarts: u32,
+    /// The longest silence between two whole pictures.
+    pub silence: Duration,
+    last: Option<Instant>,
+}
+
+impl Tally {
+    fn arrived(&mut self, bytes: usize, now: Instant) {
+        self.whole += 1;
+        self.bytes += bytes;
+        self.silence = self.silence.max(self.last.map_or(Duration::ZERO, |last| now - last));
+        self.last = Some(now);
+    }
+
+    /// Hands over the counts and starts again.
+    pub fn take(&mut self) -> Self {
+        let last = self.last;
+        std::mem::replace(self, Self { last, ..Self::default() })
+    }
 }
 
 /// How far `a` is after `b` on the wheel of numbers.
@@ -109,6 +138,7 @@ impl Picture {
     /// The decoder lost its way: only a picture that needs no other helps.
     pub fn start_over(&mut self) {
         self.started = false;
+        self.tally.restarts += 1;
         self.reply(CONTROL, &numbers(&[WHOLE_PICTURE]));
     }
 
@@ -167,6 +197,7 @@ impl Picture {
         let offers = (0..count).map(|_| Format::read(body)).collect::<Outcome<Vec<_>>>()?;
         let usable = offers.iter().filter(|format| known(format.codec) && format.width > 0 && format.height > 0);
         // The biggest and smoothest; H.264 when all else is equal, for it is the lightest.
+        crate::direct::trace(|| format!("transfer: formats offered {offers:?}"));
         let best = usable.max_by_key(|format| (format.width * format.height, format.rate, std::cmp::Reverse(format.codec)));
         let format = best.copied().unwrap_or(Format { rate: 30, width: 1280, height: 720, codec: 0 });
         self.first = rand::random::<u32>() >> 1;
@@ -208,6 +239,7 @@ impl Picture {
         let filled = part.pieces.iter().try_fold(0, |filled, (start, end)| (*start <= filled).then(|| filled.max(*end)));
         if filled == Some(total) {
             part.complete = Some(now);
+            self.tally.arrived(total, now);
         }
         Ok(())
     }
@@ -226,6 +258,7 @@ impl Picture {
                 return None;
             }
             if number != self.next && self.started {
+                self.tally.holes += 1;
                 self.reply(CONTROL, &numbers(&[LOST, self.next, number.wrapping_sub(1)]));
                 if !whole_picture {
                     // What follows the hole would come out broken.
@@ -239,6 +272,11 @@ impl Picture {
             self.started = true;
             return Some(Shot { number, data: part.bytes[part.extra..].to_vec() });
         }
+    }
+
+    /// Whether the very next picture is there already.
+    pub fn is_ready(&self) -> bool {
+        self.started && self.parts.get(&self.next).is_some_and(|part| part.complete.is_some())
     }
 
     fn forget_until(&mut self, next: u32) {
@@ -287,7 +325,11 @@ mod tests {
         picture.receive(&piece(first, IS_WHOLE, 5, 3, b"de"), now).unwrap();
         assert_eq!(picture.next(now), None);
         picture.receive(&piece(first, IS_WHOLE, 5, 0, b"abc"), now).unwrap();
+        picture.receive(&piece(first + 1, 0, 1, 0, b"f"), now).unwrap();
         assert_eq!(picture.next(now), Some(Shot { number: first, data: b"abcde".into() }));
+        assert!(picture.is_ready());
+        assert_eq!(picture.next(now).map(|shot| shot.number), Some(first + 1));
+        assert!(!picture.is_ready());
         assert_eq!(picture.next(now), None);
     }
 
