@@ -55,8 +55,8 @@ install_links() {
     # KDE, if it is installed too: its own file manager there, and it leaves the GTK theme of the DE alone
     [ -e "$HOME/.config/kde-mimeapps.list" ] ||
         printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' > "$HOME/.config/kde-mimeapps.list"
-    [ -e "$HOME/.config/kded6rc" ] ||
-        printf '[Module-gtkconfig]\nautoload=false\n' > "$HOME/.config/kded6rc"
+    grep -qs '^\[Module-gtkconfig\]' "$HOME/.config/kded5rc" ||      # KDE 6 still reads this name
+        printf '[Module-gtkconfig]\nautoload=false\n' >> "$HOME/.config/kded5rc"
 }
 
 install_packages() {
