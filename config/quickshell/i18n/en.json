@@ -852,7 +852,7 @@
   "Envoyer des fichiers": "Send files",
   "cliquer pour annuler": "click to cancel",
   "Envoyé": "Sent",
-  "Reçu dans Téléchargements": "Received in Downloads",
+  "Reçu dans ~/myphone": "Received in ~/myphone",
   "Choisir des fichiers sur ce PC": "Choose files on this PC",
   "Ne pas déranger (téléphone)": "Do not disturb (phone)",
   "Sonnerie du téléphone": "Phone ringer",
@@ -908,7 +908,9 @@
   "Le téléphone n'a pas pu enregistrer le fichier": "The phone could not save the file",
   "L'écran du téléphone a été fermé": "The phone's screen was closed",
   "Fichiers du téléphone non reçus": "Files from the phone not received",
-  "Version réduite enregistrée dans Téléchargements": "Reduced version saved in Downloads",
+  "Version réduite enregistrée": "Reduced version saved",
   "Photo non enregistrée": "Photo not saved",
-  "Ce PC a été retiré du compte : déliez-le ici, puis refaites la liaison": "This PC was removed from the account: unlink it here, then link it again"
+  "Ce PC a été retiré du compte : déliez-le ici, puis refaites la liaison": "This PC was removed from the account: unlink it here, then link it again",
+  "Reçu du téléphone": "Received from the phone",
+  "Cliquer pour ouvrir le dossier": "Click to open the folder"
 }

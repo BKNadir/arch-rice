@@ -182,6 +182,11 @@ impl Client {
         Self { service: Service::new(identity.logical_device.clone(), app), identity }
     }
 
+    /// Which of this computer's two places on the account this is.
+    pub fn kind(&self) -> &'static str {
+        self.service.app.kind
+    }
+
     /// Asks the relay to wake the phone, so that it joins the hub of `region`.
     pub fn wake(&self, access: &str, region: Option<&str>, ttl: Duration, urgent: bool) -> Outcome {
         let fresh = if self.service.app.fresh { "True" } else { "False" };

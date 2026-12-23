@@ -76,7 +76,10 @@ Scope {
                 visible: !hidden
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: modelData.dismiss()
+                // A click does what the application gives as its "default" action, when it gives one.
+                readonly property var main: modelData.actions.find(a => a.identifier === "default") ?? null
+                readonly property var others: modelData.actions.filter(a => a.identifier !== "default")
+                onClicked: { if (main) main.invoke(); else modelData.dismiss(); }
 
                 Timer {
                     id: life
@@ -203,12 +206,12 @@ Scope {
                             }
 
                             Row {
-                                visible: notif.modelData.actions.length > 0
+                                visible: notif.others.length > 0
                                 spacing: 6
                                 topPadding: 6
 
                                 Repeater {
-                                    model: notif.modelData.actions
+                                    model: notif.others
 
                                     delegate: MouseArea {
                                         id: act

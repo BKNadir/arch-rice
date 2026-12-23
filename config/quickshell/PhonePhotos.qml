@@ -57,7 +57,7 @@ GridView {
                     const id = photo.modelData.id;
                     root.fetching = id;
                     Phone.run("photos.save", id, reason => {
-                        if (reason === "") Phone.tell(I18n.t("Version réduite enregistrée dans Téléchargements"), photo?.modelData?.name ?? "");
+                        if (reason === "") Phone.tellFile(I18n.t("Version réduite enregistrée"), photo?.modelData?.name ?? "", Phone.folder + "/" + (photo?.modelData?.name ?? ""));
                         else Phone.tell(I18n.t("Photo non enregistrée"), Phone.explain(reason));
                         if (!root) return;
                         root.fetching = -1;

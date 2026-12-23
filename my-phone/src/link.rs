@@ -430,6 +430,7 @@ impl Link {
         if self.present() {
             return Ok(());
         }
+        trace(|| format!("calling the {} phone", self.client.kind()));
         self.greet()?;
         let region = self.wait_for(Duration::from_secs(10), |state| state.region.clone());
         for urgent in [false, true] {
@@ -442,6 +443,7 @@ impl Link {
                 self.state().access.clone_from(&access);
                 self.client.wake(&access, region.as_deref(), WAKE, urgent)?;
             }
+            trace(|| format!("called, urgent {urgent}"));
             if self.wait_for(WAKE, |state| state.present.then_some(())).is_some() {
                 return Ok(());
             }

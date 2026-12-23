@@ -135,7 +135,7 @@ Column {
             if (t?.state === "running" && Phone.screen.state === "accept") return I18n.t("Déverrouillez le téléphone et acceptez le partage");
             if (t?.state === "running") return Math.round(100 * (t.done ?? 0) / Math.max(1, t.total ?? 1)) + "% · " + I18n.t("cliquer pour annuler");
             if (t?.state === "failed") return Phone.explain(t.error ?? "");
-            if (t?.state === "done") return t.sending ? I18n.t("Envoyé") : I18n.t("Reçu dans Téléchargements");
+            if (t?.state === "done") return t.sending ? I18n.t("Envoyé") : I18n.t("Reçu dans ~/myphone");
             return I18n.t("Choisir des fichiers sur ce PC");
         }
         active: Phone.sending

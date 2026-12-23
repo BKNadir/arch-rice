@@ -38,12 +38,26 @@ Singleton {
     readonly property var screen: topics.screen ?? ({})
     readonly property bool screenBusy: screen.state === "connecting" || screen.state === "accept"
     readonly property var transfer: topics.transfer ?? null
+    // Where the daemon puts what comes from the phone.
+    readonly property string folder: Quickshell.env("HOME") + "/myphone"
     readonly property bool sending: transfer?.state === "running"
     // Files the phone shares come without the panel: say how it went.
     readonly property string received: transfer && !transfer.sending ? transfer.state : ""
+    property bool receiving: false   // what ended before the shell started is no news
     onReceivedChanged: {
-        if (received === "done") tell(I18n.t("Reçu dans Téléchargements"), (transfer.names ?? []).join(", "));
+        const news = receiving;
+        receiving = received === "running";
+        if (!news) return;
+        if (received === "done") tellFile(I18n.t("Reçu du téléphone"), (transfer.names ?? []).join(", "), transfer.paths?.[0] ?? "");
         else if (received === "failed") tell(I18n.t("Fichiers du téléphone non reçus"), explain(transfer.error ?? ""));
+    }
+    // A click on this one opens the folder the file is in.
+    function tellFile(title: string, text: string, path: string): void {
+        const script = 'choice=$(notify-send -a "My Phone" -i "$4" -A default="$3" "$1" "$2"); '
+            + '[ "$choice" = default ] && exec qs ipc call files openPath "$(dirname "$5")"';
+        const picture = /\.(jpe?g|png|webp|gif)$/i.test(path);
+        Quickshell.execDetached(["sh", "-c", script, "sh", title, text + "\n" + I18n.t("Cliquer pour ouvrir le dossier"),
+            I18n.t("Ouvrir le dossier"), picture ? path : "smartphone", path]);
     }
     function tell(title: string, text: string): void {
         Quickshell.execDetached(["notify-send", "-a", "My Phone", "-i", "smartphone", title, text]);

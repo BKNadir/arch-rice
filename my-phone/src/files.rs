@@ -136,21 +136,17 @@ fn create(folder: &Path, name: &str) -> Outcome<(PathBuf, File)> {
     Err("the folder is full of files of this name".into())
 }
 
-fn downloads() -> Outcome<PathBuf> {
-    let known = std::process::Command::new("xdg-user-dir").arg("DOWNLOAD").output().ok();
-    let known = known.and_then(|output| String::from_utf8(output.stdout).ok()).map(|path| PathBuf::from(path.trim()));
-    let folder = match known.filter(|path| path.is_absolute()) {
-        Some(folder) => folder,
-        None => PathBuf::from(std::env::var_os("HOME").ok_or("HOME is not set")?).join("Downloads"),
-    };
+/// Where what comes from the phone goes, in the user's home.
+fn received() -> Outcome<PathBuf> {
+    let folder = PathBuf::from(std::env::var_os("HOME").ok_or("HOME is not set")?).join("myphone");
     std::fs::create_dir_all(&folder)?;
     Ok(folder)
 }
 
-/// Copies a file to the downloads, beside those of the same name; returns the copy.
+/// Copies a file to the folder of received files, beside those of the same name; returns the copy.
 pub fn keep(path: &Path) -> Outcome<PathBuf> {
     let mut from = File::open(path)?;
-    let (kept, mut to) = create(&downloads()?, &path.file_name().ok_or("the file has no name")?.to_string_lossy())?;
+    let (kept, mut to) = create(&received()?, &path.file_name().ok_or("the file has no name")?.to_string_lossy())?;
     if let Err(e) = std::io::copy(&mut from, &mut to) {
         // Half a file, made just now.
         let _ = std::fs::remove_file(&kept);
@@ -465,6 +461,7 @@ impl Features {
         link.respond(message, &[("ms-content-type", "application/x-binary")], body.encode())?;
         let this = self.clone();
         std::thread::spawn(move || {
+            this.hub.set("transfer", json!({ "state": "running", "sending": false, "names": [], "total": 0, "done": 0 }));
             if let Err(e) = this.fetch() {
                 eprintln!("my-phone: receiving files: {e}");
                 this.hub.set("transfer", json!({ "state": "failed", "sending": false, "names": [], "error": e.to_string() }));
@@ -501,7 +498,7 @@ impl Features {
     }
 
     fn pull(&self, group: &mut Group, progress: &str, mut list: Word, shown: &Shown) -> Outcome<Vec<PathBuf>> {
-        let folder = downloads()?;
+        let folder = received()?;
         let streams = group.sender()?;
         list.files.iter().for_each(|file| streams.want(&file.id));
         group.send(&format!("/{FROM_PHONE}/ManifestRequest"), &manifest(&list.files, false))?;
