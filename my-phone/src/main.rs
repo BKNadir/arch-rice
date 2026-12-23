@@ -13,6 +13,7 @@ mod calls;
 mod client;
 mod clipboard;
 mod companion;
+mod covers;
 mod direct;
 mod features;
 mod files;

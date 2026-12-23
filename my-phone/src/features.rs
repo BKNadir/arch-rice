@@ -151,17 +151,23 @@ fn refusal(result: i64) -> Option<&'static str> {
     })
 }
 
+/// Where what comes from the phone is kept.
+pub fn cache_folder() -> Outcome<PathBuf> {
+    let cache = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cache")))
+        .ok_or("HOME is not set")?
+        .join("my-phone");
+    // The images are private.
+    std::fs::create_dir_all(&cache)?;
+    std::fs::set_permissions(&cache, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    Ok(cache)
+}
+
 impl Features {
     pub fn new(link: Arc<Link>, hub: Arc<Hub>, device: &str) -> Outcome<Self> {
         let host = std::fs::read_to_string("/etc/hostname").unwrap_or_default();
-        let cache = std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cache")))
-            .ok_or("HOME is not set")?
-            .join("my-phone");
-        // The images are private.
-        std::fs::create_dir_all(&cache)?;
-        std::fs::set_permissions(&cache, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+        let cache = cache_folder()?;
         let settings = Settings::load()?;
         hub.set("settings", settings.json());
         Ok(Self {

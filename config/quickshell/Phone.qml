@@ -14,8 +14,10 @@ Singleton {
     // What plays on the phone. Bluetooth tells of one player, when the phone's own list is not there.
     readonly property var players: {
         const known = topics.players ?? [], media = topics.media;
-        if (known.length > 0) return known;
-        return connected && media?.title ? [{ key: "", title: media.title, artist: media.artist, playing: media.playing }] : [];
+        // Bluetooth has a better cover than the notification's, for the song it tells of.
+        const cover = topics.cover, same = title => cover?.image && (cover.title ?? "").trim() === (title ?? "").trim();
+        if (known.length > 0) return known.map(p => same(p.title) ? Object.assign({}, p, { image: cover.image }) : p);
+        return connected && media?.title ? [{ key: "", title: media.title, artist: media.artist, playing: media.playing, image: same(media.title) ? cover.image : "" }] : [];
     }
     // Whether its music is heard on this computer rather than on the phone or its headset.
     readonly property bool soundHere: topics.sound?.here ?? false

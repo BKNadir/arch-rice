@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 use zbus::{MatchRule, message::Type};
 
 use crate::Outcome;
+use crate::covers::{self, Song};
 use crate::hotspot::{self, Network};
 use crate::hub::Hub;
 use crate::identity::Identity;
@@ -46,6 +48,8 @@ pub struct Phone {
     heard_here: AtomicBool,
     /// The user has connected or disconnected something: the daemon no longer does it by itself.
     chosen: AtomicBool,
+    /// Takes what plays, for its cover, when it changes.
+    songs: Mutex<(Sender<Song>, Song)>,
 }
 
 fn text(properties: &Properties, name: &str) -> Option<String> {
@@ -101,12 +105,13 @@ fn is_heard_here(way: Option<&str>, playing: bool, before: bool) -> bool {
     }
 }
 
+fn track(player: &Properties) -> Properties {
+    let track = player.get("Track").and_then(|value| value.try_clone().ok());
+    track.and_then(|value| Properties::try_from(value).ok()).unwrap_or_default()
+}
+
 fn media(player: &Properties) -> Value {
-    let track: Properties = player
-        .get("Track")
-        .and_then(|value| value.try_clone().ok())
-        .and_then(|value| Properties::try_from(value).ok())
-        .unwrap_or_default();
+    let track = track(player);
     // The phone's stand-in for a missing title is not one.
     let title = text(&track, "Title").filter(|title| !title.is_empty() && title != "Not Provided");
     json!({
@@ -121,12 +126,23 @@ fn media(player: &Properties) -> Value {
 impl Phone {
     pub fn connect(hub: Arc<Hub>) -> Outcome<Self> {
         hub.set("hotspot", json!({ "state": "off" }));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false) })
+        let (sender, songs) = std::sync::mpsc::channel();
+        let (follower, folder) = (hub.clone(), crate::features::cache_folder()?.join("artwork"));
+        std::thread::spawn(move || covers::follow(&songs, &follower, &folder));
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
         let manager = Proxy::new(&self.bus, BLUEZ, "/", "org.freedesktop.DBus.ObjectManager")?;
         Ok(manager.call("GetManagedObjects", &())?)
+    }
+
+    fn tell_song(&self, song: Song) {
+        let mut songs = self.songs.lock().unwrap_or_else(PoisonError::into_inner);
+        if songs.1 != song {
+            songs.1 = song.clone();
+            let _ = songs.0.send(song);
+        }
     }
 
     /// Reads everything again and publishes it.
@@ -136,6 +152,7 @@ impl Phone {
             for topic in ["phone", "battery", "media", "network", "sound"] {
                 self.hub.set(topic, Value::Null);
             }
+            self.tell_song(Song::default());
             return Ok(());
         };
         let interfaces = &objects[path];
@@ -150,6 +167,11 @@ impl Phone {
         );
         let battery = interfaces.get(BATTERY).and_then(|b| b.get("Percentage")).and_then(|v| u8::try_from(v).ok());
         self.hub.set("battery", json!(battery));
+        let player = player_of(&objects, path).map(|(_, player)| player).filter(|_| flag(device, "Connected"));
+        self.tell_song(player.map_or_else(Song::default, |player| {
+            let track = track(player);
+            Song { address: text(device, "Address"), title: text(&track, "Title"), handle: text(&track, "ImgHandle") }
+        }));
         let media = player_of(&objects, path).map_or(Value::Null, |(_, player)| media(player));
         let playing = media["playing"] == json!(true);
         self.hub.set("media", media);

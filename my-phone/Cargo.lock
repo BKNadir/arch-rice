@@ -1106,6 +1106,7 @@ dependencies = [
  "flate2",
  "fuser",
  "hmac",
+ "libc",
  "libloading",
  "memmap2",
  "p384",

@@ -373,6 +373,7 @@ PanelWindow {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true
+                            mipmap: true   // much larger than its place
                         }
                     }
 
