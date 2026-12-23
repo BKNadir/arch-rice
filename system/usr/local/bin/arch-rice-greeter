@@ -53,6 +53,16 @@ if [ -r /etc/locale.conf ]; then
     [ -n "${LANG:-}" ] && export LANG
 fi
 
+# A driver loaded late (NVIDIA): waits for a real screen, 3 seconds at most. "Unknown" is the firmware's picture.
+i=0
+while [ $i -lt 30 ]; do
+    for screen in /sys/class/drm/card*-*; do
+        case "$screen" in *-Unknown-*|*\**) ;; *) break 2 ;; esac
+    done
+    i=$((i + 1))
+    sleep 0.1
+done
+
 # Leave the Plymouth splash (if still running) and keep its last frame on screen while
 # Hyprland and Quickshell draw the greeter over it.
 if command -v plymouth >/dev/null 2>&1 && [ -e /run/plymouth/pid ]; then

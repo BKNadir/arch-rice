@@ -289,7 +289,7 @@ Column {
         CcButton {
             icon: "󰈮"
             text: I18n.t("EDIT_HYPRLAND_LUA")
-            onClicked: Quickshell.execDetached(["kitty", "-e", "nvim", Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"])
+            onClicked: Quickshell.execDetached(["kitty", "-e", Quickshell.env("HOME") + "/.local/bin/qs-edit", Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"])
         }
         CcButton {
             icon: "󰑓"

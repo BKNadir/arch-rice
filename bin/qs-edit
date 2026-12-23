@@ -1,0 +1,6 @@
+#!/bin/sh
+# Edits a text file in the terminal, with the editor that is installed.
+for e in nvim vim nano; do
+    command -v "$e" >/dev/null && exec "$e" "$@"
+done
+exec xdg-open "$1"

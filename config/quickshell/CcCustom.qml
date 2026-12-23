@@ -67,7 +67,7 @@ Column {
         refreshLater.restart();
     }
     function edit(script): void {
-        Quickshell.execDetached(["kitty", "-e", "nvim", script.path]);
+        Quickshell.execDetached(["kitty", "-e", Quickshell.env("HOME") + "/.local/bin/qs-edit", script.path]);
     }
     function create(): void {
         let name = newName.text.trim().toLowerCase();
@@ -78,7 +78,7 @@ Column {
         Quickshell.execDetached(["sh", "-c",
             'mkdir -p "$1"; f="$2/$3"; ' +
             '[ -e "$f" ] || printf -- "-- name: %s\\n-- description: %s\\n\\n" "$4" "$5" > "$f"; ' +
-            'kitty -e nvim "$f" >/dev/null 2>&1 &',
+            'kitty -e "$HOME/.local/bin/qs-edit" "$f" >/dev/null 2>&1 &',
             "sh", root.dir, root.dir, name, name.replace(/\.lua$/, ""), ""]);
         refreshLater.restart();
     }

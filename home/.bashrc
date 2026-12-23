@@ -1,13 +1,13 @@
 # ~/.bashrc
 [[ $- != *i* ]] && return
 
-export EDITOR=nvim
+for EDITOR in nvim vim nano; do command -v "$EDITOR" >/dev/null && break; done; export EDITOR
 export PATH="$HOME/.local/bin:$PATH"
 
 HISTSIZE=10000
 HISTCONTROL=ignoredups
 
-eval "$(oh-my-posh init bash --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
+command -v oh-my-posh >/dev/null && eval "$(oh-my-posh init bash --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
 eval "$(fzf --bash)"
 
 alias c='clear'

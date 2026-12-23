@@ -62,7 +62,7 @@ Column {
                     primary: true
                     icon: "󰚰"
                     text: I18n.t("UPDATE_ALL")
-                    onClicked: root.term(I18n.t("UPDATES"), "yay -Syu" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
+                    onClicked: root.term(I18n.t("UPDATES"), "if command -v yay >/dev/null; then yay -Syu; else sudo pacman -Syu; fi" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
                 }
             }
         }

@@ -2,10 +2,11 @@ import QtQuick
 import Quickshell
 
 // Network page: VPN profiles (every NetworkManager VPN type), Tailscale and ZeroTier.
-// Profiles are created by bin/qs-vpn; missing clients are installed on demand.
+// Profiles are created by bin/qs-vpn. Only what is installed is shown (install.sh --apps adds the rest).
 Column {
     id: root
     spacing: 16
+    visible: plugins.length > 0 || vpns.length > 0 || tailShown || zeroShown
 
     property var vpns: []           // [{ uuid, name, type, service, active }]
     property var plugins: []        // installed NetworkManager plugins ("openvpn", "l2tp"…)
@@ -19,15 +20,15 @@ Column {
     readonly property var fUser: ({ key: "user", label: I18n.t("USERNAME") })
     readonly property var fPass: ({ key: "password", label: I18n.t("PWD"), secret: true, optional: true, hint: I18n.t("VPN_PWD_EMPTY_HINT") })
 
-    // `plugin`: NetworkManager plugin needed, `pkgs`: packages that provide it, `set`: fixed values
+    // `plugin`: NetworkManager plugin needed, `set`: fixed values
     readonly property var types: [
-        { id: "openvpn", label: "OpenVPN", hint: I18n.t("VPN_FILE_OVPN"), plugin: "openvpn", pkgs: "networkmanager-openvpn",
+        { id: "openvpn", label: "OpenVPN", hint: I18n.t("VPN_FILE_OVPN"), plugin: "openvpn",
           set: { type: "openvpn" }, fields: [
             { key: "file", label: I18n.t("FILE"), file: "ovpn" },
             { key: "user", label: I18n.t("USERNAME"), optional: true, hint: I18n.t("OPTIONAL") }, fPass] },
-        { id: "wgfile", label: "WireGuard", hint: I18n.t("VPN_FILE_CONF"), plugin: "wireguard", pkgs: "wireguard-tools",
+        { id: "wgfile", label: "WireGuard", hint: I18n.t("VPN_FILE_CONF"), plugin: "wireguard",
           set: { type: "wireguard" }, fields: [{ key: "file", label: I18n.t("FILE"), file: "conf" }] },
-        { id: "wg", label: I18n.t("VPN_WG_MANUAL"), hint: I18n.t("VPN_WG_MANUAL_HINT"), plugin: "wireguard", pkgs: "wireguard-tools",
+        { id: "wg", label: I18n.t("VPN_WG_MANUAL"), hint: I18n.t("VPN_WG_MANUAL_HINT"), plugin: "wireguard",
           set: { type: "wireguard" }, fields: [
             { key: "server", label: I18n.t("SERVER"), hint: "vpn.example.com:51820" },
             { key: "publicKey", label: I18n.t("VPN_SERVER_PUB_KEY") },
@@ -36,33 +37,33 @@ Column {
             { key: "address", label: I18n.t("VPN_PC_ADDR"), hint: "10.0.0.2/32" },
             { key: "dns", label: I18n.t("DNS_SERVERS"), optional: true, hint: I18n.t("OPTIONAL") },
             { key: "allowedIps", label: I18n.t("VPN_ALLOWED_NETS"), optional: true, hint: "0.0.0.0/0, ::/0" }] },
-        { id: "ikev2", label: "IKEv2 / IPsec", hint: "strongSwan", plugin: "strongswan", pkgs: "networkmanager-strongswan strongswan",
+        { id: "ikev2", label: "IKEv2 / IPsec", hint: "strongSwan", plugin: "strongswan",
           set: { type: "ikev2" }, fields: [fServer, fUser, fPass,
             { key: "ca", label: I18n.t("VPN_SERVER_CERT"), optional: true, file: "cert", hint: I18n.t("OPTIONAL") }] },
-        { id: "l2tp", label: "L2TP / IPsec", hint: "", plugin: "l2tp", pkgs: "networkmanager-l2tp strongswan xl2tpd",
+        { id: "l2tp", label: "L2TP / IPsec", hint: "", plugin: "l2tp",
           set: { type: "l2tp" }, fields: [fServer, fUser, fPass,
             { key: "psk", label: I18n.t("VPN_PSK"), secret: true, optional: true, hint: I18n.t("VPN_L2TP_NO_IPSEC_HINT") }] },
-        { id: "sstp", label: "SSTP", hint: "Microsoft", plugin: "sstp", pkgs: "network-manager-sstp",
+        { id: "sstp", label: "SSTP", hint: "Microsoft", plugin: "sstp",
           set: { type: "sstp" }, fields: [fServer, fUser, fPass] },
-        { id: "anyconnect", label: "Cisco AnyConnect", hint: "OpenConnect, ocserv", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "anyconnect", label: "Cisco AnyConnect", hint: "OpenConnect, ocserv", plugin: "openconnect",
           set: { type: "openconnect", protocol: "anyconnect" }, fields: [fServer] },
-        { id: "gp", label: "Palo Alto GlobalProtect", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "gp", label: "Palo Alto GlobalProtect", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "gp" }, fields: [fServer] },
-        { id: "fortinet", label: "Fortinet SSL VPN", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "fortinet", label: "Fortinet SSL VPN", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "fortinet" }, fields: [fServer] },
-        { id: "pulse", label: "Ivanti / Pulse Connect Secure", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "pulse", label: "Ivanti / Pulse Connect Secure", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "pulse" }, fields: [fServer] },
-        { id: "nc", label: "Juniper Network Connect", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "nc", label: "Juniper Network Connect", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "nc" }, fields: [fServer] },
-        { id: "f5", label: "F5 BIG-IP", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "f5", label: "F5 BIG-IP", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "f5" }, fields: [fServer] },
-        { id: "array", label: "Array Networks", hint: "OpenConnect", plugin: "openconnect", pkgs: "networkmanager-openconnect",
+        { id: "array", label: "Array Networks", hint: "OpenConnect", plugin: "openconnect",
           set: { type: "openconnect", protocol: "array" }, fields: [fServer] },
-        { id: "vpnc", label: "Cisco IPsec", hint: "vpnc", plugin: "vpnc", pkgs: "networkmanager-vpnc",
+        { id: "vpnc", label: "Cisco IPsec", hint: "vpnc", plugin: "vpnc",
           set: { type: "vpnc" }, fields: [fServer,
             { key: "group", label: I18n.t("GROUP") },
             { key: "psk", label: I18n.t("VPN_GROUP_SECRET"), secret: true }, fUser, fPass] },
-        { id: "pptp", label: "PPTP", hint: I18n.t("VPN_PPTP_HINT"), plugin: "pptp", pkgs: "networkmanager-pptp",
+        { id: "pptp", label: "PPTP", hint: I18n.t("VPN_PPTP_HINT"), plugin: "pptp",
           set: { type: "pptp" }, fields: [fServer, fUser, fPass] }
     ]
     readonly property var services: ({ openvpn: "OpenVPN", wireguard: "WireGuard", strongswan: "IKEv2 / IPsec", l2tp: "L2TP / IPsec",
@@ -83,7 +84,7 @@ Column {
             + "printf '{\"info\":%s,\"networks\":%s}' \"$i\" \"$n\""]);
     }
     Component.onCompleted: refresh()
-    Timer { interval: 4000; running: root.visible; repeat: true; onTriggered: if (!list.running && !ts.running && !zt.running) root.refresh() }
+    Timer { interval: 4000; running: root.parent?.visible ?? false; repeat: true; onTriggered: if (!list.running && !ts.running && !zt.running) root.refresh() }
 
     Cmd {
         id: list
@@ -126,14 +127,10 @@ Column {
     Cmd { id: del; onDone: (out, code) => { root.msg = code === 0 ? "" : err.trim(); root.refresh(); } }
 
     // ---- Add
-    function install(t: var): void {
-        Terminal.run(t.label, "sudo pacman -S --needed " + t.pkgs);
-    }
     function choose(id: string): void {
         root.msg = "";
         root.values = {};
         root.form = root.types.find(t => t.id === id);
-        if (!root.ready) root.install(root.form);
     }
     function setValue(key: string, text: string): void {
         const v = Object.assign({}, root.values);
@@ -176,6 +173,7 @@ Column {
 
     CcCard {
         width: root.width
+        visible: root.plugins.length > 0 || root.vpns.length > 0
         title: I18n.t("VPN")
         hint: root.msg !== "" ? root.msg
             : root.vpns.length === 0 ? I18n.t("VPN_NONE_ADD_HINT") : ""
@@ -204,12 +202,13 @@ Column {
             }
         }
         CcRow {
+            visible: root.plugins.length > 0
             icon: "󰐕"
             label: I18n.t("VPN_ADD_BTN")
             clickable: true
             separator: false
             onClicked: ShellState.askPick(I18n.t("VPN_TYPE"),
-                root.types.map(t => ({ value: t.id, label: t.label, hint: root.plugins.includes(t.plugin) ? t.hint : I18n.t("VPN_CLIENT_TO_INSTALL") })),
+                root.types.filter(t => root.plugins.includes(t.plugin)).map(t => ({ value: t.id, label: t.label, hint: t.hint })),
                 "", id => root.choose(id))
         }
     }
@@ -248,12 +247,11 @@ Column {
         }
         CcRow {
             separator: false
-            label: root.ready ? "" : I18n.t("ERR_VPN_CLIENT_MISSING")
+            label: ""
             Row {
                 spacing: 8
                 CcButton { text: I18n.t("CANCEL"); onClicked: { root.form = null; root.values = {}; root.msg = ""; } }
-                CcButton { visible: !root.ready; primary: true; text: I18n.t("INSTALL"); onClicked: root.install(root.form) }
-                CcButton { visible: root.ready; primary: true; enabled: root.complete; busy: add.running; text: I18n.t("ADD"); onClicked: root.submit() }
+                CcButton { primary: true; enabled: root.complete; busy: add.running; text: I18n.t("ADD"); onClicked: root.submit() }
             }
         }
     }
@@ -261,6 +259,7 @@ Column {
     // ---- Tailscale
     property var tail: ({})            // { missing } | { stopped } | { status, prefs }
     property string tailMsg: ""
+    readonly property bool tailShown: tail.status !== undefined || tail.stopped === true
     readonly property string tailState: tail.status?.BackendState ?? ""
     readonly property bool tailSigned: tailState === "Running" || tailState === "Stopped" || tailState === "Starting"
     readonly property var exitNodes: Object.values(tail.status?.Peer ?? {}).filter(p => p.ExitNodeOption)
@@ -309,19 +308,19 @@ Column {
 
     CcCard {
         width: root.width
+        visible: root.tailShown
         title: "Tailscale"
         hint: root.tailMsg
 
         CcRow {
-            visible: root.tail.missing === true || root.tail.stopped === true
+            visible: root.tail.stopped === true
             icon: "󰖂"
-            label: root.tail.missing ? I18n.t("ERR_TS_NOT_INSTALLED") : I18n.t("ERR_TS_SERVICE_STOPPED")
+            label: I18n.t("ERR_TS_SERVICE_STOPPED")
             separator: false
             CcButton {
                 primary: true
-                text: root.tail.missing ? I18n.t("INSTALL") : I18n.t("START")
-                onClicked: Terminal.run("Tailscale", (root.tail.missing ? "sudo pacman -S --needed tailscale && " : "")
-                    + "sudo systemctl enable --now tailscaled && " + root.operatorCmd)
+                text: I18n.t("START")
+                onClicked: Terminal.run("Tailscale", "sudo systemctl enable --now tailscaled && " + root.operatorCmd)
             }
         }
 
@@ -416,6 +415,7 @@ Column {
     property var zero: ({})            // { missing } | { stopped } | { denied } | { info, networks }
     property var zeroNets: []
     property string zeroMsg: ""
+    readonly property bool zeroShown: Object.keys(zero).length > 0 && !zero.missing
     readonly property bool zeroOn: zero.info !== undefined
     readonly property var zeroStates: ({ OK: I18n.t("CONNECTED"), REQUESTING_CONFIGURATION: I18n.t("CONNECTING"),
         ACCESS_DENIED: I18n.t("ZT_WAITING_APPROVAL"), NOT_FOUND: I18n.t("ZT_NET_NOT_FOUND") })
@@ -444,18 +444,18 @@ Column {
 
     CcCard {
         width: root.width
+        visible: root.zeroShown
         title: "ZeroTier"
         hint: root.zeroMsg
 
         CcRow {
-            visible: !root.zeroOn && Object.keys(root.zero).length > 0
+            visible: !root.zeroOn
             icon: "󰖂"
-            label: root.zero.missing ? I18n.t("ERR_ZT_NOT_INSTALLED")
-                : root.zero.denied ? I18n.t("ERR_ZT_NOT_ALLOWED") : I18n.t("ERR_ZT_SERVICE_STOPPED")
+            label: root.zero.denied ? I18n.t("ERR_ZT_NOT_ALLOWED") : I18n.t("ERR_ZT_SERVICE_STOPPED")
             separator: false
             CcButton {
                 primary: true
-                text: root.zero.missing ? I18n.t("INSTALL") : root.zero.denied ? I18n.t("ALLOW") : I18n.t("START")
+                text: root.zero.denied ? I18n.t("ALLOW") : I18n.t("START")
                 onClicked: Terminal.run("ZeroTier", "\"$HOME/.local/bin/qs-vpn\" zerotier-setup")
             }
         }

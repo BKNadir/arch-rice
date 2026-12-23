@@ -120,6 +120,7 @@ Column {
         }
         CcRow {
             icon: "󰣇"
+            visible: (root.sizes["~/.cache/yay"] ?? 0) > 0
             label: I18n.t("CACHE_AUR")
             value: root.human(root.sizes["~/.cache/yay"] ?? 0)
             CcButton { text: I18n.t("EMPTY"); onClicked: act.run(["sh", "-c", "rm -rf \"$HOME/.cache/yay\"/*"]) }

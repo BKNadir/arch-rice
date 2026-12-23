@@ -1,6 +1,6 @@
 # ~/.zshrc
 
-export EDITOR=nvim
+for EDITOR in nvim vim nano; do command -v "$EDITOR" >/dev/null && break; done; export EDITOR
 export PATH="$HOME/.local/bin:$PATH"
 
 # --- oh-my-zsh -------------------------------------------------------
@@ -10,7 +10,7 @@ plugins=(
     zsh-autosuggestions fast-syntax-highlighting
     copyfile copybuffer dirhistory
 )
-source "$ZSH/oh-my-zsh.sh"
+[[ -r "$ZSH/oh-my-zsh.sh" ]] && source "$ZSH/oh-my-zsh.sh"
 
 # --- Historique et recherche floue (Ctrl+R) ---------------------------
 HISTFILE=~/.zsh_history
@@ -20,7 +20,11 @@ setopt appendhistory hist_ignore_dups
 source <(fzf --zsh)
 
 # --- Invite -------------------------------------------------------------
-eval "$(oh-my-posh init zsh --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
+if command -v oh-my-posh >/dev/null; then
+    eval "$(oh-my-posh init zsh --config "$HOME/.config/ohmyposh/EDM115-newline.omp.json")"
+else
+    PROMPT='%F{blue}%~%f %# '
+fi
 
 # --- Alias -----------------------------------------------------------
 alias c='clear'

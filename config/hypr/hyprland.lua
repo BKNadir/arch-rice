@@ -6,7 +6,7 @@
 
 local mod     = "SUPER"
 local term    = "kitty"
-local browser = "firefox"
+local browser = os.getenv("HOME") .. "/.local/bin/qs-browser"   -- the default browser
 -- Le gestionnaire de fichiers est fourni par Quickshell (qs ipc call files toggle).
 
 -- Appel IPC vers Quickshell (barre, lanceur, menus…)
@@ -73,6 +73,21 @@ hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("SDL_VIDEODRIVER", "wayland")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
+-- Asked by NVIDIA's driver, when its card is the only one
+do
+    local driver, other = false, false
+    for i = 0, 9 do
+        local f = io.open("/sys/class/drm/card" .. i .. "/device/uevent", "r")
+        local text = f and f:read("*a") or ""
+        if f then f:close() end
+        if text:match("DRIVER=nvidia\n") then driver = true elseif text:match("DRIVER=") then other = true end
+    end
+    if driver and not other then
+        hl.env("LIBVA_DRIVER_NAME", "nvidia")
+        hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+        hl.env("NVD_BACKEND", "direct")
+    end
+end
 
 -- ---------------------------------------------------------------------
 --  Démarrage

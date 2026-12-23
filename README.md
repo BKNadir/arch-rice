@@ -31,6 +31,17 @@ git clone https://github.com/BKNadir/arch-rice.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
+Le script demande d'abord quels logiciels ajouter (navigateur, bureautique, discussion, jeux, VPN,
+yay, Flatpak…) : ce qui est déjà installé est indiqué, et rien n'est ajouté sans être choisi. Il
+installe aussi le pilote de la carte graphique détectée.
+
+```sh
+~/dotfiles/install.sh --apps   # choisir d'autres logiciels plus tard
+~/dotfiles/install.sh --gpu    # voir les pilotes prévus, sans rien installer
+```
+
+La liste proposée est dans `packages/apps.txt`.
+
 Redémarrer une fois l'installation terminée.
 
 ## Raccourcis utiles

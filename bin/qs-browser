@@ -1,0 +1,8 @@
+#!/bin/sh
+# Opens the default browser, or the first one found; the launcher when there is none.
+app=$(xdg-settings get default-web-browser 2>/dev/null)
+[ -n "$app" ] && gtk-launch "$app" 2>/dev/null && exit
+for b in firefox brave chromium vivaldi-stable librewolf google-chrome-stable; do
+    command -v "$b" >/dev/null && exec "$b"
+done
+exec qs ipc call launcher toggle
