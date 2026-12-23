@@ -16,7 +16,7 @@ qrcode = { version = "0.14", default-features = false }
 rand = "0.8"
 rmpv = "1"
 roxmltree = "0.20"
-rustix = { version = "1", features = ["event", "fs", "net"] }
+rustix = { version = "1", features = ["event", "fs"] }
 flate2 = "1"
 rsa = { version = "0.9", features = ["sha2"] }
 serde_json = { version = "1", features = ["preserve_order"] }

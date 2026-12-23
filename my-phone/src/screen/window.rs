@@ -444,16 +444,7 @@ fn run(title: &str, post: Post, news: &Receiver<News>, wake: &OwnedFd) -> Outcom
     let mut decoder: Option<(u32, Video)> = None;
     let start = Instant::now();
     let mut pictures = 0u32;
-    // For the trace: pictures shown, those the desktop had no room for, and the time decoding took.
-    let (mut shown, mut skipped, mut decoding, mut slowest) = (0u32, 0u32, Duration::ZERO, Duration::ZERO);
-    let mut second = start;
     while !desk.closed {
-        if second.elapsed() >= Duration::from_secs(1) {
-            let tally = desk.picture.tally.take();
-            trace(|| format!("transfer: smooth? shown {shown}, skipped {skipped}, decoding {decoding:?}, slowest {slowest:?}, {tally:?}"));
-            (shown, skipped, decoding, slowest) = Default::default();
-            second = Instant::now();
-        }
         events.dispatch_pending(&mut desk)?;
         for item in news.try_iter() {
             desk.hear(item)?;
@@ -465,21 +456,12 @@ fn run(title: &str, post: Post, news: &Receiver<News>, wake: &OwnedFd) -> Outcom
             }
             let Some((_, video)) = &mut decoder else { continue };
             let mut free = None;
-            let before = Instant::now();
-            // Pictures often come several at once: only the newest is worth showing.
-            let newest = !desk.picture.is_ready();
             let decoded = video.decode(&shot.data, |width, height| {
-                if !newest {
-                    return None;
-                }
                 free = desk.free_canvas((width, height)).ok().flatten();
                 Some(&raw mut desk.canvases[free?].memory[..])
             });
-            decoding += before.elapsed();
-            slowest = slowest.max(before.elapsed());
             match (decoded, free) {
                 (Ok(Some(size)), Some(index)) => {
-                    shown += 1;
                     desk.show(index)?;
                     pictures += 1;
                     if pictures == 1 {
@@ -488,10 +470,7 @@ fn run(title: &str, post: Post, news: &Receiver<News>, wake: &OwnedFd) -> Outcom
                     desk.picture.shown(shot.number, start.elapsed());
                 }
                 // The desktop has enough to show, or the picture comes later.
-                (Ok(_), _) => {
-                    skipped += 1;
-                    desk.picture.shown(shot.number, start.elapsed());
-                }
+                (Ok(_), _) => desk.picture.shown(shot.number, start.elapsed()),
                 (Err(e), _) => {
                     trace(|| format!("dropped: picture {}: {e}", shot.number));
                     desk.picture.start_over();

@@ -57,9 +57,6 @@ enum Outgoing {
     Control(u32),
 }
 
-/// The room for what arrives while this side is busy.
-const BURST: usize = 4 * 1024 * 1024;
-
 #[derive(Default)]
 struct Waiting {
     /// In the order it leaves: a channel closes after its last content.
@@ -82,10 +79,6 @@ impl Line {
         let socket = UdpSocket::bind(any)?;
         socket.connect(phone)?;
         socket.set_nonblocking(true)?;
-        // A whole picture comes in one burst, far more than sockets hold by default.
-        if let Err(e) = rustix::net::sockopt::set_socket_recv_buffer_size(&socket, BURST) {
-            super::trace(|| format!("the socket stays small: {e}"));
-        }
         let (wake, woken) = UnixStream::pair()?;
         wake.set_nonblocking(true)?;
         woken.set_nonblocking(true)?;
