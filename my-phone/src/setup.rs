@@ -70,6 +70,27 @@ fn devices(action: &str, rest: &str) -> String {
     format!("{DEVICES}/{action}?api-version=1.5.0{rest}")
 }
 
+/// How this computer presents itself on the account.
+fn about(app: &App, certificate: &str) -> Value {
+    json!({
+        "metadata": {
+            "capabilities": app.capabilities,
+            "clientType": app.kind,
+            "clientVersion": app.version,
+            "consentVersion": 0,
+            "customData": "",
+            "displayName": computer_name(),
+            "isEnabled": true,
+            "manufacture": "Unknown",
+            "modelName": "Unknown",
+            "modelVersion": "Unknown",
+            "osName": "Windows",
+            "osVersion": SYSTEM_VERSION,
+        },
+        "certificates": { "SelfSigned": [certificate] },
+    })
+}
+
 /// Starts the daemon again in this process: every part then uses the new identity, or none.
 fn restart() -> Outcome {
     let program = std::env::current_exe()?;
@@ -104,23 +125,7 @@ impl Computer {
         let computer = Self {
             service, logical_device, device, sign_in_key, sign_in_certificate, key, certificate, owner, relay,
         };
-        let about = json!({
-            "metadata": {
-                "capabilities": app.capabilities,
-                "clientType": app.kind,
-                "clientVersion": app.version,
-                "consentVersion": 0,
-                "customData": "",
-                "displayName": computer_name(),
-                "isEnabled": true,
-                "manufacture": "Unknown",
-                "modelName": "Unknown",
-                "modelVersion": "Unknown",
-                "osName": "Windows",
-                "osVersion": SYSTEM_VERSION,
-            },
-            "certificates": { "SelfSigned": [computer.certificate] },
-        });
+        let about = about(app, &computer.certificate);
         computer.service.call("POST", &devices("EnrollDevice", "&pop-device-key="), computer.access(), Some(&about))?;
         Ok(computer)
     }
@@ -401,6 +406,12 @@ mod tests {
                     let all = list.as_array().cloned().unwrap_or_default();
                     let here = all.iter().any(|one| one["id"].as_str().is_some_and(|id| id.eq_ignore_ascii_case(&own.device)));
                     println!("{name}: {} devices listed, this one {here}", all.len());
+                    // The phone files a computer under this id, and cannot send files to one without it.
+                    for one in &all {
+                        let filed = one["distinguishedDeviceId"].as_str().unwrap_or_default();
+                        let own = one["id"].as_str().is_some_and(|id| id.eq_ignore_ascii_case(&own.device));
+                        println!("  {} own {own}, filed under {:?}, {} long", one["type"], filed.get(..2), filed.len());
+                    }
                 }
                 Err(e) => println!("{name}: list: {e}"),
             }
@@ -425,6 +436,44 @@ mod tests {
         assert!(during.contains(&computer.device));
         assert_eq!(polled.unwrap().unwrap()["state"], "PENDING_PAIRING_LINK_VISIT");
         assert_eq!(ids(&computer.service), before);
+    }
+
+    /// Run by hand, on a linked computer: whether a sign-in bound to a device gives this computer its id.
+    #[test]
+    #[ignore = "talks to the real account"]
+    fn a_bound_sign_in_gives_the_id() {
+        for (name, app) in [("companion", &COMPANION), ("identity", &MAIN)] {
+            println!("{name}:");
+            give_id(name, app);
+        }
+    }
+
+    fn give_id(name: &str, app: &'static App) {
+        let own = Identity::named(name).unwrap().unwrap();
+        let service = Service::new(own.logical_device.clone(), app);
+        let owner = Account::named("account-before").unwrap().token(SCOPE, app.client).unwrap();
+        println!("the bound sign-in still works");
+        let relay = service
+            .enter(&owner, "SignIn", &own.device, |nonce| token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce))
+            .unwrap();
+        let card = || -> Value {
+            let list = service.call("GET", &devices("GetDeviceInfoList", "&filter=&top=20"), Access::Owner(&owner), None).unwrap();
+            list.as_array().unwrap().iter().find(|one| one["id"].as_str().unwrap().eq_ignore_ascii_case(&own.device)).unwrap().clone()
+        };
+        let before = card();
+        let certificate = before["certificates"]["SelfSigned"][0].as_str().expect("the own certificate");
+        let about = about(app, certificate);
+        let access = Access::Computer { owner: &owner, relay: &relay };
+        let set = service.call("POST", &devices("SetDeviceInfo", "&pop-device-key="), access, Some(&about));
+        println!("set: {:?}", set.map(|_| ()).map_err(|e| e.to_string()));
+        let after = card();
+        for (name, value) in after.as_object().unwrap() {
+            if before[name] != *value {
+                println!("changed: {name}");
+            }
+        }
+        println!("id given: {:?}", after["distinguishedDeviceId"].as_str().and_then(|id| id.get(..2)));
+        assert_eq!(before["certificates"], after["certificates"]);
     }
 
     #[test]

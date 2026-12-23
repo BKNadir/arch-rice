@@ -159,7 +159,11 @@ pub enum Account {
 
 impl Account {
     pub fn load() -> Outcome<Self> {
-        let saved = keyring::load("account")?.ok_or("no Microsoft account is signed in")?;
+        Self::named("account")
+    }
+
+    pub fn named(name: &str) -> Outcome<Self> {
+        let saved = keyring::load(name)?.ok_or("no Microsoft account is signed in")?;
         let text = |name: &str| saved[name].as_str().map(str::to_owned).ok_or("the saved account is incomplete");
         if let Ok(token) = text("refreshToken") {
             return Ok(Self::Browser(token));
