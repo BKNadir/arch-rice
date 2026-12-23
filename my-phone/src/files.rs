@@ -16,6 +16,7 @@ use crate::direct::{Direct, Group, Item, Kind, end, trace};
 use crate::features::Features;
 use crate::hub::Hub;
 use crate::link::Message;
+use crate::screen::drop::{Files, Told};
 use crate::proto::{self, Field};
 use crate::relay::{guid, hex};
 
@@ -271,9 +272,27 @@ impl Features {
             return Err("no file to send".into());
         }
         let shown = Shown::new(&self.hub, true, &files);
-        let result = self.push(files, &sources, &shown);
+        let result = match self.drop_files(paths, &shown) {
+            Some(result) => result,
+            None => self.push(files, &sources, &shown),
+        };
         shown.finish(&result);
         result.map(|_| ())
+    }
+
+    /// Sends files through the line of the phone's screen; nothing when it is not open.
+    fn drop_files(&self, paths: &[PathBuf], shown: &Shown) -> Option<Outcome<Vec<PathBuf>>> {
+        let (told, news) = std::sync::mpsc::channel();
+        if !self.drop_on_screen(Files { paths: paths.to_vec(), told }) {
+            return None;
+        }
+        for told in news {
+            match told {
+                Told::Sent(bytes) => shown.add(bytes),
+                Told::Done(result) => return Some(result.map(|()| paths.to_vec()).map_err(Into::into)),
+            }
+        }
+        Some(Err("the phone's screen was closed".into()))
     }
 
     fn push(&self, mut files: Vec<Entry>, sources: &HashMap<String, PathBuf>, shown: &Shown) -> Outcome<Vec<PathBuf>> {

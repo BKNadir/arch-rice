@@ -49,6 +49,8 @@ pub enum News {
     Input(Vec<u8>),
     /// A message about the window and what it says.
     Said(String, Json),
+    /// Puts the phone's pointer in the middle.
+    Middle,
     Close,
 }
 
@@ -424,6 +426,12 @@ impl Desk {
                 }
             }
             News::Said(target, body) => self.said(&target, &body),
+            News::Middle => {
+                if let Some((width, height)) = self.held().or(self.input.size).or(self.picture_size()) {
+                    self.input.hands.point(width as i32 / 2, height as i32 / 2);
+                    self.send_changes();
+                }
+            }
             News::Close => self.closed = true,
         }
         Ok(())

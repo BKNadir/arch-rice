@@ -167,7 +167,12 @@ impl Meeting<'_> {
         let route = if first { CONTEXT.to_owned() } else { format!("{CONTEXT}/{}", self.own) };
         let body = proto::Message::default().message(id, content).encode();
         let headers = [("_route", route.as_str()), ("ms-content-type", "application/x-binary")];
-        let reply = self.link.request(Message::new(true, &headers, body), PATIENCE)?;
+        let mut message = Message::new(true, &headers, body);
+        // The trail inside is the one of the envelope.
+        if let Some(trail) = content.get_message(if first { 4 } else { 2 })? {
+            (message.trail, message.vector) = (trail.get_text(1), trail.get_text(3));
+        }
+        let reply = self.link.request(message, PATIENCE)?;
         let reply: Json = serde_json::from_slice(&reply.body).unwrap_or_default();
         match reply["processStatus"].as_str() {
             Some(status) if !status.eq_ignore_ascii_case("success") => Err(format!("the phone answered {status}").into()),
@@ -470,6 +475,11 @@ impl Direct {
 
     pub fn kind(&self, channel: u32) -> Option<Kind> {
         self.state().channels.get(&channel).map(|channel| channel.kind)
+    }
+
+    /// The streams of a channel of the phone's screen.
+    pub fn streams(self: &Arc<Self>, channel: u32) -> Streams {
+        Streams { direct: self.clone(), channel }
     }
 
     pub fn close(&self, channel: u32) {
