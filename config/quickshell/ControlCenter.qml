@@ -89,8 +89,8 @@ FloatingWindow {
     Glass {
         id: card
         strong: true
+        framed: true
         anchors.fill: parent
-        radius: Theme.radiusLg
         LayoutMirroring.enabled: I18n.rtl
         LayoutMirroring.childrenInherit: true
 
@@ -110,7 +110,7 @@ FloatingWindow {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 8
-                radius: Theme.radiusLg - 6
+                radius: Theme.radius
                 color: Qt.rgba(1, 1, 1, 0.03)
             }
 

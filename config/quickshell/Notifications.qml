@@ -29,7 +29,7 @@ Scope {
     PanelWindow {
         anchors { top: true; right: true }
         exclusionMode: ExclusionMode.Ignore   // ne pas réserver d'espace : les fenêtres restent collées à la barre
-        margins { top: 4; right: Theme.gap }
+        margins { top: Theme.gap; right: Theme.gap }
         implicitWidth: 400
         implicitHeight: 760
         color: "transparent"

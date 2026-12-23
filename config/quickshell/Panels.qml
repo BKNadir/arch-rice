@@ -44,7 +44,7 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
     anchors { top: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore   // ne pas réserver d'espace : les fenêtres restent collées à la barre
-    margins { top: 6 }
+    margins { top: Theme.gap }
     implicitHeight: 720
     color: "transparent"
     mask: !open ? emptyMask : (win.current === "media" ? mediaMask : sideMask)
@@ -52,7 +52,7 @@ PanelWindow {
     Region {
         id: sideMask
         x: (win.screen ? win.screen.width : 1920) - 470
-        y: Theme.barHeight + 4
+        y: Theme.barHeight + Theme.gap
         width: 470
         height: 720
     }
@@ -77,7 +77,7 @@ PanelWindow {
         readonly property real finalW: Theme.touch ? 440 : 380
         readonly property real activeContentH: (sideSlot === 0 ? sideLoaderA.item?.implicitHeight
                                                                : sideLoaderB.item?.implicitHeight) ?? 0
-        readonly property real innerH: Math.min(win.height - Theme.barHeight - 36, activeContentH)
+        readonly property real innerH: Math.min(win.height - Theme.barHeight - Theme.gap - 32, activeContentH)
         readonly property real finalH: innerH + 32
         readonly property real islandW: ShellState.barRightWidth > 1 ? ShellState.barRightWidth : 200
         readonly property real islandH: Theme.barHeight
@@ -119,7 +119,7 @@ PanelWindow {
         width: active ? finalW : islandW
         height: active ? finalH : 0
         x: win.width - Theme.gap - width
-        y: islandH + 4
+        y: islandH + Theme.gap
         radius: Theme.radiusLg
 
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.34 * Theme.dk); epsilon: 0.5 } }

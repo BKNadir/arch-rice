@@ -945,8 +945,8 @@ FloatingWindow {
     Glass {
         id: card
         strong: true
+        framed: true
         anchors.fill: parent
-        radius: Theme.radiusLg
         focus: true
         opacity: win.open ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }

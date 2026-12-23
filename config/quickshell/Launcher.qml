@@ -120,14 +120,14 @@ PanelWindow {
         readonly property real finalH: ShellState.oskOpen ? 440 : 500
         readonly property real finalX: (win.width - finalW) / 2
         // Clavier tactile ouvert : le lanceur se place en haut, sous la barre, au-dessus du clavier
-        readonly property real finalY: ShellState.oskOpen ? Theme.barHeight + 24 : (win.height - finalH) / 2
+        readonly property real finalY: ShellState.oskOpen ? Theme.barHeight + 2 * Theme.gap : (win.height - finalH) / 2
         readonly property real islandW: ShellState.barLeftWidth > 1 ? ShellState.barLeftWidth : 130
         readonly property real islandH: Theme.barHeight
         property real cardProgress: open ? 1 : 0
         visible: open || win.closing
 
         x: open ? finalX : Theme.gap
-        y: open ? finalY : 6
+        y: open ? finalY : Theme.gap
         width: open ? finalW : islandW
         height: open ? finalH : islandH
         radius: open ? Theme.radiusLg : islandH / 2

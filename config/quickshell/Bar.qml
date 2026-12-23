@@ -15,8 +15,9 @@ PanelWindow {
     id: bar
 
     anchors { top: true; left: true; right: true }
-    implicitHeight: Theme.barHeight + 12
-    exclusiveZone: Theme.barHeight + 12
+    // The compositor adds the same gap under the reserved zone; the window is a little taller for the pixel shift.
+    implicitHeight: Theme.barHeight + Theme.gap + 4
+    exclusiveZone: Theme.barHeight + Theme.gap
     color: "transparent"
     WlrLayershell.namespace: "qs-bar"
 
@@ -68,7 +69,7 @@ PanelWindow {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.leftMargin: Theme.gap
-        anchors.topMargin: 6
+        anchors.topMargin: Theme.gap
         height: Theme.barHeight
         width: leftRow.implicitWidth + 12
         radius: height / 2
@@ -274,7 +275,7 @@ PanelWindow {
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: 6
+        anchors.topMargin: Theme.gap
         height: Theme.barHeight
         width: centerRow.implicitWidth + 32
         radius: height / 2
@@ -408,7 +409,7 @@ PanelWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.rightMargin: Theme.gap
-        anchors.topMargin: 6
+        anchors.topMargin: Theme.gap
         height: Theme.barHeight
         width: rightRow.implicitWidth + 12
         radius: height / 2
