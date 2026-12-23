@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 use zbus::blocking::{Connection, MessageIterator, Proxy};
@@ -119,6 +119,9 @@ fn media(player: &Properties) -> Value {
         "title": title,
         "artist": text(&track, "Artist"),
         "album": text(&track, "Album"),
+        // Where the song is, and when that was: it goes on by itself while it plays.
+        "positionMs": player.get("Position").and_then(|value| u32::try_from(value).ok()),
+        "at": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
         "durationMs": track.get("Duration").and_then(|value| u32::try_from(value).ok()),
     })
 }

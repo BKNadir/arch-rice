@@ -1,0 +1,93 @@
+#!/usr/bin/python3
+# Streams the spectrum of what a sink plays, low to high, about 30 times a second: one line of heights from 0 to 100.
+# Used by the player's long bar. No library: a short Fourier transform is light enough.
+# Usage: audio-spectrum SOURCE BANDS
+import array
+import cmath
+import math
+import signal
+import subprocess
+import sys
+
+RATE = 22050
+SIZE = 1024
+STEP = RATE // 30
+LOW, HIGH = 50, 10000
+WINDOW = [0.5 - 0.5 * math.cos(2 * math.pi * i / SIZE) for i in range(SIZE)]
+TURNS = {n: [cmath.exp(-2j * math.pi * k / n) for k in range(n // 2)] for n in (1 << p for p in range(1, 11))}
+
+
+def transform(x):
+    n = len(x)
+    if n == 1:
+        return x
+    even, odd = transform(x[::2]), transform(x[1::2])
+    odd = [turn * value for turn, value in zip(TURNS[n], odd)]
+    return [a + b for a, b in zip(even, odd)] + [a - b for a, b in zip(even, odd)]
+
+
+def spectrum(samples):
+    # Two real halves in one complex transform of half the size.
+    z = transform([complex(samples[i] * WINDOW[i], samples[i + 1] * WINDOW[i + 1]) for i in range(0, SIZE, 2)])
+    half, turns = SIZE // 2, TURNS[SIZE]
+    out = []
+    for k in range(half):
+        a, b = z[k], z[-k].conjugate()
+        out.append(abs((a + b) / 2 - 1j * turns[k] * (a - b) / 2))
+    return out
+
+
+def edges(bands):
+    """The bins of each band, as the ear spaces them; low bands are at least one bin wide."""
+    found, last = [], 1
+    for i in range(1, bands + 1):
+        end = max(last + 1, round(LOW * (HIGH / LOW) ** (i / bands) * SIZE / RATE))
+        found.append((last, min(end, SIZE // 2)))
+        last = end
+    return found
+
+
+def main():
+    if len(sys.argv) != 3:
+        return 2
+    bands = edges(int(sys.argv[2]))
+    proc = subprocess.Popen(
+        ["parec", "--device=" + sys.argv[1], "--format=s16le", "--rate=" + str(RATE), "--channels=1",
+         "--latency-msec=30", "--client-name=audio-spectrum"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def stop(*_):
+        proc.terminate()
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    samples = array.array("h", bytes(2 * SIZE))
+    heights = [0.0] * len(bands)
+    loudest = 0.0
+    try:
+        while True:
+            data = proc.stdout.read(2 * STEP)
+            if len(data) < 2 * STEP:
+                return 0
+            samples = samples[STEP:] + array.array("h", data)
+            if max(samples) - min(samples) < 60:
+                levels = [0.0] * len(bands)
+            else:
+                bins = spectrum(samples)
+                # High notes carry less energy: they are raised so that the whole bar lives.
+                levels = [max(bins[a:b]) * (a + 2) ** 0.45 for a, b in bands]
+            # Tall whatever the volume: heights are relative to the loudest of the last seconds.
+            loudest = max(max(levels), loudest * 0.99, 2000.0)
+            for i, level in enumerate(levels):
+                height = (level / loudest) ** 0.6
+                heights[i] = height if height > heights[i] else max(height, heights[i] * 0.86 - 0.005)
+            print(" ".join(str(round(100 * h)) for h in heights), flush=True)
+    except BrokenPipeError:
+        return 0
+    finally:
+        proc.terminate()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

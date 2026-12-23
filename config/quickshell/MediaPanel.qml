@@ -113,10 +113,10 @@ Column {
                 font.pixelSize: Theme.fontSize - 2
                 elide: Text.ElideRight
             }
-            Equalizer {
-                visible: Media.moving
-                bars: 6
-                implicitHeight: 16
+            Item { width: 1; height: 2; visible: root.shown }
+            Spectrum {
+                width: parent.width
+                visible: root.shown
             }
         }
     }
@@ -144,6 +144,55 @@ Column {
             Text {
                 anchors.right: parent.right
                 text: root.fmt(root.player?.length ?? 0)
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+            }
+        }
+    }
+
+    // ---- The phone's progress. Shown only: the phone lets nobody choose the position from outside ----
+    Column {
+        id: phoneProgress
+        readonly property var song: Phone.connected ? Phone.topics.media ?? null : null
+        readonly property real length: song?.durationMs ?? 0
+        property real now: Date.now()
+        readonly property real position: Math.max(0, Math.min(length, (song?.positionMs ?? 0) + (song?.playing ? Math.max(0, now - song.at) : 0)))
+        width: root.width
+        spacing: 6
+        // Bluetooth tells of one player only: not always the one shown.
+        visible: Media.phone !== null && length > 0 && song.positionMs <= length
+            && (song.title ?? "").trim() === (Media.phone.title ?? "").trim()
+
+        Timer { interval: 500; repeat: true; triggeredOnStart: true; running: phoneProgress.visible; onTriggered: phoneProgress.now = Date.now() }
+        Rectangle {
+            width: parent.width
+            height: 6
+            radius: 3
+            color: Theme.surfaceHi
+            Rectangle {
+                width: Math.max(parent.height, parent.width * phoneProgress.position / Math.max(1, phoneProgress.length))
+                height: parent.height
+                radius: 3
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.accent }
+                    GradientStop { position: 1; color: Theme.accent2 }
+                }
+            }
+        }
+        Item {
+            width: parent.width
+            height: 14
+            Text {
+                text: root.fmt(phoneProgress.position / 1000)
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+            }
+            Text {
+                anchors.right: parent.right
+                text: root.fmt(phoneProgress.length / 1000)
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
