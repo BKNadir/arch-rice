@@ -19,15 +19,16 @@ PanelWindow {
     property string uri: ""            // shown folder; "" = newest files
     property string parentUri: ""
     property var entries: []
-    property var selected: []          // entries, kept from one folder to the next
-    property int cursor: 0
+    property var known: ({})           // every entry seen, by uri
+    // Kept from one folder to the next
+    readonly property var selected: list.selected.map(uri => known[uri]).filter(e => e)
     property string problem: ""
     readonly property real selectedSize: selected.reduce((sum, e) => sum + e.size, 0)
     readonly property var shown: {
         const q = filter.text.trim().toLowerCase();
         return q === "" ? entries : entries.filter(e => e.displayName.toLowerCase().includes(q));
     }
-    onShownChanged: cursor = 0
+    onShownChanged: list.cursor = shown.length > 0 ? 0 : -1
 
     visible: open || backdrop.opacity > 0.01
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -42,7 +43,8 @@ PanelWindow {
         if (!open) return;
         title = ShellState.filePick.title;
         button = ShellState.filePick.button;
-        selected = [];
+        known = {};
+        list.selected = [];
         placesCmd.run([helper, "places"]);
         go("");
         focusTimer.restart();
@@ -56,13 +58,6 @@ PanelWindow {
         problem = "";
         parentUri = "";
         listCmd.run(target === "" ? [helper, "recent"] : [helper, "list", target]);
-    }
-    function isSelected(e: var): bool { return selected.some(s => s.uri === e.uri); }
-    function toggle(e: var): void {
-        selected = isSelected(e) ? selected.filter(s => s.uri !== e.uri) : [...selected, e];
-    }
-    function activate(e: var): void {
-        if (e.isDir) go(e.uri); else toggle(e);
     }
     function finish(files: var): void {
         const pick = ShellState.filePick;
@@ -91,6 +86,9 @@ PanelWindow {
             try { found = JSON.parse(out); } catch (e) { return; }   // stopped by a newer request
             if (!found.ok) { win.problem = I18n.t(found.error ?? "ERR_FOLDER_OPEN"); return; }
             win.parentUri = found.parent ?? "";
+            const seen = Object.assign({}, win.known);
+            for (const e of found.entries) seen[e.uri] = e;
+            win.known = seen;
             win.entries = found.entries;
         }
     }
@@ -121,16 +119,13 @@ PanelWindow {
 
         Keys.onPressed: event => {
             event.accepted = true;
-            const e = win.shown[win.cursor];
+            const e = win.shown[list.cursor];
             if (event.key === Qt.Key_Escape) win.cancel();
-            else if (event.key === Qt.Key_Down) win.cursor = Math.min(win.shown.length - 1, win.cursor + 1);
-            else if (event.key === Qt.Key_Up) win.cursor = Math.max(0, win.cursor - 1);
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (e?.isDir) win.go(e.uri);
                 else if (win.selected.length > 0) win.finish(win.selected);
                 else if (e) win.finish([e]);
-            } else event.accepted = false;
-            list.positionViewAtIndex(win.cursor, ListView.Contain);
+            } else event.accepted = list.key(event.key, event.modifiers);
         }
 
         Text {
@@ -225,7 +220,7 @@ PanelWindow {
             }
         }
 
-        ListView {
+        SelectableList {
             id: list
             anchors.top: up.bottom
             anchors.bottom: footer.top
@@ -235,30 +230,17 @@ PanelWindow {
             anchors.bottomMargin: 8
             anchors.leftMargin: 14
             anchors.rightMargin: 14
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: win.shown
-            delegate: MouseArea {
-                id: row
-                required property var modelData
-                required property int index
-                readonly property bool chosen: win.isSelected(modelData)
-                readonly property bool picture: modelData.mime.startsWith("image/") && modelData.size < 40e6
-                width: list.width
-                height: Theme.touch ? 54 : 46
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { win.cursor = index; win.activate(modelData); filter.input.forceActiveFocus(); }
-                onDoubleClicked: if (!modelData.isDir) win.finish(win.selected.length > 1 ? win.selected : [modelData])
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 10
-                    color: row.chosen ? Theme.accentSoft : row.containsMouse ? Theme.surfaceHi : "transparent"
-                    border.width: row.index === win.cursor ? 1 : 0
-                    border.color: Theme.accentLine
-                }
+            items: win.shown
+            toggles: true
+            selectable: e => !e.isDir
+            rowHeight: Theme.touch ? 54 : 46
+            touch: Theme.touch
+            selectedColor: Theme.accentSoft
+            hoverColor: Theme.surfaceHi
+            lineColor: Theme.accentLine
+            onTouched: filter.input.forceActiveFocus()
+            onOpened: e => e.isDir ? win.go(e.uri) : win.finish([...win.selected.filter(s => s.uri !== e.uri), e])
+            row: Item {
                 Item {
                     id: look
                     anchors.left: parent.left
@@ -269,8 +251,8 @@ PanelWindow {
                     Text {
                         anchors.centerIn: parent
                         visible: thumb.status !== Image.Ready
-                        text: FileInfo.iconFor(row.modelData)
-                        color: FileInfo.colorFor(row.modelData)
+                        text: FileInfo.iconFor(modelData)
+                        color: FileInfo.colorFor(modelData)
                         font.family: Theme.iconFont
                         font.pixelSize: 20
                     }
@@ -280,7 +262,7 @@ PanelWindow {
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 72
-                        source: row.picture ? row.modelData.uri : ""
+                        source: modelData.mime.startsWith("image/") && modelData.size < 40e6 ? modelData.uri : ""
                     }
                 }
                 Column {
@@ -293,17 +275,17 @@ PanelWindow {
                         width: parent.width
                         horizontalAlignment: Text.AlignLeft
                         elide: Text.ElideMiddle
-                        text: row.modelData.displayName
+                        text: modelData.displayName
                         color: Theme.fg
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 1
                     }
                     Text {
-                        visible: !row.modelData.isDir
+                        visible: !modelData.isDir
                         width: parent.width
                         horizontalAlignment: Text.AlignLeft
                         elide: Text.ElideRight
-                        text: FileInfo.humanSize(row.modelData.size) + "  ·  " + FileInfo.formatDate(row.modelData.mtime)
+                        text: FileInfo.humanSize(modelData.size) + "  ·  " + FileInfo.formatDate(modelData.mtime)
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 3
@@ -315,8 +297,8 @@ PanelWindow {
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
                     width: 20
-                    text: row.modelData.isDir ? (I18n.rtl ? "󰅁" : "󰅂") : row.chosen ? "󰗠" : ""
-                    color: row.chosen ? Theme.accent : Theme.fgDim
+                    text: modelData.isDir ? (I18n.rtl ? "󰅁" : "󰅂") : chosen ? "󰗠" : ""
+                    color: chosen ? Theme.accent : Theme.fgDim
                     font.family: Theme.iconFont
                     font.pixelSize: 18
                 }

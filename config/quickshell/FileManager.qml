@@ -413,8 +413,8 @@ FloatingWindow {
         if (alt && key === Qt.Key_Left) { activePane.goBack(); event.accepted = true; return; }
         if (alt && key === Qt.Key_Right) { activePane.goForward(); event.accepted = true; return; }
         if (alt && key === Qt.Key_Up) { activePane.goUp(); event.accepted = true; return; }
-        if (key === Qt.Key_Up) { activePane.moveCursor(-1); event.accepted = true; return; }
-        if (key === Qt.Key_Down) { activePane.moveCursor(1); event.accepted = true; return; }
+        if (key === Qt.Key_Space) { activePane.toggleCursor(); event.accepted = true; return; }
+        if (activePane.moveKey(key, event.modifiers)) { event.accepted = true; return; }
         if (key === Qt.Key_Return || key === Qt.Key_Enter) { win.actionOpenSelected(); event.accepted = true; return; }
     }
 
@@ -495,8 +495,8 @@ FloatingWindow {
         property var history: []
         property int histIndex: -1
         property var entries: []
-        property var selectedUris: []
-        property int cursorIndex: -1
+        property alias selectedUris: list.selected
+        property alias cursorIndex: list.cursor
         property bool showHidden: false
         property string filterText: ""
         property bool loading: false
@@ -596,45 +596,9 @@ FloatingWindow {
             locField.input.forceActiveFocus();
             locField.input.selectAll();
         }
-        function isSelected(u: string): bool {
-            return selectedUris.includes(u);
-        }
-        function selectSingle(e): void {
-            selectedUris = [e.uri];
-            cursorIndex = shown.findIndex(x => x.uri === e.uri);
-        }
-        function selectAll(): void {
-            selectedUris = shown.map(e => e.uri);
-            cursorIndex = shown.length - 1;
-        }
-        function moveCursor(delta: int): void {
-            if (shown.length === 0) return;
-            let i = cursorIndex + delta;
-            if (i < 0) i = 0;
-            if (i >= shown.length) i = shown.length - 1;
-            cursorIndex = i;
-            selectedUris = [shown[i].uri];
-        }
-        function clickEntry(e, index: int, mods: int): void {
-            if (manager) manager.setActivePane(pane.side);
-            const ctrl = (mods & Qt.ControlModifier) !== 0;
-            const shift = (mods & Qt.ShiftModifier) !== 0;
-            if (shift && cursorIndex >= 0 && cursorIndex < shown.length) {
-                const a = Math.min(cursorIndex, index), b = Math.max(cursorIndex, index);
-                const set = new Set(selectedUris);
-                for (let i = a; i <= b; i++) set.add(shown[i].uri);
-                selectedUris = Array.from(set);
-            } else if (ctrl) {
-                const arr = selectedUris.slice();
-                const pos = arr.indexOf(e.uri);
-                if (pos >= 0) arr.splice(pos, 1); else arr.push(e.uri);
-                selectedUris = arr;
-                cursorIndex = index;
-            } else {
-                selectedUris = [e.uri];
-                cursorIndex = index;
-            }
-        }
+        function selectAll(): void { list.selectAll(); }
+        function moveKey(key: int, mods: int): bool { return list.key(key, mods); }
+        function toggleCursor(): void { if (cursorIndex >= 0) list.toggle(cursorIndex); }
 
         property string parentUri: ""
 
@@ -734,7 +698,7 @@ FloatingWindow {
         }
 
         // Liste des fichiers
-        ListView {
+        SelectableList {
             id: list
             anchors.top: columns.bottom
             anchors.topMargin: 4
@@ -743,44 +707,24 @@ FloatingWindow {
             anchors.bottom: statusBar.top
             anchors.leftMargin: 6
             anchors.rightMargin: 6
-            clip: true
-            model: pane.shown
-            spacing: 2
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
-
-            delegate: MouseArea {
-                id: entryRow
-                required property var modelData
-                required property int index
-                readonly property bool sel: pane.isSelected(modelData.uri)
-                width: list.width
-                height: 34
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton) {
-                        if (!pane.isSelected(modelData.uri)) pane.selectSingle(modelData);
-                        if (pane.manager) pane.manager.setActivePane(pane.side);
-                        const p = entryRow.mapToItem(pane.overlay, mouse.x, mouse.y);
-                        if (pane.manager) pane.manager.openContext(pane, modelData, p.x, p.y);
-                    } else {
-                        pane.clickEntry(modelData, index, mouse.modifiers);
-                    }
-                }
-                onDoubleClicked: {
-                    if (pane.manager) pane.manager.setActivePane(pane.side);
-                    pane.manager.openEntry(modelData, pane);
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: entryRow.sel ? Theme.accentSoft : entryRow.containsMouse ? Theme.surfaceHi : "transparent"
-                    border.width: entryRow.sel && pane.active ? 1 : 0
-                    border.color: Theme.accentLine
-                    Behavior on color { ColorAnimation { duration: Theme.fast } }
-                }
+            items: pane.shown
+            iconWidth: 34
+            touch: Theme.touch
+            selectedColor: Theme.accentSoft
+            hoverColor: Theme.surfaceHi
+            lineColor: Theme.accentLine
+            showCursor: pane.active
+            onTouched: {
+                if (!pane.manager) return;
+                pane.manager.setActivePane(pane.side);
+                pane.manager.focusRoot();   // the shortcuts work again after typing in a field
+            }
+            onOpened: e => pane.manager?.openEntry(e, pane)
+            onMenuAsked: (e, x, y) => {
+                const p = list.mapToItem(pane.overlay, x, y);
+                pane.manager?.openContext(pane, e, p.x, p.y);
+            }
+            row: Item {
                 Row {
                     anchors.left: parent.left
                     anchors.leftMargin: 8
@@ -791,8 +735,8 @@ FloatingWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22
-                        text: FileInfo.iconFor(entryRow.modelData)
-                        color: FileInfo.colorFor(entryRow.modelData)
+                        text: FileInfo.iconFor(modelData)
+                        color: FileInfo.colorFor(modelData)
                         font.family: Theme.iconFont
                         font.pixelSize: 17
                         horizontalAlignment: Text.AlignHCenter
@@ -800,7 +744,7 @@ FloatingWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 22 - 8 - 78 - 126 - 32
-                        text: entryRow.modelData.displayName || entryRow.modelData.name
+                        text: modelData.displayName || modelData.name
                         elide: Text.ElideMiddle
                         color: Theme.fg
                         font.family: Theme.font
@@ -811,7 +755,7 @@ FloatingWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 78
                         horizontalAlignment: Text.AlignRight
-                        text: entryRow.modelData.isDir ? "" : FileInfo.humanSize(entryRow.modelData.size)
+                        text: modelData.isDir ? "" : FileInfo.humanSize(modelData.size)
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 2
@@ -821,7 +765,7 @@ FloatingWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 126
                         horizontalAlignment: Text.AlignRight
-                        text: FileInfo.formatDate(entryRow.modelData.mtime)
+                        text: FileInfo.formatDate(modelData.mtime)
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 3
@@ -1323,15 +1267,15 @@ FloatingWindow {
                             signal activated(var entry)
                         }
                         MenuItem { icon: "󰈑"; label: I18n.t("OPEN_BTN"); onActivated: e => win.openEntry(e, win.activePane) }
-                        MenuItem { icon: "󰆏"; label: I18n.t("COPY"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(false); } }
-                        MenuItem { icon: "󰆐"; label: I18n.t("CUT"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(true); } }
+                        MenuItem { icon: "󰆏"; label: I18n.t("COPY"); onActivated: e => { win.actionCopy(false); } }
+                        MenuItem { icon: "󰆐"; label: I18n.t("CUT"); onActivated: e => { win.actionCopy(true); } }
                         MenuItem { icon: "󰆒"; label: I18n.t("PASTE"); enabled: win.clipboard.length > 0; onActivated: e => { win.actionPaste(); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
-                        MenuItem { icon: "󰁔"; label: I18n.t("COPY_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(false); } }
-                        MenuItem { icon: "󰑮"; label: I18n.t("MOVE_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(true); } }
+                        MenuItem { icon: "󰁔"; label: I18n.t("COPY_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.actionTransfer(false); } }
+                        MenuItem { icon: "󰑮"; label: I18n.t("MOVE_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.actionTransfer(true); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
-                        MenuItem { icon: "󰏫"; label: I18n.t("RENAME"); onActivated: e => { win.activePane.selectSingle(e); win.promptRename(); } }
-                        MenuItem { icon: "󰩹"; label: I18n.t("DELETE"); danger: true; onActivated: e => { win.activePane.selectSingle(e); win.actionDelete(); } }
+                        MenuItem { icon: "󰏫"; label: I18n.t("RENAME"); onActivated: e => { win.promptRename(); } }
+                        MenuItem { icon: "󰩹"; label: I18n.t("DELETE"); danger: true; onActivated: e => { win.actionDelete(); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
                         MenuItem { icon: "󰉋"; label: I18n.t("FOLDER_NEW"); onActivated: e => win.promptNewFolder() }
                         MenuItem { icon: "󰈔"; label: I18n.t("FILE_NEW"); onActivated: e => win.promptNewFile() }
