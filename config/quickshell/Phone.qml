@@ -100,7 +100,6 @@ Singleton {
         ["nobody accepted", "Personne n'a accepté sur le téléphone"],
         ["over 500 MB", "Le téléphone n'accepte pas les fichiers de plus de 500 Mo"],
         ["100 files at a time", "Le téléphone accepte 100 fichiers à la fois au plus"],
-        ["did not take the files", "Le téléphone n'a pas pris les fichiers"],
         ["did not confirm the file", "Le téléphone n'a pas confirmé le fichier"],
         ["could not keep the file", "Le téléphone n'a pas pu enregistrer le fichier"],
         ["screen was closed", "L'écran du téléphone a été fermé"],

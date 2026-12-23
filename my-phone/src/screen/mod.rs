@@ -1,7 +1,6 @@
 //! The phone's screen and its apps, each in a window of this computer.
 
 mod decode;
-pub mod drop;
 mod input;
 mod picture;
 mod sound;
@@ -20,7 +19,6 @@ use crate::features::Features;
 use crate::hub::Hub;
 use crate::relay::{guid, hex};
 use crate::values::Set;
-use drop::{Drop as Dropped, Files};
 use sound::Sound;
 use window::{Handle, News};
 
@@ -51,9 +49,6 @@ enum Order {
     /// A window is gone, by its user or an error.
     Gone(String, Option<String>),
     CloseAll,
-    /// Files to drop on the phone's screen; one of them left, or could not.
-    Drop(Files),
-    Sent(Option<String>),
 }
 
 /// The way to the open screen, when there is one.
@@ -110,7 +105,6 @@ struct Show {
     wanted: Vec<String>,
     seats: HashMap<String, Seat>,
     sounds: HashMap<u32, Sound>,
-    dropped: Option<Dropped>,
 }
 
 impl Show {
@@ -186,42 +180,6 @@ impl Show {
         self.say(self.orchestra, "/mirror/phone/launchApp", &body)?;
         self.publish();
         Ok(())
-    }
-
-    /// The channel of that kind a window has.
-    fn channel(&self, session: &str, kind: Kind) -> Option<u32> {
-        self.seats.get(session)?.channels.iter().copied().find(|channel| self.line.kind(*channel) == Some(kind))
-    }
-
-    fn drop_files(&mut self, files: Files) -> Outcome {
-        let told = files.told.clone();
-        let session = self.seats.iter().find(|(_, seat)| seat.package == files.app).map(|(session, _)| session.clone());
-        let ready = session.filter(|session| [Kind::Messages, Kind::Streams, Kind::Input, Kind::Picture].iter().all(|kind| self.channel(session, *kind).is_some()));
-        let Some(session) = ready else {
-            let _ = told.send(drop::Told::NotYet);
-            return Ok(());
-        };
-        match Dropped::new(session, files) {
-            Ok(dropped) => {
-                self.dropped = Some(dropped);
-            }
-            Err(e) => drop(told.send(drop::Told::Done(Err(e.to_string())))),
-        }
-        Ok(())
-    }
-
-    /// Keeps the time of the files being dropped.
-    fn follow_drop(&mut self) -> Outcome {
-        let Some(dropped) = &mut self.dropped else { return Ok(()) };
-        if dropped.is_silent() {
-            dropped.end(Err("the phone did not take the files".into()));
-            self.dropped = None;
-            return Ok(());
-        }
-        let Some((target, body)) = dropped.due() else { return Ok(()) };
-        let session = dropped.session.clone();
-        self.tell(&session, News::Middle)?;
-        self.say(self.channel(&session, Kind::Messages), target, &body)
     }
 
     /// A channel is ready to use.
@@ -340,19 +298,6 @@ impl Show {
                 let answer = json!({ "result": true, "transactionId": body["transactionId"] });
                 self.say(Some(channel), "/mirror/phone/requestMoveToVDResult", &answer)?;
             }
-            "/drag/requestItem" => {
-                let streams = session.and_then(|session| self.channel(&session, Kind::Streams));
-                if let (Some(channel), Some(dropped), Some(item)) = (streams, &mut self.dropped, body["itemId"].as_str()) {
-                    let sender = self.sender.clone();
-                    dropped.asked(item, self.line.streams(channel), move |error| drop(sender.send(Order::Sent(error))));
-                }
-            }
-            "/drag/complete" => trace(|| format!("transfer: dropped on {}, {}", body["dropTarget"], body["droppedItemCount"])),
-            "/drag/cancel" => {
-                if let Some(dropped) = self.dropped.take() {
-                    dropped.end(Err(format!("the phone did not take the files (reason {})", body["reason"])));
-                }
-            }
             "/mirror/phone/disconnecting" => {
                 let transaction = body["transactionId"].as_str().unwrap_or_default();
                 trace(|| format!("transfer: the phone disconnects, reason {}", body["reason"]));
@@ -439,15 +384,8 @@ impl Show {
                         }
                     }
                     Order::CloseAll => return Ok(()),
-                    Order::Drop(files) => self.drop_files(files)?,
-                    Order::Sent(error) => {
-                        if self.dropped.as_mut().is_some_and(|dropped| dropped.sent(error)) {
-                            self.dropped = None;
-                        }
-                    }
                 }
             }
-            self.follow_drop()?;
             let waited = self.since.elapsed();
             match self.step {
                 Step::Open if self.seats.is_empty() => return Ok(()),
@@ -463,9 +401,6 @@ impl Show {
     }
 
     fn end(&mut self) {
-        if let Some(dropped) = self.dropped.take() {
-            dropped.end(Err("the phone's screen was closed".into()));
-        }
         let sessions: Vec<String> = self.seats.keys().cloned().collect();
         sessions.iter().for_each(|session| self.gone(session));
         for (workflow, id) in std::mem::take(&mut self.started).into_iter().rev() {
@@ -525,7 +460,6 @@ impl Features {
             wanted: vec![package.to_owned()],
             seats: HashMap::new(),
             sounds: HashMap::new(),
-            dropped: None,
         };
         std::thread::spawn(move || {
             let result = show.run(&items);
@@ -537,11 +471,6 @@ impl Features {
             });
         });
         Ok(())
-    }
-
-    /// Drops files on the open screen; false when it is not open.
-    pub fn drop_on_screen(&self, files: Files) -> bool {
-        self.screen.tell(Order::Drop(files))
     }
 
     pub fn close_screen(&self) {

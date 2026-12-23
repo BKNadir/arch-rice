@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{RecvTimeoutError, Sender};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -19,7 +19,6 @@ use crate::companion::Stage;
 use crate::link::{Link, Message};
 use crate::proto::{self, Field};
 use crate::relay::{guid, hex};
-use crate::screen::drop::{Files, Told};
 
 const TO_PHONE: &str = "fileShare_FDF73A34-0C30-4CC0-8165-87FC30DB1E35";
 const FROM_PHONE: &str = "fileShare_2B0F3A34-0C30-4CC0-8165-87FC30DB1E35";
@@ -37,8 +36,6 @@ const COMPLETED: u64 = 3;
 
 /// How long the phone may take to get ready.
 const READY: Duration = Duration::from_secs(30);
-/// How long the phone's screen may take to open, its owner included.
-const OPENING: Duration = Duration::from_secs(100);
 /// How long a transfer may stay without a word from the phone.
 const SILENCE: Duration = Duration::from_secs(120);
 
@@ -321,50 +318,9 @@ impl Features {
             return Err("no file to send".into());
         }
         let shown = Shown::new(&self.hub, true, &files);
-        let result = self.drop_files(paths, &shown);
+        let result = self.push(files, &sources, &shown);
         shown.finish(&result);
         result.map(|_| ())
-    }
-
-    /// Sends files through the line of the phone's screen, which is opened for them when it is not.
-    fn drop_files(&self, paths: &[PathBuf], shown: &Shown) -> Outcome<Vec<PathBuf>> {
-        let state = || self.hub.get("screen")["state"].as_str().unwrap_or_default().to_owned();
-        let app = self.app_names().into_keys().find(|package| package.ends_with(".calculator"));
-        let app = app.ok_or("the phone has no app to receive files in")?;
-        let borrowed = ["open", "accept", "connecting"].contains(&state().as_str());
-        self.open_screen(&app)?;
-        let result = self.drop_when_open(&app, paths, shown, state);
-        if !borrowed {
-            self.close_screen();
-        }
-        result.map(|()| paths.to_vec())
-    }
-
-    fn drop_when_open(&self, app: &str, paths: &[PathBuf], shown: &Shown, state: impl Fn() -> String) -> Outcome {
-        let until = Instant::now() + OPENING;
-        loop {
-            self.lines.check()?;
-            let (told, news) = std::sync::mpsc::channel();
-            if !self.drop_on_screen(Files { app: app.to_owned(), paths: paths.to_vec(), told }) {
-                return Err("the phone's screen was closed".into());
-            }
-            loop {
-                match news.recv_timeout(Duration::from_millis(300)) {
-                    Ok(Told::Sent(bytes)) => shown.add(bytes),
-                    Ok(Told::Done(result)) => return result.map_err(Into::into),
-                    Ok(Told::NotYet) => break,
-                    Err(RecvTimeoutError::Timeout) => self.lines.check()?,
-                    Err(RecvTimeoutError::Disconnected) => return Err("the phone's screen was closed".into()),
-                }
-            }
-            if ["failed", "closed"].contains(&state().as_str()) {
-                return Err(self.hub.get("screen")["error"].as_str().unwrap_or("the phone's screen was closed").into());
-            }
-            if Instant::now() > until {
-                return Err("nobody accepted on the phone".into());
-            }
-            std::thread::sleep(Duration::from_millis(400));
-        }
     }
 
     fn push(&self, mut files: Vec<Entry>, sources: &HashMap<String, PathBuf>, shown: &Shown) -> Outcome<Vec<PathBuf>> {

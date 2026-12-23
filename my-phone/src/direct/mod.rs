@@ -479,11 +479,6 @@ impl Direct {
         self.state().channels.get(&channel).map(|channel| channel.kind)
     }
 
-    /// The streams of a channel of the phone's screen.
-    pub fn streams(self: &Arc<Self>, channel: u32) -> Streams {
-        Streams { direct: self.clone(), channel }
-    }
-
     pub fn close(&self, channel: u32) {
         self.line.close(channel);
     }
@@ -644,28 +639,6 @@ impl Streams {
                 return Ok(());
             }
             state = self.direct.changed.wait(state).unwrap_or_else(std::sync::PoisonError::into_inner);
-        }
-    }
-
-    /// Waits for the phone's word that a stream sent whole is on its disk.
-    pub fn arrived(&self, name: &str, patience: Duration) -> Outcome {
-        const WRITTEN: u32 = 4;
-        let until = Instant::now() + patience;
-        let mut state = self.direct.state();
-        loop {
-            match state.ended.remove(name) {
-                Some(WRITTEN) => return Ok(()),
-                Some(how) => return Err(format!("the phone could not keep the file (status {how})").into()),
-                None => {}
-            }
-            let left = until.saturating_duration_since(Instant::now());
-            if state.over || !state.channels.contains_key(&self.channel) {
-                return Err("the direct line broke".into());
-            }
-            if left.is_zero() {
-                return Err("the phone did not confirm the file".into());
-            }
-            state = self.direct.changed.wait_timeout(state, left).unwrap_or_else(std::sync::PoisonError::into_inner).0;
         }
     }
 
