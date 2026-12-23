@@ -113,6 +113,8 @@ struct State {
     access: String,
     /// Whether the phone is on the hub too.
     present: bool,
+    /// The phone is known to be awake: no use waiting longer to call it.
+    awake: bool,
     invocation: u64,
     sequence: i64,
     message: i64,
@@ -403,8 +405,11 @@ impl Link {
             let Some(connection) = self.wait_for(CALL_LAST, away) else { continue };
             if connection == last {
                 // Waits, unless the phone or a new connection comes first.
-                let news = self.wait_for(pause, |state| (state.present || state.connection != last).then_some(state.present));
-                pause = (pause * 2).min(CALL_LAST);
+                let news = self.wait_for(pause, |state| {
+                    (state.present || state.awake || state.connection != last).then_some(state.present)
+                });
+                let awake = std::mem::take(&mut self.state().awake);
+                pause = if awake { CALL_FIRST } else { (pause * 2).min(CALL_LAST) };
                 if news == Some(true) {
                     pause = self.stay(pause);
                     continue;
@@ -418,6 +423,14 @@ impl Link {
                 Err(e) => eprintln!("my-phone: reaching the phone: {e}"),
             }
         }
+    }
+
+    /// Calls the phone now if it is away: it was just heard by another way.
+    pub fn hurry(&self) {
+        let mut state = self.state();
+        state.awake = !state.present;
+        drop(state);
+        self.changed.notify_all();
     }
 
     /// Waits for the phone to leave; returns the pause before calling it again.

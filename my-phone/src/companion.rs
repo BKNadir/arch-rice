@@ -61,6 +61,7 @@ impl Features {
             match event {
                 Event::Present(false) => companion.set(Stage::Away),
                 Event::Present(true) => {
+                    self.link.hurry();
                     let this = self.clone();
                     std::thread::spawn(move || {
                         let Ok(companion) = this.companion() else { return };

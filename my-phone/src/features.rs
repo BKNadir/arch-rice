@@ -192,6 +192,9 @@ impl Features {
                 Event::Present(present) => {
                     self.hub.set("linked", json!(present));
                     if present {
+                        if let Ok(companion) = self.companion() {
+                            companion.link.hurry();
+                        }
                         // Not here: the phone's requests must be answered while it waits.
                         let this = self.clone();
                         std::thread::spawn(move || {
