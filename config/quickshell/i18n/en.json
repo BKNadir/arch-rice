@@ -840,6 +840,7 @@
   "Refusé sur le téléphone": "Declined on the phone",
   "Le téléphone demande une autorisation : ouvrez l'application de liaison sur le téléphone": "The phone needs a permission: open the link app on the phone",
   "Le téléphone ne synchronise pas en données mobiles": "The phone does not sync over mobile data",
+  "Le téléphone n'a pas exécuté le bouton (défaut de son application de liaison) : faites-le sur le téléphone": "The phone did not run the button (a fault in its link app): do it on the phone",
   "Le téléphone est verrouillé": "The phone is locked",
   "Le téléphone est hors ligne": "The phone is offline",
   "Le téléphone n'a pas pu le faire": "The phone could not do it",

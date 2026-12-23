@@ -116,6 +116,7 @@ Singleton {
         ["no network", "Le téléphone n'a pas de réseau"],
         ["was not sent", "Le message n'a pas été envoyé"],
         ["refused on the phone", "Refusé sur le téléphone"],
+        ["did not press the button", "Le téléphone n'a pas exécuté le bouton (défaut de son application de liaison) : faites-le sur le téléphone"],
         ["needs a permission", "Le téléphone demande une autorisation : ouvrez l'application de liaison sur le téléphone"],
         ["over mobile data", "Le téléphone ne synchronise pas en données mobiles"],
         ["phone is locked", "Le téléphone est verrouillé"],

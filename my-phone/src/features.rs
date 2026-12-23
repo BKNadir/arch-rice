@@ -51,6 +51,8 @@ const APP_VERSION: &str = "1.26102.185.0";
 const PATIENCE: Duration = Duration::from_secs(60);
 /// The phone says at once why it refuses to act on a notification, and often nothing when it did.
 const REFUSAL: Duration = Duration::from_secs(3);
+/// How long a notification may take to change after one of its buttons is pressed.
+const PRESSED: Duration = Duration::from_secs(4);
 /// The most recent messages, calls and photos that are published.
 const THREAD: usize = 200;
 const CALLS: usize = 100;
@@ -727,7 +729,19 @@ impl Features {
                     set.put("inlineReplyMessage", reply);
                     trigger = "NotificationsFeedInlineReply";
                 }
+                let key = given("key")?;
+                let before = self.state().notifications.get(key).cloned();
                 self.notify(trigger, set)?;
+                if trigger == "NotificationsFeedAction" {
+                    // The phone says yes even when its app then loses the press: only a change proves it.
+                    let until = Instant::now() + PRESSED;
+                    while self.state().notifications.get(key).cloned() == before {
+                        if Instant::now() > until {
+                            return Err("the phone did not press the button".into());
+                        }
+                        std::thread::sleep(Duration::from_millis(50));
+                    }
+                }
             }
             "player.play" | "player.pause" | "player.next" | "player.previous" => {
                 let command = name.strip_prefix("player.").unwrap_or_default();

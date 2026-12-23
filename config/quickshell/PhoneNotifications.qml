@@ -77,13 +77,17 @@ Item {
                     spacing: 4
                     Repeater {
                         model: card.modelData.actions
-                        BarItem {
+                        CcButton {
+                            id: button
                             required property var modelData
-                            label: modelData.name
-                            active: card.replying?.index === modelData.index
+                            text: modelData.name
+                            primary: card.replying?.index === modelData.index
                             onClicked: {
-                                if (modelData.reply) card.replying = active ? null : modelData;
-                                else Phone.run("notifications.act", { key: card.modelData.key, index: modelData.index });
+                                if (modelData.reply) { card.replying = primary ? null : modelData; return; }
+                                if (busy) return;
+                                busy = true;
+                                Phone.run("notifications.act", { key: card.modelData.key, index: modelData.index },
+                                          () => { if (button) button.busy = false; });
                             }
                         }
                     }
