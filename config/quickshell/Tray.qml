@@ -295,9 +295,10 @@ Row {
             height: diameter
             width: Math.max(diameter, countText.implicitWidth + Math.round(12 * Theme.ts))
             radius: height / 2
+            // Hollow at rest, filled while the drawer is open.
             color: root.dragTarget === "hidden" ? Theme.accentSoft
-                 : root.expanded || toggle.containsMouse ? Theme.surfaceHi : Theme.accent
-            border.width: root.expanded || root.dragTarget === "hidden" || toggle.containsMouse ? 1 : 0
+                 : root.expanded ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0)
+            border.width: 1.5
             border.color: root.dragTarget === "hidden" ? Theme.accentLine : Theme.accent
             scale: toggle.containsMouse ? 1.08 : 1
             Behavior on color { ColorAnimation { duration: Theme.fast } }
@@ -309,7 +310,7 @@ Row {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: -0.75 * Theme.ts
                 text: root.hiddenItems.length
-                color: root.expanded || root.dragTarget === "hidden" || toggle.containsMouse ? Theme.accent : Theme.accentInk
+                color: root.expanded && root.dragTarget !== "hidden" ? Theme.accentInk : Theme.accent
                 font.family: Theme.font
                 font.pixelSize: Math.round(11 * Theme.ts)
                 font.weight: Font.Bold

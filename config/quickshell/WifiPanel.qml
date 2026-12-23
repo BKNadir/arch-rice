@@ -363,7 +363,7 @@ Column {
 
     PanelRow {
         visible: Phone.linked || Phone.connected || Phone.hotspot !== "off"
-        icon: "󰤨"
+        icon: Phone.hotspot === "on" ? "󰀃" : "󰏲"     // same icon as in the bar
         title: I18n.t("HOTSPOT_WIFI_PHONE")
         subtitle: Phone.hotspot === "on"
             ? I18n.t("CONNECTED_CLICK_TO_DISCONNECT")

@@ -43,8 +43,16 @@ MouseArea {
         color: root.active ? Theme.accent : Theme.surface
         Behavior on color { ColorAnimation { duration: Theme.med } }
 
+        // Centred on what is drawn: the font leaves uneven room around its icons.
+        TextMetrics {
+            id: ink
+            font: glyph.font
+            text: root.icon
+        }
         Text {
-            anchors.centerIn: parent
+            id: glyph
+            x: (parent.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x
+            y: (parent.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - baselineOffset
             text: root.icon
             color: root.active ? Theme.accentInk : Theme.fg
             font.family: Theme.iconFont

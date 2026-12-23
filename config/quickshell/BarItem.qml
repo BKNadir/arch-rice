@@ -32,8 +32,19 @@ MouseArea {
         anchors.centerIn: parent
         spacing: 6
 
+        // Centred on what is drawn: the font leaves uneven room around its icons.
+        TextMetrics {
+            id: ink
+            font: glyph.font
+            text: root.icon
+        }
         Text {
+            id: glyph
             anchors.verticalCenter: parent.verticalCenter
+            transform: Translate {
+                x: glyph.width / 2 - ink.tightBoundingRect.x - ink.tightBoundingRect.width / 2
+                y: glyph.height / 2 - glyph.baselineOffset - ink.tightBoundingRect.y - ink.tightBoundingRect.height / 2
+            }
             text: root.icon
             color: root.active ? Theme.accent : root.iconColor
             font.family: Theme.iconFont

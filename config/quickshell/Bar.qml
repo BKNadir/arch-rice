@@ -71,7 +71,7 @@ PanelWindow {
         anchors.leftMargin: Theme.gap
         anchors.topMargin: Theme.gap
         height: Theme.barHeight
-        width: leftRow.implicitWidth + 12
+        width: leftRow.implicitWidth + 14
         radius: height / 2
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk) } }
 
@@ -80,7 +80,7 @@ PanelWindow {
             width: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: 6
+            anchors.leftMargin: 4       // the launcher has its own room around it, the badge has none
             spacing: 6
 
             BarItem {
@@ -96,7 +96,7 @@ PanelWindow {
                 implicitWidth: wsRow.implicitWidth
                 implicitHeight: cell
 
-                readonly property int cell: Math.round(24 * Theme.ts)
+                readonly property int cell: Math.round(21 * Theme.ts)     // same badge as the hidden icons (Tray.qml)
                 readonly property var workspaces: Hyprland.workspaces.values
                     .filter(w => w.id > 0)
                     .sort((a, b) => a.id - b.id)
@@ -120,11 +120,7 @@ PanelWindow {
                     width: Math.max(wsBox.cell, r - l)
                     height: wsBox.cell
                     radius: height / 2
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Theme.accent }
-                        GradientStop { position: 1; color: Theme.accent2 }
-                    }
+                    color: Theme.accent
                 }
 
                 Row {
@@ -158,14 +154,13 @@ PanelWindow {
 
                             Text {
                                 anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: -0.75 * Theme.ts
                                 text: ws.modelData.id
                                 color: ws.isFocused ? Theme.accentInk : Theme.fgDim
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fontSize - 1
+                                font.pixelSize: Math.round(11 * Theme.ts)
                                 font.weight: ws.isFocused ? Font.Bold : Font.Medium
-                                scale: ws.isFocused ? 1.08 : 1
                                 Behavior on color { ColorAnimation { duration: Theme.med } }
-                                Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk) } }
                             }
                         }
                     }
