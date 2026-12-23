@@ -8,7 +8,9 @@ Comportement :
 - confirmation de code (souris, casques, téléphones) : acceptée, le code est affiché en
   notification pour pouvoir le comparer ;
 - clavier : le code à taper sur le clavier est affiché en notification ;
-- autorisation d'un service : acceptée seulement pour un appareil appairé ;
+- autorisation d'un service : acceptée seulement pour un appareil appairé ; la musique d'un
+  téléphone qui n'est plus « de confiance » est refusée : son utilisateur la garde sur le
+  téléphone (choix fait dans My Phone, qui retire et rend cette confiance) ;
 - l'appareil appairé est marqué « de confiance » pour qu'il se reconnecte tout seul.
 Relancé automatiquement par Hyprland au démarrage ; se réenregistre si bluetoothd redémarre.
 """
@@ -17,6 +19,9 @@ import sys
 
 from gi.repository import Gio, GLib
 
+# Services: the one that carries music, and the one of the devices that send it (phones)
+MUSIC, MUSIC_SENDER = "0000110d-", "0000110a-"
+REFUSAL_DELAY = 8
 AGENT_PATH = "/org/archrice/btagent"
 CAPABILITY = "KeyboardDisplay"
 
@@ -111,8 +116,13 @@ def on_call(_conn, _sender, _path, _iface, method, params, inv):
         notify(tr("BT_PAIRING_X", name_of(dev)), tr("BT_TYPE_CODE_X", pin))
         inv.return_value(None)
     elif method == "AuthorizeService":
-        if device_props(args[0]).get("Paired"):
+        dev = device_props(args[0])
+        kept_away = not dev.get("Trusted") and any(u.startswith(MUSIC_SENDER) for u in dev.get("UUIDs", []))
+        if dev.get("Paired") and not (kept_away and args[1].lower().startswith(MUSIC)):
             inv.return_value(None)
+        elif dev.get("Paired"):
+            # Once refused, the phone closes its other lines: the cover of the song has the time to come.
+            GLib.timeout_add_seconds(REFUSAL_DELAY, lambda: reject(inv))
         else:
             reject(inv)
     elif method in ("RequestPinCode", "RequestPasskey"):

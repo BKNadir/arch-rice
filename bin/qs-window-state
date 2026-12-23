@@ -35,6 +35,39 @@ def clients():
         return []
 
 
+def monitors():
+    try:
+        p = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=4)
+        return json.loads(p.stdout or "[]")
+    except Exception:
+        return []
+
+
+def area(m):
+    """Usable part of a screen, in the coordinates of the windows: x, y, width, height."""
+    w, h = m["width"], m["height"]
+    if m.get("transform", 0) % 2:
+        w, h = h, w
+    left, up, right, down = m.get("reserved") or (0, 0, 0, 0)
+    scale = m.get("scale") or 1
+    return m["x"] + left, m["y"] + up, w / scale - left - right, h / scale - up - down
+
+
+def placed(at, size, screens, current):
+    """The remembered place, on the screen where the window opens: the screens may have moved or gone since."""
+    here = next((area(m) for m in screens if m.get("id") == current), None)
+    if here is None:
+        return at, size
+    x, y, w, h = here
+    size = [min(size[0], int(w)), min(size[1], int(h))]
+    middle = at[0] + size[0] / 2, at[1] + size[1] / 2
+    was = next((a for a in map(area, screens) if a[0] <= middle[0] < a[0] + a[2] and a[1] <= middle[1] < a[1] + a[3]), None)
+    if was is None:      # on no screen: in the middle
+        return [int(x + (w - size[0]) / 2), int(y + (h - size[1]) / 2)], size
+    left, up = x + at[0] - was[0], y + at[1] - was[1]
+    return [int(min(max(left, x), x + w - size[0])), int(min(max(up, y), y + h - size[1]))], size
+
+
 def window_key(c):
     cls = (c.get("class") or c.get("initialClass") or "").strip()
     if cls == "org.quickshell":
@@ -108,8 +141,7 @@ def restore(c, desired):
         dispatch(f'hl.dsp.window.pin({{ action = "{"on" if want_pin else "off"}", window = {sel} }})')
         changed = True
     if want_float and desired.get("at") and desired.get("size"):
-        x, y = desired["at"]
-        w, h = desired["size"]
+        (x, y), (w, h) = placed(desired["at"], desired["size"], monitors(), c.get("monitor"))
         cur_at = c.get("at") or [0, 0]
         cur_size = c.get("size") or [0, 0]
         # redimensionner d'abord (Hyprland garde le centre) puis déplacer à la position finale

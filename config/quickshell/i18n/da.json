@@ -669,7 +669,6 @@
   "OLED_MODE": "OLED-tilstand",
   "OLED_MODE_HINT": "Ren sort uden gennemsigtighed (sparer energi)",
   "OLED_ON_SCREEN_HINT": "Helt sort på denne skærm. Slå fra for en LCD: den beholder farver og baggrund.",
-  "OLED_SCREEN": "OLED-skærm",
   "ONE_MOMENT": "Et øjeblik…",
   "ON_BATTERY": "På batteri",
   "OPEN": "Åbent",

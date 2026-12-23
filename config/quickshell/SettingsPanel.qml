@@ -8,9 +8,9 @@ Column {
     readonly property var s: Settings.data
     // Dans le centre de contrôle : une seule catégorie, sans en-tête ni onglets
     property string fixedTab: ""
-    // From the bar, the OLED switch is about the screen it was opened on.
+    // The OLED options are about the screen the panel was opened on; the settings' screen page has them for each one.
     readonly property string screenName: QsWindow.window?.screen?.name ?? ""
-    readonly property bool oneScreen: fixedTab === "" || Displays.live.length < 2
+    readonly property bool black: Settings.oledOn(screenName)
     spacing: 10
 
     // --- Composants locaux -------------------------------------------------
@@ -393,36 +393,24 @@ Column {
             SwitchRow {
                 icon: "󰹑"
                 label: I18n.t("OLED_MODE")
-                hint: I18n.t(root.oneScreen && Displays.live.length > 1 ? "OLED_ON_SCREEN_HINT" : "OLED_MODE_HINT")
-                checked: root.oneScreen ? Settings.oledOn(root.screenName) : root.s.oled
-                onToggled: if (root.oneScreen) Settings.switchOled(root.screenName); else root.s.oled = !root.s.oled
-            }
-            Repeater {
-                model: root.oneScreen ? [] : Displays.live
-                delegate: SwitchRow {
-                    required property var modelData
-                    icon: modelData.internal ? "󰌢" : "󰍹"
-                    label: modelData.label || I18n.t("SCREEN_BUILT_IN")
-                    hint: I18n.t("OLED_ON_SCREEN_HINT")
-                    enabled: root.s.oled
-                    checked: Settings.oledOn(modelData.name)
-                    onToggled: Settings.setOledOn(modelData.id, !checked)
-                }
+                hint: I18n.t(Displays.live.length > 1 ? "OLED_ON_SCREEN_HINT" : "OLED_MODE_HINT")
+                checked: root.black
+                onToggled: Settings.switchOled(root.screenName)
             }
             SwitchRow {
                 icon: "󰆾"
                 label: I18n.t("ANTI_BURN_IN")
                 hint: I18n.t("ANTI_BURN_IN_HINT")
-                enabled: root.s.oled
-                checked: root.s.pixelShift
-                onToggled: root.s.pixelShift = !root.s.pixelShift
+                enabled: root.black
+                checked: Settings.oledOption(root.screenName, "pixelShift")
+                onToggled: Settings.setOledOption(root.screenName, "pixelShift", !checked)
             }
             SwitchRow {
                 icon: "󰸉"
                 label: I18n.t("WALLPAPER_BLACK")
-                enabled: root.s.oled
-                checked: root.s.blackWallpaper
-                onToggled: root.s.blackWallpaper = !root.s.blackWallpaper
+                enabled: root.black
+                checked: Settings.oledOption(root.screenName, "blackWallpaper")
+                onToggled: Settings.setOledOption(root.screenName, "blackWallpaper", !checked)
             }
         }
     }
@@ -564,7 +552,7 @@ Column {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: ShellState.openControl(({ apparence: "apparence", animations: "animations", fenetres: "fenetres",
-                                            barre: "barre", oled: "oled", tablette: "tablette" })[root.tabs[root.tabIndex].id] ?? "apparence")
+                                            barre: "barre", oled: "ecran", tablette: "tablette" })[root.tabs[root.tabIndex].id] ?? "apparence")
         Rectangle {
             anchors.fill: parent
             radius: Theme.radius

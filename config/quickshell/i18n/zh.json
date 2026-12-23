@@ -669,7 +669,6 @@
   "OLED_MODE": "OLED 模式",
   "OLED_MODE_HINT": "纯黑，无透明（节省能源）",
   "OLED_ON_SCREEN_HINT": "此屏幕显示纯黑。LCD 请关闭：保留颜色和壁纸。",
-  "OLED_SCREEN": "OLED 屏幕",
   "ONE_MOMENT": "请稍候…",
   "ON_BATTERY": "电池供电",
   "OPEN": "已打开",

@@ -40,7 +40,7 @@ Singleton {
     property bool controlOpen: false
     property string controlPage: "reseau"
     function openControl(page: string): void {
-        if (page) controlPage = page;
+        if (page) controlPage = page === "oled" ? "ecran" : page;      // its options are with each screen
         panel = "";
         launcherOpen = false;
         controlOpen = true;

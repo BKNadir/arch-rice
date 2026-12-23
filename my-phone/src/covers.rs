@@ -22,14 +22,24 @@ pub struct Song {
     pub address: Option<String>,
     pub title: Option<String>,
     pub handle: Option<String>,
+    /// The music stays on the phone: what plays has to be asked for.
+    pub away: bool,
 }
 
 /// The service that tells what a device offers, always at the same place.
 const DIRECTORY: u16 = 1;
 /// The pictures' service, in the phone's words.
 const PICTURES: [u8; 16] = [0x71, 0x63, 0xdd, 0x54, 0x4a, 0x7e, 0x11, 0xe2, 0xb4, 0x7c, 0x00, 0x50, 0xc2, 0x49, 0x00, 0x48];
+/// The remote control's service, always at the same place too.
+const REMOTE: u16 = 23;
 const PATIENCE: Duration = Duration::from_secs(8);
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(30);
+/// How often the song is looked at while the music stays on the phone, and how often one song is asked for.
+const PACE: Duration = Duration::from_secs(1);
+const ASKS: u32 = 4;
+const AFTER_A_FAILURE: Duration = Duration::from_secs(4);
+/// What the phone needs to notice a remote control.
+const NOTICED: Duration = Duration::from_millis(300);
 /// No cover weighs that much.
 const TOO_BIG: usize = 8 << 20;
 
@@ -42,6 +52,8 @@ const TARGET: u8 = 0x46;
 const TYPE: u8 = 0x42;
 const HANDLE: u8 = 0x30;
 const CONNECTION: u8 = 0xcb;
+/// "Send it all without being asked for each part", and its acceptance.
+const IN_ONE_GO: [u8; 2] = [0x97, 1];
 const BODY: [u8; 2] = [0x48, 0x49];
 
 /// A connection to a service of the phone (L2CAP). `reliable` as the pictures' service demands.
@@ -69,7 +81,8 @@ fn dial(address: &str, service: u16, reliable: bool) -> Outcome<File> {
     if reliable {
         // Sizes of the messages both ways, no expiry, retransmission, checksum, tries, window.
         let size = 4096u16.to_ne_bytes();
-        let window = 63u16.to_ne_bytes();
+        // The system only answers at once when the window is nearly full: a large one makes the phone wait 0.2 s each time.
+        let window = 4u16.to_ne_bytes();
         set(LEVEL, OPTIONS, &[size[0], size[1], size[0], size[1], 0xff, 0xff, 3, 1, 3, 0, window[0], window[1]])?;
     }
     let mut place = (libc::AF_BLUETOOTH as u16).to_ne_bytes().to_vec();
@@ -109,6 +122,69 @@ fn find_service(address: &str) -> Outcome<u16> {
     service_in(&answer).ok_or_else(|| "the phone has no covers over Bluetooth".into())
 }
 
+/// The question "what plays?" of a remote control: the title and the number of the cover.
+const QUESTION: [u8; 30] = [
+    0x00, 0x11, 0x0e, // first message, to the remote control's service
+    0x01, 0x48, 0x00, 0x00, 0x19, 0x58, // a question, in the words of the Bluetooth group
+    0x20, 0x00, 0x00, 0x11, // the song's details, whole, 17 bytes
+    0, 0, 0, 0, 0, 0, 0, 0, 2, // of the song that plays, two of them
+    0, 0, 0, 1, 0, 0, 0, 8,
+];
+
+/// The title and the cover's number in the phone's answer; nothing in its other messages.
+fn details(message: &[u8]) -> Option<(Option<String>, Option<String>)> {
+    // An answer to the first message, whole, that is not a refusal.
+    if message.len() < 14 || message[0] != 0x02 || message[3] != 0x0c || message[9] != 0x20 || message[10] != 0 {
+        return None;
+    }
+    let (mut title, mut handle, mut rest) = (None, None, &message[14..]);
+    for _ in 0..message[13] {
+        let size = usize::from(u16::from_be_bytes([*rest.get(6)?, *rest.get(7)?]));
+        let value = Some(String::from_utf8_lossy(rest.get(8..8 + size)?).into_owned()).filter(|value| !value.is_empty());
+        match rest[3] {
+            1 => title = value,
+            8 => handle = value,
+            _ => {}
+        }
+        rest = &rest[8 + size..];
+    }
+    Some((title, handle))
+}
+
+/// The cover of the song with that title, asked for in one short exchange: a remote control that stays makes the phone
+/// move its music here. The phone only numbers the covers for a pictures' line opened after the remote control's.
+fn cover_from_afar(address: &str, title: &str) -> Outcome<Option<Vec<u8>>> {
+    // Looked for first: the exchange has to be over before the phone thinks of its music.
+    let service = find_service(address)?;
+    let mut remote = dial(address, REMOTE, false)?;
+    std::thread::sleep(NOTICED);
+    let mut pictures = Pictures::open(address, service)?;
+    remote.write_all(&QUESTION)?;
+    let mut message = vec![0; 4096];
+    // The phone has questions of its own meanwhile.
+    for _ in 0..8 {
+        let size = remote.read(&mut message)?;
+        if size == 0 {
+            break;
+        }
+        if let Some((found, handle)) = details(&message[..size]) {
+            // The notification may be ahead of the player, or tell of another one.
+            return match handle.filter(|_| found.is_some_and(|found| found.trim() == title)) {
+                Some(handle) => pictures.cover(&handle),
+                None => Ok(None),
+            };
+        }
+    }
+    Err("the phone did not tell what plays".into())
+}
+
+/// The title of what plays, as the notifications tell it.
+fn playing(hub: &Hub) -> Option<String> {
+    let players = hub.get("players");
+    let first = players.as_array()?.first()?;
+    first["title"].as_str().map(|title| title.trim().to_owned()).filter(|title| !title.is_empty())
+}
+
 /// A header of a message: its name, and its content with the size in front.
 fn header(name: u8, content: &[u8]) -> Vec<u8> {
     [&[name][..], &(content.len() as u16 + 3).to_be_bytes(), content].concat()
@@ -135,8 +211,8 @@ struct Pictures {
 }
 
 impl Pictures {
-    fn open(address: &str) -> Outcome<Self> {
-        let mut this = Self { line: dial(address, find_service(address)?, true)?, connection: Vec::new() };
+    fn open(address: &str, service: u16) -> Outcome<Self> {
+        let mut this = Self { line: dial(address, service, true)?, connection: Vec::new() };
         // Version 1.0, no flags, messages of 4096 bytes at most.
         let (code, reply) = this.ask(CONNECT, &[&[0x10, 0, 0x10, 0][..], &header(TARGET, &PICTURES)].concat())?;
         if code != OK {
@@ -149,6 +225,10 @@ impl Pictures {
 
     fn ask(&mut self, code: u8, content: &[u8]) -> Outcome<(u8, Vec<u8>)> {
         self.line.write_all(&[&[code][..], &(content.len() as u16 + 3).to_be_bytes(), content].concat())?;
+        self.listen()
+    }
+
+    fn listen(&mut self) -> Outcome<(u8, Vec<u8>)> {
         let mut reply = Vec::new();
         loop {
             let mut part = vec![0; 1 << 16];
@@ -166,15 +246,18 @@ impl Pictures {
     /// The cover with this number; none when the phone no longer has it.
     fn cover(&mut self, handle: &str) -> Outcome<Option<Vec<u8>>> {
         let handle: Vec<u8> = handle.encode_utf16().chain([0]).flat_map(u16::to_be_bytes).collect();
-        let mut request = [self.connection.clone(), header(TYPE, b"x-bt/img-thm\0"), header(HANDLE, &handle)].concat();
-        let mut cover = Vec::new();
+        let mut request = [self.connection.clone(), IN_ONE_GO.to_vec(), header(TYPE, b"x-bt/img-thm\0"), header(HANDLE, &handle)].concat();
+        let (mut cover, mut in_one_go) = (Vec::new(), false);
         loop {
-            let (code, reply) = self.ask(GET, &request)?;
+            let (code, reply) = if in_one_go { self.listen()? } else { self.ask(GET, &request)? };
             if ![OK, MORE].contains(&code) || cover.len() > TOO_BIG {
                 return Ok(None);
             }
-            for (_, part) in headers(&reply)?.into_iter().filter(|(name, _)| BODY.contains(name)) {
-                cover.extend(part);
+            for (name, part) in headers(&reply)? {
+                if BODY.contains(&name) {
+                    cover.extend(part);
+                }
+                in_one_go |= [&[name], part].concat() == IN_ONE_GO;
             }
             if code == OK {
                 return Ok(Some(cover).filter(|cover| !cover.is_empty()));
@@ -201,8 +284,9 @@ pub fn follow(songs: &Receiver<Song>, hub: &Arc<Hub>, folder: &Path) {
     let (mut song, mut shown) = (Song::default(), Song::default());
     let mut pictures: Option<Pictures> = None;
     let mut tried: Option<Instant> = None;
+    let mut asked = (String::new(), 0);
     loop {
-        match songs.recv_timeout(BETWEEN_ATTEMPTS) {
+        match songs.recv_timeout(if song.away { PACE } else { BETWEEN_ATTEMPTS }) {
             // Only the latest matters.
             Ok(new) => song = songs.try_iter().last().unwrap_or(new),
             Err(RecvTimeoutError::Timeout) => {}
@@ -213,9 +297,30 @@ pub fn follow(songs: &Receiver<Song>, hub: &Arc<Hub>, folder: &Path) {
             hub.set("cover", Value::Null);
             continue;
         };
+        if song.away {
+            pictures = None;
+            // Nothing plays or the song is the same: the phone is left alone.
+            let Some(title) = playing(hub).filter(|title| !(shown.away && shown.title.as_ref() == Some(title))) else { continue };
+            asked = if asked.0 == title { (title.clone(), asked.1 + 1) } else { (title.clone(), 1) };
+            if asked.1 > ASKS {
+                continue;
+            }
+            match cover_from_afar(address, &title).and_then(|cover| cover.map(|cover| keep(folder, &cover)).transpose()) {
+                Ok(Some(path)) => {
+                    hub.set("cover", json!({ "title": title, "image": path }));
+                    shown = Song { title: Some(title), ..song.clone() };
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    eprintln!("my-phone: a cover did not come: {e}");
+                    std::thread::sleep(AFTER_A_FAILURE);
+                }
+            }
+            continue;
+        }
         if pictures.is_none() && tried.is_none_or(|at| at.elapsed() >= BETWEEN_ATTEMPTS) {
             tried = Some(Instant::now());
-            pictures = Pictures::open(address).inspect_err(|e| eprintln!("my-phone: no covers over Bluetooth: {e}")).ok();
+            pictures = find_service(address).and_then(|service| Pictures::open(address, service)).inspect_err(|e| eprintln!("my-phone: no covers over Bluetooth: {e}")).ok();
         }
         let (Some(line), Some(handle)) = (&mut pictures, &song.handle) else { continue };
         if song == shown {
@@ -244,6 +349,19 @@ mod tests {
         let pictures = [0x35, 0x06, 0x19, 0x01, 0x00, 0x09, 0x10, 0x01, 0x35, 0x03, 0x19, 0x00, 0x08];
         assert_eq!(service_in(&[&browsing[..], &pictures].concat()), Some(0x1001));
         assert_eq!(service_in(&browsing), None);
+    }
+
+    #[test]
+    fn the_song_is_read_in_the_answer_only() {
+        let detail = |name: u8, value: &[u8]| [&[0, 0, 0, name, 0, 0x6a, 0, value.len() as u8][..], value].concat();
+        let start = [0x02, 0x11, 0x0e, 0x0c, 0x48, 0x00, 0x00, 0x19, 0x58, 0x20, 0x00, 0x00, 0x1b, 2];
+        let answer = [&start[..], &detail(1, b"Song"), &detail(8, b"0000012")].concat();
+        assert_eq!(details(&answer), Some((Some("Song".into()), Some("0000012".into()))));
+        assert_eq!(details(&answer[..answer.len() - 1]), None);
+        assert_eq!(details(&QUESTION), None);
+        assert_eq!(QUESTION[12] as usize, QUESTION.len() - 13);
+        let untitled = [&start[..], &detail(1, b""), &detail(8, b"")].concat();
+        assert_eq!(details(&untitled), Some((None, None)));
     }
 
     #[test]

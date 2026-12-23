@@ -25,10 +25,9 @@ FloatingWindow {
         { group: "CUSTOMIZATION", id: "animations", icon: "󰖌", label: "ANIMATIONS", file: "CcAnimations", kw: "KW_ANIMATIONS" },
         { group: "CUSTOMIZATION", id: "fenetres", icon: "󰖯", label: "WIN", file: "CcWindows", kw: "KW_WIN" },
         { group: "CUSTOMIZATION", id: "barre", icon: "󰍜", label: "BAR", file: "CcBar", kw: "KW_BAR" },
-        { group: "CUSTOMIZATION", id: "oled", icon: "󰹑", label: "OLED_SCREEN", file: "CcOled", kw: "KW_OLED" },
         { group: "CUSTOMIZATION", id: "notifications", icon: "󰂚", label: "NOTIFS", file: "CcNotifications", kw: "KW_NOTIFICATIONS" },
         { group: "HARDWARE", id: "son", icon: "󰕾", label: "SOUND", file: "CcSound", kw: "KW_SOUND" },
-        { group: "HARDWARE", id: "ecran", icon: "󰍹", label: "SCREEN", file: "CcDisplay", kw: "KW_SCREEN" },
+        { group: "HARDWARE", id: "ecran", icon: "󰍹", label: "SCREEN", file: "CcDisplay", kw: "KW_SCREEN", more: "KW_OLED" },
         { group: "HARDWARE", id: "energie", icon: "󰁹", label: "POWER_BATTERY", file: "CcPower", kw: "KW_POWER" },
         { group: "HARDWARE", id: "clavier", icon: "󰌌", label: "KBD", file: "CcKeyboard", kw: "KW_KBD" },
         { group: "HARDWARE", id: "souris", icon: "󰍽", label: "MOUSE_TOUCHPAD", file: "CcMouse", kw: "KW_MOUSE" },
@@ -52,7 +51,7 @@ FloatingWindow {
     readonly property var results: {
         const q = query.trim().toLowerCase();
         if (q === "") return pages;
-        return pages.filter(p => (I18n.t(p.label) + " " + p.label + " " + p.kw + " " + I18n.t(p.kw)).toLowerCase().includes(q));
+        return pages.filter(p => (I18n.t(p.label) + " " + p.label + " " + p.kw + " " + I18n.t(p.kw) + (p.more ? " " + I18n.t(p.more) : "")).toLowerCase().includes(q));
     }
 
     visible: open || card.opacity > 0.01

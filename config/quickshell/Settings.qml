@@ -29,12 +29,19 @@ Singleton {
         const own = m ? adapter.oledScreens?.[m.id] : undefined;
         return own ?? (/^(eDP|DSI|LVDS)/.test(name) || !Displays.live.some(m => m.internal));
     }
-    function setOledOn(id: string, on: bool): void {
-        const all = Object.assign({}, adapter.oledScreens);
-        all[id] = on;
-        adapter.oledScreens = all;
+    // What goes with it on one screen: "pixelShift" or "blackWallpaper". The common value serves screens never set.
+    function oledOption(name: string, option: string): bool {
+        const m = Displays.live.find(m => m.name === name);
+        return (m ? adapter.oledOptions?.[m.id]?.[option] : undefined) ?? adapter[option];
     }
-    // Blur and shadows are the compositor's, for every screen at once: off only when all are black.
+    function setOledOption(name: string, option: string, on: bool): void {
+        const all = Object.assign({}, adapter.oledOptions);
+        for (const m of Displays.live) all[m.id] = Object.assign({}, all[m.id], { [option]: m.name === name ? on : oledOption(m.name, option) });
+        adapter.oledOptions = all;
+        // The login screen only knows the common value.
+        const black = Displays.live.filter(m => oledOn(m.name));
+        adapter[option] = black.length > 0 ? black.every(m => all[m.id][option]) : on;
+    }
     // Switch for one screen, whatever the others do. The mode itself goes with the last black screen.
     function switchOled(name: string): void {
         const me = Displays.live.find(m => m.name === name);
@@ -51,6 +58,7 @@ Singleton {
     readonly property var blackScreens: Displays.live.filter(m => !m.disabled && oledOn(m.name)).map(m => m.name)
     readonly property string blackLua: "oled_screens = {" + blackScreens.map(n => JSON.stringify(n)).join(", ") + "}"
     onBlackLuaChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf(blackLua) < 0) hyprExport.restart()
+    // Blur and shadows are the compositor's, for every screen at once: off only when all are black.
     readonly property bool allBlack: adapter.oled && Displays.live.every(m => m.disabled || oledOn(m.name))
     onAllBlackChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf("oled = " + allBlack) < 0) hyprExport.restart()
 
@@ -92,6 +100,7 @@ Singleton {
             // Écran OLED
             property bool oled: false              // noir pur, sans transparence
             property var oledScreens: ({})         // per screen, by its id: true | false; unset: only the built-in one
+            property var oledOptions: ({})         // per screen, by its id: { pixelShift, blackWallpaper }
             property bool pixelShift: true         // décale légèrement la barre (anti-marquage)
             property bool blackWallpaper: false    // fond d'écran noir
             property bool dimInactive: false       // assombrit les fenêtres inactives
@@ -266,6 +275,7 @@ Singleton {
         adapter.batteryPercent = true;
         adapter.oled = false;
         adapter.oledScreens = ({});
+        adapter.oledOptions = ({});
         adapter.appThemeMode = "auto";
         adapter.pixelShift = true;
         adapter.blackWallpaper = false;

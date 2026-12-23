@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
@@ -41,6 +41,8 @@ const OUT_OF_REACH: &str = "org.bluez.Reason.Timeout";
 /// How often the phone is called when the daemon starts, and the wait in between.
 const ATTEMPTS: usize = 10;
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(25);
+/// How long the phone may take to say it paused its music, once its way out is gone.
+const PAUSED: Duration = Duration::from_millis(1500);
 
 pub struct Phone {
     bus: Connection,
@@ -56,6 +58,10 @@ pub struct Phone {
     songs: Mutex<(Sender<Song>, Song)>,
     /// The phone is being called back.
     calling: AtomicBool,
+    /// The music's way is being closed.
+    settling: AtomicBool,
+    /// Plays the phone's player with that key again.
+    pub resume: OnceLock<Box<dyn Fn(&str) + Send + Sync>>,
 }
 
 fn text(properties: &Properties, name: &str) -> Option<String> {
@@ -72,6 +78,12 @@ fn offers_calls(device: &Properties) -> bool {
         .and_then(|value| value.try_clone().ok())
         .and_then(|value| Vec::<String>::try_from(value).ok())
         .is_some_and(|services| services.iter().any(|service| service.eq_ignore_ascii_case(PHONE_SERVICE)))
+}
+
+/// The user keeps the music on the phone. BlueZ remembers it, as a phone that is not trusted: its music service is then
+/// submitted to the desktop's Bluetooth agent (bin/bt-agent), which refuses it and accepts the others.
+fn stays_away(device: &Properties) -> bool {
+    !flag(device, "Trusted")
 }
 
 /// The paired phone, the connected one first; the lowest path settles a tie so the choice is stable.
@@ -138,7 +150,7 @@ impl Phone {
         let (sender, songs) = std::sync::mpsc::channel();
         let (follower, folder) = (hub.clone(), crate::features::cache_folder()?.join("artwork"));
         std::thread::spawn(move || covers::follow(&songs, &follower, &folder));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), calling: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), calling: AtomicBool::new(false), settling: AtomicBool::new(false), resume: OnceLock::new(), songs: Mutex::new((sender, Song::default())) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -154,15 +166,15 @@ impl Phone {
         }
     }
 
-    /// Reads everything again and publishes it.
-    fn refresh(&self) -> Outcome {
+    /// Reads everything again and publishes it; tells whether the music came here although it should stay on the phone.
+    fn refresh(&self) -> Outcome<bool> {
         let objects = self.objects()?;
         let Some(path) = pick(&objects) else {
             for topic in ["phone", "battery", "media", "network", "sound"] {
                 self.hub.set(topic, Value::Null);
             }
             self.tell_song(Song::default());
-            return Ok(());
+            return Ok(false);
         };
         let interfaces = &objects[path];
         let device = &interfaces[DEVICE];
@@ -180,16 +192,22 @@ impl Phone {
         let battery = interfaces.get(BATTERY).and_then(|b| b.get("Percentage")).and_then(|v| u8::try_from(v).ok());
         self.hub.set("battery", json!(battery));
         let player = player_of(&objects, path).map(|(_, player)| player).filter(|_| flag(device, "Connected"));
-        self.tell_song(player.map_or_else(Song::default, |player| {
-            let track = track(player);
-            Song { address: text(device, "Address"), title: text(&track, "Title"), handle: text(&track, "ImgHandle") }
-        }));
+        self.tell_song(match player {
+            // BlueZ has no line for what plays while the music stays on the phone.
+            _ if flag(device, "Connected") && stays_away(device) => Song { address: text(device, "Address"), away: true, ..Song::default() },
+            Some(player) => {
+                let track = track(player);
+                Song { address: text(device, "Address"), title: text(&track, "Title"), handle: text(&track, "ImgHandle"), away: false }
+            }
+            None => Song::default(),
+        });
         let media = player_of(&objects, path).map_or(Value::Null, |(_, player)| media(player));
         let playing = media["playing"] == json!(true);
         self.hub.set("media", media);
         let here = is_heard_here(way_here(&objects, path).as_deref(), playing, self.heard_here.load(Ordering::Relaxed));
         self.heard_here.store(here, Ordering::Relaxed);
         self.hub.set("sound", json!({ "here": here }));
+        let intruded = stays_away(device) && way_here(&objects, path).is_some();
         let network = interfaces.get(NETWORK);
         self.hub.set(
             "network",
@@ -197,6 +215,62 @@ impl Phone {
                 json!({ "connected": flag(network, "Connected"), "interface": text(network, "Interface") })
             }),
         );
+        Ok(intruded)
+    }
+
+    /// Reads everything again, and sees to it that the music stays where the user wants it: BlueZ opens everything
+    /// when the phone comes back.
+    fn look(self: &Arc<Self>) -> Outcome {
+        if self.refresh()? && !self.settling.swap(true, Ordering::Relaxed) {
+            let phone = self.clone();
+            std::thread::spawn(move || {
+                eprintln!("my-phone: the music came here by itself: it goes back to the phone");
+                let playing = phone.playing();
+                if let Err(e) = phone.close_music() {
+                    eprintln!("my-phone: it did not go back: {e}");
+                }
+                std::thread::sleep(PAUSED);
+                // Android pauses the music whose way out disappears.
+                if let (Some(key), Some(resume)) = (playing, phone.resume.get())
+                    && phone.playing().as_ref() != Some(&key)
+                {
+                    resume(&key);
+                }
+                phone.settling.store(false, Ordering::Relaxed);
+                let _ = phone.refresh();
+            });
+        }
+        Ok(())
+    }
+
+    /// The key of the player that plays.
+    fn playing(&self) -> Option<String> {
+        let players = self.hub.get("players");
+        players.as_array()?.iter().find(|player| player["playing"] == json!(true))?["key"].as_str().map(str::to_owned)
+    }
+
+    fn close_music(&self) -> Outcome {
+        let objects = self.objects()?;
+        let phone = pick(&objects).ok_or("no phone is paired")?;
+        let closed = Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("DisconnectProfile", &(MUSIC_SERVICE,));
+        // It may have been closed, or never open: only a way that is still there is a failure.
+        if closed.is_err() && way_here(&self.objects()?, phone).is_some() {
+            closed?;
+        }
+        Ok(())
+    }
+
+    fn keep_away(&self, phone: &OwnedObjectPath, away: bool) -> Outcome {
+        Ok(Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.set_property("Trusted", !away)?)
+    }
+
+    /// Connects the phone: all of it, or its calls alone when its music stays there.
+    fn call(&self, phone: &OwnedObjectPath, away: bool) -> Outcome {
+        let device = Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?;
+        // Its call service may be missing, when the sound system does not run.
+        if !away || device.call_method("ConnectProfile", &(PHONE_SERVICE,)).is_err() {
+            device.call_method("Connect", &())?;
+        }
         Ok(())
     }
 
@@ -205,7 +279,7 @@ impl Phone {
         let rule = MatchRule::builder().msg_type(Type::Signal).sender(BLUEZ)?.build();
         let changes = MessageIterator::for_match_rule(rule, &self.bus, Some(256))?;
         // BlueZ may be stopped now and start later; its signals then bring the state in.
-        if let Err(e) = self.refresh() {
+        if let Err(e) = self.look() {
             eprintln!("my-phone: BlueZ does not answer yet: {e}");
         }
         for change in changes {
@@ -221,7 +295,7 @@ impl Phone {
             }
             // Changes come in bursts, and the song's position is one of them; a short wait joins them.
             std::thread::sleep(Duration::from_millis(50));
-            if let Err(e) = self.refresh() {
+            if let Err(e) = self.look() {
                 eprintln!("my-phone: the phone's state was not read: {e}");
             }
         }
@@ -252,7 +326,7 @@ impl Phone {
                 let objects = self.objects()?;
                 let Some(phone) = pick(&objects) else { return Ok(false) };
                 if !flag(&objects[phone][DEVICE], "Connected") {
-                    Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?;
+                    self.call(phone, stays_away(&objects[phone][DEVICE]))?;
                 }
                 Ok(true)
             };
@@ -354,7 +428,7 @@ impl Phone {
     }
 
     /// Runs one command of the interface.
-    pub fn command(&self, name: &str, _value: &Value) -> Outcome {
+    pub fn command(self: &Arc<Self>, name: &str, _value: &Value) -> Outcome {
         let media_method = match name {
             "media.play" => Some("Play"),
             "media.pause" => Some("Pause"),
@@ -405,17 +479,26 @@ impl Phone {
         match name {
             // Without it the phone plays on its own headset or loudspeaker.
             "sound.here" => {
+                self.keep_away(phone, false)?;
                 let device = Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?;
                 // A way the phone does not use is opened again: that is when the phone chooses it.
                 if way_here(&objects, phone).is_some() {
                     device.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?;
                     std::thread::sleep(Duration::from_secs(2));
                 }
-                device.call_method("ConnectProfile", &(MUSIC_SERVICE,))?
+                device.call_method("ConnectProfile", &(MUSIC_SERVICE,))?;
             }
-            "sound.away" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?,
-            "phone.connect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?,
-            "phone.disconnect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Disconnect", &())?,
+            // It stays there until it is asked for here: the phone and BlueZ would open the way again by themselves.
+            "sound.away" => {
+                self.settling.store(true, Ordering::Relaxed);
+                let closed = self.keep_away(phone, true).and_then(|()| self.close_music());
+                self.settling.store(false, Ordering::Relaxed);
+                closed?;
+            }
+            "phone.connect" => self.call(phone, stays_away(&objects[phone][DEVICE]))?,
+            "phone.disconnect" => {
+                Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Disconnect", &())?;
+            }
             _ => return Err(format!("unknown command {name}").into()),
         };
         Ok(())

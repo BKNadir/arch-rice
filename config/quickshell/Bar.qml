@@ -27,7 +27,7 @@ PanelWindow {
     Timer {
         interval: 120000
         repeat: true
-        running: Settings.data.pixelShift && Settings.oledOn(bar.screen?.name ?? "")
+        running: Settings.oledOn(bar.screen?.name ?? "") && Settings.oledOption(bar.screen?.name ?? "", "pixelShift")
         onRunningChanged: if (!running) { bar.shiftX = 0; bar.shiftY = 0; }
         onTriggered: {
             bar.shiftX = Math.round(Math.random() * 6 - 3);

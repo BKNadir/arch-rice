@@ -120,6 +120,13 @@ fn daemon() -> Outcome {
     let caller = phone.clone();
     std::thread::spawn(move || caller.connect_at_start());
     let features = relay_link(&hub).inspect_err(|e| eprintln!("my-phone: no link through the relay: {e}")).ok();
+    if let Some(features) = features.clone() {
+        let _ = phone.resume.set(Box::new(move |key| {
+            if let Err(e) = features.play("play", key) {
+                eprintln!("my-phone: the music did not start again: {e}");
+            }
+        }));
+    }
     let commands = phone.clone();
     let setup = Arc::new(setup::Setup::new(hub.clone()));
     let calls = Arc::new(calls::Calls::new(hub.clone())?);

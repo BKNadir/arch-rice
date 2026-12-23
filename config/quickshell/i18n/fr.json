@@ -669,7 +669,6 @@
   "OLED_MODE": "Mode OLED",
   "OLED_MODE_HINT": "Noir pur, sans transparence (économise l'énergie)",
   "OLED_ON_SCREEN_HINT": "Noir pur sur cet écran. À désactiver pour un LCD : il garde ses couleurs et son fond d'écran.",
-  "OLED_SCREEN": "Écran OLED",
   "ONE_MOMENT": "Un instant…",
   "ON_BATTERY": "Sur batterie",
   "OPEN": "Ouvert",

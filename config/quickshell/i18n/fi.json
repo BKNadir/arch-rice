@@ -669,7 +669,6 @@
   "OLED_MODE": "OLED-tila",
   "OLED_MODE_HINT": "Puhdas musta ilman läpinäkyvyyttä (säästää energiaa)",
   "OLED_ON_SCREEN_HINT": "Täysin musta tällä näytöllä. Poista käytöstä LCD-näytöllä: värit ja taustakuva säilyvät.",
-  "OLED_SCREEN": "OLED-näyttö",
   "ONE_MOMENT": "Hetkinen…",
   "ON_BATTERY": "Akkuvirralla",
   "OPEN": "Auki",

@@ -12,7 +12,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "#000000"
 
-    readonly property bool black: Settings.data.blackWallpaper && Settings.oledOn(win.screen?.name ?? "")
+    readonly property bool black: Settings.oledOn(win.screen?.name ?? "") && Settings.oledOption(win.screen?.name ?? "", "blackWallpaper")
     readonly property string source: WallpaperState.path !== "" ? "file://" + WallpaperState.path : ""
 
     // Deux images qui alternent : la nouvelle apparaît en fondu par-dessus l'ancienne.

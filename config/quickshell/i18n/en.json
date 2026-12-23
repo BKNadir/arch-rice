@@ -669,7 +669,6 @@
   "OLED_MODE": "OLED mode",
   "OLED_MODE_HINT": "Pure black, no transparency (saves energy)",
   "OLED_ON_SCREEN_HINT": "Pure black on this screen. Turn off for an LCD: it keeps its colors and wallpaper.",
-  "OLED_SCREEN": "OLED screen",
   "ONE_MOMENT": "One moment…",
   "ON_BATTERY": "On battery",
   "OPEN": "Open",

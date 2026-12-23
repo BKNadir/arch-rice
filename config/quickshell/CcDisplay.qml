@@ -25,6 +25,7 @@ Column {
     property string chosenId: ""
     readonly property var chosen: Displays.live.find(m => m.id === chosenId) ?? Displays.live.find(m => m.id === layout.main) ?? Displays.live[0] ?? null
     readonly property var chosenNow: chosen ? layout.screens[chosen.id] ?? null : null
+    readonly property bool black: chosen !== null && Settings.oledOn(chosen.name)      // in OLED mode
     readonly property bool several: Displays.live.length > 1
     readonly property bool chosenOff: layout.use.startsWith("only ") && layout.use !== "only " + chosen?.id
     readonly property var turns: [I18n.t("NORMAL"), I18n.t("PORTRAIT"), I18n.t("FLIPPED"), I18n.t("PORTRAIT_FLIPPED")]
@@ -167,18 +168,42 @@ Column {
             value: root.turns[byTablet ? Tablet.transform : root.chosenNow?.transform ?? 0] ?? ""
             enabled: !root.chosenOff
             clickable: true
-            separator: vrr.visible
             onClicked: if (byTablet) ShellState.controlPage = "tablette";
                 else ShellState.askPick(I18n.t("ORIENTATION"), root.turns.map((t, i) => ({ value: String(i), label: t })),
                     String(root.chosenNow.transform), t => root.set({ transform: Number(t) }))
         }
         CcRow {
-            id: vrr
             visible: root.chosen?.vrrCapable ?? false
             icon: "󰓅"
             label: I18n.t("SCREEN_VRR")
-            separator: false
             Toggle { checked: root.chosenNow?.vrr ?? false; onToggled: root.set({ vrr: !checked }) }
+        }
+        CcRow {
+            icon: "󰹑"
+            label: I18n.t("OLED_MODE")
+            hint: I18n.t(root.several ? "OLED_ON_SCREEN_HINT" : "OLED_MODE_HINT")
+            separator: root.black
+            Toggle { checked: root.black; onToggled: Settings.switchOled(root.chosen.name) }
+        }
+        CcRow {
+            visible: root.black
+            icon: "󰆾"
+            label: I18n.t("ANTI_BURN_IN")
+            hint: I18n.t("ANTI_BURN_IN_HINT")
+            Toggle {
+                checked: Settings.oledOption(root.chosen?.name ?? "", "pixelShift")
+                onToggled: Settings.setOledOption(root.chosen.name, "pixelShift", !checked)
+            }
+        }
+        CcRow {
+            visible: root.black
+            icon: "󰸉"
+            label: I18n.t("WALLPAPER_BLACK")
+            separator: false
+            Toggle {
+                checked: Settings.oledOption(root.chosen?.name ?? "", "blackWallpaper")
+                onToggled: Settings.setOledOption(root.chosen.name, "blackWallpaper", !checked)
+            }
         }
     }
 

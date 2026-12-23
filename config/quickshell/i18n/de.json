@@ -669,7 +669,6 @@
   "OLED_MODE": "OLED-Modus",
   "OLED_MODE_HINT": "Reines Schwarz, ohne Transparenz (spart Energie)",
   "OLED_ON_SCREEN_HINT": "Reines Schwarz auf diesem Bildschirm. Für ein LCD ausschalten: Farben und Hintergrundbild bleiben.",
-  "OLED_SCREEN": "OLED-Bildschirm",
   "ONE_MOMENT": "Einen Moment…",
   "ON_BATTERY": "Am Akku",
   "OPEN": "Offen",

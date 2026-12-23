@@ -22,10 +22,30 @@ FloatingWindow {
 
     IpcHandler {
         target: "tasks"
-        function toggle(): void { win.open = !win.open; }
+        function toggle(): void { if (win.open) where.running = true; else win.open = true; }
         function open(): void { win.open = true; }
         function close(): void { win.open = false; }
     }
+
+    // Open already: closed when it can be seen, brought here when it was left on another desktop.
+    Process {
+        id: where
+        command: ["sh", "-c", 'w=$(hyprctl clients -j | jq -r --arg t "$1" --argjson m "$(hyprctl monitors -j)" '
+            + '\'[.[] | select(.class == "org.quickshell" and .title == $t)][0] | if . == null then "gone" '
+            + 'elif .workspace.id as $w | any($m[]; .activeWorkspace.id == $w) then "seen" else .address end\'); '
+            + 'case $w in 0x*) here=$(hyprctl activeworkspace -j | jq -r .id); '
+            + 'hyprctl eval "hl.dispatch(hl.dsp.window.move({ window = \\"address:$w\\", workspace = \\"$here\\", follow = false })) '
+            + 'hl.dispatch(hl.dsp.focus({ window = \\"address:$w\\" }))" >/dev/null;; esac; echo "$w"', "sh", win.title]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = text.trim();
+                if (found === "seen") win.open = false;
+                else if (found === "gone") { win.open = false; again.restart(); }
+                else focusTimer.restart();
+            }
+        }
+    }
+    Timer { id: again; interval: Theme.med + 100; onTriggered: win.open = true }
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-tasks"
     property var now: ({})
