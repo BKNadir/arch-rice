@@ -70,6 +70,7 @@ fastfetch
 neovim
 vim
 firefox
+fuse3
 gvfs
 gvfs-smb
 gvfs-nfs

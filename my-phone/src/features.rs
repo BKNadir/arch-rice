@@ -24,6 +24,7 @@ use crate::proto;
 use crate::relay::{guid, hex};
 use crate::screen::Screen;
 use crate::settings::Settings;
+use crate::storage::Storage;
 use crate::tables::Tables;
 use crate::values::{Item, Set};
 
@@ -35,6 +36,8 @@ const NEWS: &str = "/Context/Publish";
 /// What is said about a direct line goes to the speaker's id below this.
 const CONTEXT: &str = "/Context/Message/";
 /// What a piece of news is about.
+/// The phone's files, its room.
+const STORAGE_NEWS: u64 = 4;
 const STATUS_NEWS: u64 = 8;
 const CLIPBOARD_NEWS: u64 = 9;
 /// The clipboard's requests and answers.
@@ -82,10 +85,11 @@ pub struct Features {
     pub hub: Arc<Hub>,
     pub name: String,
     installation: String,
-    cache: PathBuf,
+    pub cache: PathBuf,
     pub device: String,
     pub lines: Lines,
     pub screen: Screen,
+    pub storage: Storage,
     settings: Settings,
     clipboard: Clipboard,
     banners: Banners,
@@ -167,6 +171,7 @@ impl Features {
             device: device.to_owned(),
             lines: Lines::default(),
             screen: Screen::default(),
+            storage: Storage::default(),
             settings,
             clipboard: Clipboard::default(),
             banners: Banners::new()?,
@@ -399,6 +404,7 @@ impl Features {
                     companion.set(Stage::Open);
                 }
             }
+            STORAGE_NEWS => self.files_news(&payload)?,
             STATUS_NEWS if payload.get_number(1) == 1 => {
                 if let Some(state) = payload.get_message(2)? {
                     self.status(&status_news(&state));
@@ -698,7 +704,7 @@ impl Features {
         state.tables.rows("apps").map(|(_, row)| (text(row, "appPackageNames").to_owned(), text(row, "appNames").to_owned())).collect()
     }
 
-    pub fn command(&self, name: &str, value: &Json) -> Outcome {
+    pub fn command(self: &Arc<Self>, name: &str, value: &Json) -> Outcome {
         let given = |field: &str| value[field].as_str().ok_or_else(|| format!("{field} is missing"));
         match name {
             "notifications.dismiss" => {
@@ -787,6 +793,7 @@ impl Features {
             "screen.open" => self.open_screen(value.as_str().unwrap_or_default())?,
             "screen.close" => self.close_screen(),
             "screen.keyboard" => self.phone_keyboard()?,
+            "storage.open" => self.open_storage()?,
             "files.cancel" => self.lines.cancel(),
             "settings.set" => {
                 let name = given("name")?;

@@ -34,6 +34,10 @@ impl Hub {
         inner.followers.retain(|follower| follower.try_send(line.clone()).is_ok());
     }
 
+    pub fn get(&self, topic: &str) -> Value {
+        self.inner().topics.get(topic).cloned().unwrap_or_default()
+    }
+
     /// A new follower: its first line is the whole state, then one line per changed topic.
     pub fn follow(&self) -> (SyncSender<String>, Receiver<String>) {
         let (sender, receiver) = sync_channel(BACKLOG);

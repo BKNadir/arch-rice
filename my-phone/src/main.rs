@@ -31,6 +31,7 @@ mod settings;
 mod setup;
 mod socket;
 mod status;
+mod storage;
 mod tables;
 mod token;
 mod values;
@@ -111,6 +112,8 @@ fn daemon() -> Outcome {
     hub.set("linked", serde_json::json!(false));
     let phone = Arc::new(bluez::Phone::connect(hub.clone())?);
     let listener = socket::listen()?;
+    // This is the only service now that it listens.
+    storage::clean();
     let watcher = phone.clone();
     std::thread::spawn(move || watcher.watch_hotspot());
     let caller = phone.clone();

@@ -55,6 +55,10 @@ FloatingWindow {
             ShellState.closeAll();
             ShellState.fileManagerOpen = true;
         }
+        function openPhone(): void {
+            if (!win.open) win.openPath(win.homeUri);
+            win.openPhone(win.activePane, "");
+        }
         function openPath(path: string): void {
             ShellState.closeAll();
             ShellState.fileManagerOpen = true;
@@ -97,10 +101,38 @@ FloatingWindow {
     function formatLocation(uri: string): string {
         if (!uri) return "";
         if (uri.startsWith("file://")) {
-            try { return decodeURIComponent(uri.slice(7)) || "/"; } catch (e) { return uri.slice(7); }
+            let path = uri.slice(7);
+            try { path = decodeURIComponent(path) || "/"; } catch (e) {}
+            // The phone's folder goes by the phone's name.
+            return path.startsWith(phoneMounts) ? path.slice(phoneMounts.length) : path;
         }
         return uri;
     }
+    // ---- The phone's storage: a folder the my-phone daemon mounts on demand
+    readonly property string phoneMounts: Quickshell.env("XDG_RUNTIME_DIR") + "/my-phone/"
+    readonly property var storage: Phone.topics.storage ?? ({})
+    property bool phoneOpening: false
+    // Something changed on the phone.
+    readonly property int phoneVersion: storage.version ?? 0
+    onPhoneVersionChanged: if (open) [paneA, paneB].forEach(pane => { if (onPhone(pane.uri) && !pane.loading) pane.refresh(); })
+    function onPhone(uri: string): bool { return uri.startsWith("file://" + phoneMounts); }
+    // Opens it in `pane`, at `uri` or at its root.
+    function openPhone(pane: var, uri: string): void {
+        if (phoneOpening || !pane) return;
+        phoneOpening = true;
+        Phone.run("storage.open", null, error => {
+            phoneOpening = false;
+            if (error || !storage.path) { showToast(error || I18n.t("ERR_FOLDER_OPEN"), true); return; }
+            pane.navigate(uri || "file://" + encodeURI(storage.path), true);
+        });
+        if (Phone.error) { phoneOpening = false; showToast(Phone.error, true); }
+    }
+    // What is typed in the location bar: "OnePlus 13/DCIM" is on the phone.
+    function typedLocation(text: string): string {
+        const name = (storage.path ?? "").split("/").pop();
+        return name && (text === name || text.startsWith(name + "/")) ? phoneMounts + text : text;
+    }
+
     function locationLabel(uri: string): string {
         if (!uri) return "";
         if (uri === homeUri || uri === "file://" + Quickshell.env("HOME")) return I18n.t("HOME");
@@ -601,6 +633,7 @@ FloatingWindow {
         function toggleCursor(): void { if (cursorIndex >= 0) list.toggle(cursorIndex); }
 
         property string parentUri: ""
+        property bool phoneRetried: false
 
         Process {
             id: listProc
@@ -615,6 +648,13 @@ FloatingWindow {
                     pane.loading = false;
                     let res = {};
                     try { res = JSON.parse(text.trim()); } catch (e) { res = { ok: false, error: I18n.t("ERR_FILES_BAD_ANSWER") }; }
+                    if (!res.ok && pane.manager && pane.manager.onPhone(pane.uri) && !pane.phoneRetried) {
+                        // The daemon was restarted since: its folder has to be opened again.
+                        pane.phoneRetried = true;
+                        pane.manager.openPhone(pane, pane.uri);
+                        return;
+                    }
+                    pane.phoneRetried = false;
                     if (!res.ok) {
                         pane.errorText = I18n.t(res.error || "") || I18n.t("ERR_FOLDER_OPEN");
                         pane.entries = [];
@@ -622,7 +662,8 @@ FloatingWindow {
                     }
                     pane.errorText = "";
                     pane.uri = res.uri || pane.uri;
-                    pane.parentUri = res.parent || "";
+                    // Above the phone's root there is only the daemon's own folder.
+                    pane.parentUri = pane.manager && pane.manager.onPhone(res.parent + "/") && !pane.manager.onPhone(res.parent) ? "" : res.parent || "";
                     pane.entries = res.entries || [];
                     pane.fsSize = res.fsSize || 0;
                     pane.fsFree = res.fsFree || 0;
@@ -676,7 +717,7 @@ FloatingWindow {
                 anchors.rightMargin: 6
                 height: 30
                 placeholder: I18n.t("PATH_PLACEHOLDER")
-                onAccepted: t => { pane.navigate(t.trim(), true); if (pane.manager) pane.manager.focusRoot(); }
+                onAccepted: t => { pane.navigate(pane.manager ? pane.manager.typedLocation(t.trim()) : t.trim(), true); if (pane.manager) pane.manager.focusRoot(); }
             }
         }
 
@@ -1091,6 +1132,62 @@ FloatingWindow {
                         }
 
                         Rectangle { width: parent.width; height: 1; color: Theme.border; visible: win.mounts.length > 0 || true }
+                        Rectangle {
+                            id: phoneItem
+                            readonly property bool cur: win.activePane !== null && win.onPhone(win.activePane.uri + "/")
+                            readonly property bool loading: win.phoneOpening && win.storage.state === "loading"
+                            visible: Phone.linked
+                            width: sideCol.width
+                            height: 32
+                            radius: 7
+                            color: cur ? Theme.accentSoft : phoneMouse.containsMouse ? Theme.surfaceHi : "transparent"
+                            border.width: cur ? 1 : 0
+                            border.color: Theme.accentLine
+                            Text {
+                                id: phoneIcon
+                                anchors.left: parent.left
+                                anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 18
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "󰄜"
+                                color: phoneItem.cur ? Theme.accent : Theme.fgDim
+                                font.family: Theme.iconFont
+                                font.pixelSize: 14
+                            }
+                            Text {
+                                anchors.left: phoneIcon.right
+                                anchors.leftMargin: 8
+                                anchors.right: phoneBusy.left
+                                anchors.rightMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Phone.phone?.name ?? I18n.t("MY_PHONE")
+                                elide: Text.ElideRight
+                                color: Theme.fg
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 1
+                                font.weight: phoneItem.cur ? Font.DemiBold : Font.Normal
+                            }
+                            Text {
+                                id: phoneBusy
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                // The first list takes a while on a full phone.
+                                text: !win.phoneOpening ? "" : phoneItem.loading && win.storage.total > 0
+                                    ? Math.min(99, Math.floor(100 * win.storage.done / win.storage.total)) + " %" : "…"
+                                color: Theme.fgDim
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 3
+                            }
+                            MouseArea {
+                                id: phoneMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.openPhone(win.activePane, "")
+                            }
+                        }
                         ToolButton {
                             width: sideCol.width
                             icon: "󰖟"

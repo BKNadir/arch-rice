@@ -26,7 +26,7 @@ const FROM_PHONE: &str = "fileShare_2B0F3A34-0C30-4CC0-8165-87FC30DB1E35";
 pub const OFFER: &str = "/fileshare_android2cdeh_phase1";
 /// Where both sides say how the transfer goes.
 const PROGRESS: &str = "/fileTransfer/platform";
-const NAMED_STREAMS: u64 = 1;
+pub const NAMED_STREAMS: u64 = 1;
 const FILES_PERMISSION: u64 = 2;
 
 /// What a file is up to.

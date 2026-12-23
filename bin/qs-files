@@ -25,6 +25,14 @@ ATTRS = ",".join([
 ])
 
 
+# Where the my-phone daemon mounts the phone's storage.
+PHONE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/run"), "my-phone", "")
+
+
+def on_phone(f):
+    return (f.get_path() or "").startswith(PHONE)
+
+
 def out(obj):
     print(json.dumps(obj, ensure_ascii=False))
     return 0
@@ -53,7 +61,9 @@ def cmd_list(arg, hidden):
         info = f.query_info("standard::type,standard::display-name,standard::icon", FLAGS, None)
         if info.get_file_type() != Gio.FileType.DIRECTORY:
             return out({"ok": False, "error": "ERR_NOT_A_FOLDER"})
-        enumerator = f.enumerate_children(ATTRS, FLAGS, None)
+        # On the phone a type is guessed from the name: looking inside would fetch every file.
+        attrs = ATTRS.replace("standard::content-type", "standard::fast-content-type") if on_phone(f) else ATTRS
+        enumerator = f.enumerate_children(attrs, FLAGS, None)
     except GLib.Error as e:
         return out({"ok": False, "error": e.message, "uri": f.get_uri()})
     entries = []
@@ -81,7 +91,7 @@ def cmd_list(arg, hidden):
                 "isHidden": is_hidden,
                 "size": info.get_size(),
                 "mtime": info.get_attribute_uint64("time::modified"),
-                "mime": info.get_content_type() or "",
+                "mime": (info.get_attribute_string("standard::fast-content-type") if on_phone(f) else info.get_content_type()) or "",
                 "target": info.get_attribute_string("standard::target-uri") or "",
             }
             entries.append(entry)
@@ -306,6 +316,9 @@ def copy_tree(src, dst, overwrite=False):
         if overwrite:
             flags |= Gio.FileCopyFlags.OVERWRITE
         src.copy(dst, flags, None, None)
+        # The original may be deleted next: the phone must really have the copy.
+        if on_phone(dst) and dst.query_info("standard::size", FLAGS, None).get_size() != src.query_info("standard::size", FLAGS, None).get_size():
+            raise GLib.Error("ERR_PHONE_FAILED")
 
 
 def transfer(dest_dir, sources, move):
@@ -387,7 +400,8 @@ def main():
                 try:
                     f = to_file(s)
                     try:
-                        if cmd == "trash":
+                        # The phone puts what is deleted in a bin of its own.
+                        if cmd == "trash" and not on_phone(f):
                             f.trash(None)
                         else:
                             delete_tree(f)
