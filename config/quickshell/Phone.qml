@@ -239,12 +239,13 @@ Singleton {
     }
 
     // Starts the daemon when nobody answers. It is detached: restarting the shell must not cut the hotspot.
+    // The session started by the login screen does not have ~/.local/bin in its PATH.
     Timer {
         interval: 3000
         running: !socket.connected
         repeat: true
         onTriggered: {
-            Quickshell.execDetached(["sh", "-c", "command -v my-phone >/dev/null && exec my-phone >/dev/null 2>&1"]);
+            Quickshell.execDetached(["sh", "-c", "PATH=\"$HOME/.local/bin:$PATH\"; command -v my-phone >/dev/null && exec my-phone >/dev/null 2>&1"]);
             retry.restart();
         }
     }
