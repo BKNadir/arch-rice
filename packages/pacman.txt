@@ -30,6 +30,7 @@ strongswan
 xl2tpd
 wireguard-tools
 tailscale
+zerotier-one
 python-gobject
 upower
 power-profiles-daemon

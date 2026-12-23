@@ -5,6 +5,7 @@
                           (stdin, so that passwords and keys never show up in the process list)
   qs-vpn tailscale-login [server]
                           sign in to Tailscale (or a Headscale server) through the browser
+  qs-vpn zerotier-setup   install and start ZeroTier, and let this user control it (uses sudo)
 
 `add` prints {"uuid": ..., "publicKey": ...} on success; errors go to stderr with exit code 1.
 Profiles never connect on their own: autoconnect is off.
@@ -13,8 +14,10 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 SERVICE = "org.freedesktop.NetworkManager."
@@ -286,6 +289,21 @@ def tailscale_login(server):
         raise VpnError(last)
 
 
+def zerotier_setup():
+    if not shutil.which("zerotier-cli"):
+        subprocess.run(["sudo", "pacman", "-S", "--needed", "zerotier-one"], check=True)
+    subprocess.run(["sudo", "systemctl", "enable", "--now", "zerotier-one"], check=True)
+    # zerotier-cli looks for the service's token here when it does not run as root.
+    # The service writes its token shortly after its first start.
+    token = "/var/lib/zerotier-one/authtoken.secret"
+    for _ in range(20):
+        if subprocess.run(["sudo", "test", "-s", token]).returncode == 0:
+            break
+        time.sleep(0.5)
+    subprocess.run(["sudo", "install", "-m600", "-o", str(os.getuid()), "-g", str(os.getgid()),
+                    token, os.path.expanduser("~/.zeroTierOneAuthToken")], check=True)
+
+
 def main():
     args = sys.argv[1:]
     try:
@@ -295,6 +313,8 @@ def main():
             print(json.dumps(add(f)))
         elif args and args[0] == "tailscale-login":
             tailscale_login(args[1] if len(args) > 1 else "")
+        elif args == ["zerotier-setup"]:
+            zerotier_setup()
         else:
             sys.exit(__doc__)
     except (VpnError, ValueError, OSError, ImportError, subprocess.CalledProcessError) as e:

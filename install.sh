@@ -137,6 +137,8 @@ install_system() {
     info "VPN : service Tailscale, réglable sans mot de passe depuis les réglages"
     sudo systemctl enable --now tailscaled || warn "tailscaled n'a pas démarré : il le fera au redémarrage"
     sudo tailscale set --operator="$USER" || warn "Tailscale : relance « sudo tailscale set --operator=$USER » après le redémarrage"
+    info "VPN : service ZeroTier, réglable sans mot de passe depuis les réglages"
+    "$DOT/bin/qs-vpn" zerotier-setup || warn "ZeroTier : à terminer depuis Réglages > Réseau et Internet"
 
     info "Thème, fond d'écran et traductions du gestionnaire de session"
     "$DOT/bin/arch-rice-greeter-sync" || true

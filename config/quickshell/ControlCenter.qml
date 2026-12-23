@@ -16,7 +16,7 @@ FloatingWindow {
 
     // Pages : groupe, identifiant, icône, libellé, mots-clés pour la recherche, fichier
     readonly property var allPages: [
-        { group: "Connexions", id: "reseau", icon: "󰖩", label: "Réseau et Internet", file: "CcNetwork", kw: "wifi wi-fi vpn tailscale openvpn wireguard ikev2 ipsec l2tp sstp pptp anyconnect headscale ip dns passerelle ethernet mode avion mac proxy internet connexion" },
+        { group: "Connexions", id: "reseau", icon: "󰖩", label: "Réseau et Internet", file: "CcNetwork", kw: "wifi wi-fi vpn tailscale zerotier openvpn wireguard ikev2 ipsec l2tp sstp pptp anyconnect headscale ip dns passerelle ethernet mode avion mac proxy internet connexion" },
         { group: "Connexions", id: "bluetooth", icon: "󰂯", label: "Bluetooth", file: "CcBluetooth", kw: "appareils souris clavier casque écouteurs appairer agent visibilité" },
         { group: "Connexions", id: "telephone", icon: "󰏲", label: "My Phone", file: "CcPhone", kw: "téléphone lier délier appairer microsoft compte code qr sms photos partage de connexion android" },
         { group: "Connexions", id: "imprimantes", icon: "󰐪", label: "Imprimantes", file: "CcPrinters", kw: "imprimante cups scanner impression" },

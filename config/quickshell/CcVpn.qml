@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Network page: VPN profiles (every NetworkManager VPN type) and Tailscale.
+// Network page: VPN profiles (every NetworkManager VPN type), Tailscale and ZeroTier.
 // Profiles are created by bin/qs-vpn; missing clients are installed on demand.
 Column {
     id: root
@@ -77,9 +77,13 @@ Column {
         ts.run(["sh", "-c", "command -v tailscale >/dev/null || { echo '{\"missing\":true}'; exit; }; "
             + "s=$(tailscale status --json 2>/dev/null) && p=$(tailscale debug prefs 2>/dev/null) || { echo '{\"stopped\":true}'; exit; }; "
             + "printf '{\"status\":%s,\"prefs\":%s}' \"$s\" \"$p\""]);
+        zt.run(["sh", "-c", "command -v zerotier-cli >/dev/null || { echo '{\"missing\":true}'; exit; }; "
+            + "systemctl is-active -q zerotier-one || { echo '{\"stopped\":true}'; exit; }; "
+            + "i=$(zerotier-cli -j info 2>/dev/null) && n=$(zerotier-cli -j listnetworks 2>/dev/null) || { echo '{\"denied\":true}'; exit; }; "
+            + "printf '{\"info\":%s,\"networks\":%s}' \"$i\" \"$n\""]);
     }
     Component.onCompleted: refresh()
-    Timer { interval: 4000; running: root.visible; repeat: true; onTriggered: if (!list.running && !ts.running) root.refresh() }
+    Timer { interval: 4000; running: root.visible; repeat: true; onTriggered: if (!list.running && !ts.running && !zt.running) root.refresh() }
 
     Cmd {
         id: list
@@ -405,6 +409,119 @@ Column {
             onClicked: ShellState.askConfirm(I18n.t("Se déconnecter de Tailscale ?"),
                 I18n.t("Ce PC quitte le réseau Tailscale ; il faudra se reconnecter dans le navigateur."),
                 I18n.t("Se déconnecter"), () => root.tailscale(["logout"]))
+        }
+    }
+
+    // ---- ZeroTier
+    property var zero: ({})            // { missing } | { stopped } | { denied } | { info, networks }
+    property var zeroNets: []
+    property string zeroMsg: ""
+    readonly property bool zeroOn: zero.info !== undefined
+    readonly property var zeroStates: ({ OK: I18n.t("Connecté"), REQUESTING_CONFIGURATION: I18n.t("Connexion…"),
+        ACCESS_DENIED: I18n.t("En attente : autorise ce PC dans l'administration du réseau"), NOT_FOUND: I18n.t("Réseau introuvable") })
+
+    Cmd {
+        id: zt
+        onDone: out => {
+            try { root.zero = JSON.parse(out); } catch (e) { root.zero = { stopped: true }; }
+            const nets = (root.zero.networks ?? []).map(n => ({ id: n.id, name: n.name, status: n.status,
+                ips: n.assignedAddresses, dns: n.allowDNS, all: n.allowDefault }));
+            if (JSON.stringify(nets) !== JSON.stringify(root.zeroNets)) root.zeroNets = nets;
+        }
+    }
+    function zerotier(args: var): void {
+        if (ztAct.running) return;
+        root.zeroMsg = "";
+        ztAct.run(args);
+    }
+    Cmd { id: ztAct; onDone: (out, code) => { if (code !== 0) root.zeroMsg = (err.trim() || out.trim()); root.refresh(); } }
+    function joinZero(): void {
+        const id = zeroId.text.trim().toLowerCase();
+        if (!/^[0-9a-f]{16}$/.test(id)) { root.zeroMsg = I18n.t("L'identifiant d'un réseau ZeroTier compte 16 caractères (0-9, a-f)."); return; }
+        root.zerotier(["zerotier-cli", "join", id]);
+        zeroId.text = "";
+    }
+
+    CcCard {
+        width: root.width
+        title: "ZeroTier"
+        hint: root.zeroMsg
+
+        CcRow {
+            visible: !root.zeroOn && Object.keys(root.zero).length > 0
+            icon: "󰖂"
+            label: root.zero.missing ? I18n.t("ZeroTier n'est pas installé")
+                : root.zero.denied ? I18n.t("Ce compte ne peut pas encore gérer ZeroTier") : I18n.t("Le service ZeroTier est arrêté")
+            separator: false
+            CcButton {
+                primary: true
+                text: root.zero.missing ? I18n.t("Installer") : root.zero.denied ? I18n.t("Autoriser") : I18n.t("Démarrer")
+                onClicked: Terminal.run("ZeroTier", "\"$HOME/.local/bin/qs-vpn\" zerotier-setup")
+            }
+        }
+        CcRow {
+            visible: root.zeroOn
+            icon: "󰖂"
+            label: I18n.t("Service ZeroTier")
+            hint: I18n.t("Identifiant de ce PC : %1", [root.zero.info?.address ?? ""])
+            Row {
+                spacing: 10
+                CcButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "󰆏"
+                    onClicked: Quickshell.execDetached(["wl-copy", root.zero.info.address])
+                }
+                Toggle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    checked: root.zeroOn
+                    onToggled: root.zerotier(["systemctl", "disable", "--now", "zerotier-one"])
+                }
+            }
+        }
+        Repeater {
+            model: root.zeroOn ? root.zeroNets : []
+            Column {
+                id: net
+                required property var modelData
+                width: parent.width
+                CcRow {
+                    icon: "󰛳"
+                    label: net.modelData.name || net.modelData.id
+                    hint: [root.zeroStates[net.modelData.status] ?? net.modelData.status].concat(net.modelData.ips).join(" · ")
+                    CcButton {
+                        icon: "󰩹"
+                        onClicked: ShellState.askConfirm(I18n.t("Quitter ce réseau ?"), net.modelData.name || net.modelData.id,
+                            I18n.t("Quitter"), () => root.zerotier(["zerotier-cli", "leave", net.modelData.id]))
+                    }
+                }
+                CcRow {
+                    icon: "󰇖"
+                    label: I18n.t("Utiliser le DNS de ce réseau")
+                    Toggle {
+                        checked: net.modelData.dns
+                        onToggled: root.zerotier(["zerotier-cli", "set", net.modelData.id, "allowDNS=" + (checked ? 0 : 1)])
+                    }
+                }
+                CcRow {
+                    icon: "󰩠"
+                    label: I18n.t("Faire passer tout le trafic par ce réseau")
+                    Toggle {
+                        checked: net.modelData.all
+                        onToggled: root.zerotier(["zerotier-cli", "set", net.modelData.id, "allowDefault=" + (checked ? 0 : 1)])
+                    }
+                }
+            }
+        }
+        CcRow {
+            visible: root.zeroOn
+            icon: "󰐕"
+            label: I18n.t("Rejoindre un réseau")
+            separator: false
+            Row {
+                spacing: 8
+                CcField { id: zeroId; width: 220; placeholder: I18n.t("Identifiant du réseau"); onAccepted: root.joinZero() }
+                CcButton { anchors.verticalCenter: parent.verticalCenter; primary: true; text: I18n.t("Rejoindre"); onClicked: root.joinZero() }
+            }
         }
     }
 }
