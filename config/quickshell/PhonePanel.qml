@@ -5,7 +5,6 @@ Column {
     id: root
     spacing: 8
 
-    readonly property var media: Phone.media
     readonly property string tab: Phone.tab
     readonly property bool home: tab === "home"
     readonly property var status: Phone.topics.status ?? null
@@ -33,6 +32,15 @@ Column {
     }
 
     PhoneCall { width: parent.width; visible: Phone.calls.length > 0 }
+
+    Repeater {
+        model: root.home ? Phone.players : []
+        PhonePlayer {
+            required property var modelData
+            width: root.width
+            player: modelData
+        }
+    }
 
     // The other tabs. A kept height: the card must not jump with every message.
     Loader {
@@ -216,58 +224,5 @@ Column {
         color: Theme.bad
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 1
-    }
-
-    // ---- Media player of the phone ----
-    Rectangle {
-        visible: root.home && Phone.connected && (root.media?.title ?? "") !== ""
-        width: parent.width
-        height: player.implicitHeight + 24
-        radius: Theme.radius
-        color: Theme.surface
-
-        Column {
-            id: player
-            x: 14
-            y: 12
-            width: parent.width - 28
-            spacing: 4
-
-            Text {
-                width: parent.width
-                elide: Text.ElideRight
-                text: root.media?.title ?? ""
-                color: Theme.fg
-                font.family: Theme.font
-                font.pixelSize: Theme.fontSize + 1
-                font.weight: Font.DemiBold
-            }
-            Text {
-                width: parent.width
-                visible: text !== ""
-                elide: Text.ElideRight
-                text: root.media?.artist ?? ""
-                color: Theme.fgDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontSize - 1
-            }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 8
-
-                Repeater {
-                    model: [
-                        { icon: "󰒮", command: "media.previous" },
-                        { icon: root.media?.playing ? "󰏤" : "󰐊", command: root.media?.playing ? "media.pause" : "media.play" },
-                        { icon: "󰒭", command: "media.next" }
-                    ]
-                    delegate: BarItem {
-                        required property var modelData
-                        icon: modelData.icon
-                        onClicked: Phone.run(modelData.command)
-                    }
-                }
-            }
-        }
     }
 }

@@ -16,6 +16,7 @@ use crate::banners::{self, Banners};
 use crate::clipboard::{self, Clipboard, Content};
 use crate::files::{self, Lines};
 use crate::hub::Hub;
+use crate::players;
 use crate::link::{Event, Link, Message, trace, Why};
 use crate::proto;
 use crate::relay::{guid, hex};
@@ -233,12 +234,17 @@ impl Features {
 
     /// Acts on the phone's notifications.
     fn notify(&self, trigger: &'static str, set: Set) -> Outcome {
-        const ROUTE: &str = "/notifications";
+        let why = Why { trigger, scenario: "Notifications", by_user: false };
+        self.press("/notifications", asked("notifications", false, set), why)
+    }
+
+    /// Sends what a button does; the phone may do it without a word.
+    pub fn press(&self, route: &str, set: Set, why: Why) -> Outcome {
         self.link.reach()?;
-        let mut message = self.message(ROUTE, asked("notifications", false, set));
-        message.why = Some(Why { trigger, scenario: "Notifications" });
+        let mut message = self.message(route, set);
+        message.why = Some(why);
         match self.link.offer(message, REFUSAL)? {
-            Some(reply) => self.accepted(ROUTE, &reply).map(|_| ()),
+            Some(reply) => self.accepted(route, &reply).map(|_| ()),
             None => Ok(()),
         }
     }
@@ -550,6 +556,7 @@ impl Features {
                 1 | 3 => {
                     let item: Json = serde_json::from_str(item)?;
                     if let Some(key) = item["key"].as_str() {
+                        let item = players::completed(item.clone(), state.notifications.get(key));
                         let known = state.notifications.insert(key.to_owned(), item.clone()).is_some();
                         // 3 is one that was there already.
                         if *operation == 1 && banners::deserves(&item, known) {
@@ -601,9 +608,10 @@ impl Features {
         let tables = &state.tables;
         match content {
             "notifications" => {
-                let mut items: Vec<Json> = state.notifications.values().map(|item| notification(tables, item)).collect();
+                let mut items: Vec<Json> = state.notifications.values().filter(|item| !players::is_player(item)).map(|item| notification(tables, item)).collect();
                 items.sort_by_key(|item| std::cmp::Reverse(item["time"].as_i64()));
                 self.hub.set("notifications", json!(items));
+                self.hub.set("players", players::list(&state.notifications, &self.cache.join("covers")));
             }
             "messaging" => {
                 self.hub.set("conversations", conversations(tables));
@@ -666,7 +674,10 @@ impl Features {
                 }
             }
             "notifications.clear" => {
-                let keys: Vec<String> = self.state().notifications.keys().cloned().collect();
+                let state = self.state();
+                let keys: Vec<String> =
+                    state.notifications.iter().filter(|(_, item)| !players::is_player(item)).map(|(key, _)| key.clone()).collect();
+                drop(state);
                 let set = Set::default().with("operation", CLEAR).with("notificationKeysCount", keys.len() as i32).with("notificationKeys", keys);
                 self.notify("NotificationsClearAll", set)?;
             }
@@ -679,6 +690,10 @@ impl Features {
                     trigger = "NotificationsFeedInlineReply";
                 }
                 self.notify(trigger, set)?;
+            }
+            "player.play" | "player.pause" | "player.next" | "player.previous" => {
+                let command = name.strip_prefix("player.").unwrap_or_default();
+                self.play(command, value.as_str().ok_or("the player is missing")?)?;
             }
             "messages.open" => {
                 self.state().open = value.as_i64();

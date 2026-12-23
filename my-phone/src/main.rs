@@ -21,6 +21,7 @@ mod identity;
 mod keyring;
 mod link;
 mod pipe;
+mod players;
 mod proto;
 mod relay;
 mod rfcomm;

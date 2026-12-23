@@ -45,6 +45,7 @@ pub struct Message {
 pub struct Why {
     pub trigger: &'static str,
     pub scenario: &'static str,
+    pub by_user: bool,
 }
 
 impl Message {
@@ -433,7 +434,7 @@ impl Link {
             vec![
                 ("ypTriggerId", why.trigger),
                 ("ypScenarioId", why.scenario),
-                ("isuserinitiated", "False"),
+                ("isuserinitiated", if why.by_user { "True" } else { "False" }),
                 ("isForeground", "True"),
             ]
         });

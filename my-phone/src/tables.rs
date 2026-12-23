@@ -95,7 +95,7 @@ fn cell(item: &Item, index: usize, rows: usize) -> Option<Json> {
     }
 }
 
-fn save_image(path: &Path, bytes: &[u8]) -> Outcome {
+pub fn save_image(path: &Path, bytes: &[u8]) -> Outcome {
     let dir = path.parent().ok_or("an image has no folder")?;
     std::fs::create_dir_all(dir)?;
     std::fs::write(path, bytes)?;

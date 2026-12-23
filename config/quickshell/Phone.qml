@@ -11,7 +11,12 @@ Singleton {
     readonly property bool online: socket.connected
     readonly property var phone: topics.phone ?? null
     readonly property bool connected: phone?.connected ?? false
-    readonly property var media: topics.media ?? null
+    // What plays on the phone. Bluetooth tells of one player, when the phone's own list is not there.
+    readonly property var players: {
+        const known = topics.players ?? [], media = topics.media;
+        if (known.length > 0) return known;
+        return connected && media?.title ? [{ key: "", title: media.title, artist: media.artist, playing: media.playing }] : [];
+    }
     readonly property var battery: topics.battery ?? null
     readonly property string hotspot: topics.hotspot?.state ?? "off"      // off, asking, joining, on
     readonly property bool hotspotBusy: hotspot === "asking" || hotspot === "joining"
