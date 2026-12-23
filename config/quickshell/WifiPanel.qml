@@ -110,9 +110,9 @@ Column {
                 if (msg.includes("AUTH_FAIL") || msg.toLowerCase().includes("secrets")
                     || msg.toLowerCase().includes("password") || msg.toLowerCase().includes("authentication")
                     || msg.toLowerCase().includes("802-1x") || msg.toLowerCase().includes("supplicant"))
-                    root.error = I18n.t("Mot de passe incorrect");
+                    root.error = I18n.t("ERR_PWD_WRONG");
                 else
-                    root.error = I18n.t("Échec de la connexion");
+                    root.error = I18n.t("ERR_CONNECTION");
             }
         }
     }
@@ -301,7 +301,7 @@ Column {
         onDone: (out, code) => {
             root.bandBusy = "";
             if (code !== 0)
-                root.error = I18n.t("Échec du changement de bande");
+                root.error = I18n.t("ERR_WIFI_BAND");
             root.refreshProfiles();
             root.refreshWifiTypes();
             root.refreshIps();
@@ -323,11 +323,11 @@ Column {
 
     function networkSubtitle(n): string {
         let base = n.connected
-            ? I18n.t("Connecté") + (root.ipsFor(root.wifiDev?.name ?? "") !== ""
+            ? I18n.t("CONNECTED") + (root.ipsFor(root.wifiDev?.name ?? "") !== ""
                 ? " · " + root.ipsFor(root.wifiDev?.name ?? "") : "")
-            : n.known ? I18n.t("Enregistré")
+            : n.known ? I18n.t("SAVED")
             : root.enterprise(n) ? "802.1X"
-            : root.secured(n) ? I18n.t("Sécurisé") : I18n.t("Ouvert");
+            : root.secured(n) ? I18n.t("SECURED") : I18n.t("OPEN");
         const t = root.wifiTypeFor(n.name);
         return base + (t !== "" ? " · " + t : "");
     }
@@ -344,7 +344,7 @@ Column {
         target: root.pending
         ignoreUnknownSignals: true
         function onConnectionFailed(reason) {
-            root.error = reason === ConnectionFailReason.NoSecrets ? I18n.t("Mot de passe incorrect") : I18n.t("Échec de la connexion");
+            root.error = reason === ConnectionFailReason.NoSecrets ? I18n.t("ERR_PWD_WRONG") : I18n.t("ERR_CONNECTION");
         }
         function onConnectedChanged() {
             if (root.pending?.connected) { root.pending = null; root.error = ""; }
@@ -365,7 +365,7 @@ Column {
 
     PanelHeader {
         icon: "󰤨"
-        title: I18n.t("Wi-Fi")
+        title: I18n.t("WIFI")
         controlPage: "reseau"
         embedded: root.embedded
         hasToggle: true
@@ -376,10 +376,10 @@ Column {
     PanelRow {
         visible: Phone.linked || Phone.connected || Phone.hotspot !== "off"
         icon: "󰤨"
-        title: I18n.t("Partage Wi-Fi du téléphone")
+        title: I18n.t("HOTSPOT_WIFI_PHONE")
         subtitle: Phone.hotspot === "on"
-            ? I18n.t("Connecté · cliquer pour déconnecter")
-            : I18n.t("Cliquer pour activer le partage sur le téléphone")
+            ? I18n.t("CONNECTED_CLICK_TO_DISCONNECT")
+            : I18n.t("HOTSPOT_CLICK_TO_ENABLE")
         active: Phone.hotspot === "on"
         busy: Phone.hotspotBusy
         onClicked: Phone.toggleHotspot()
@@ -388,8 +388,8 @@ Column {
     PanelRow {
         visible: root.wired !== null
         icon: "󰈀"
-        title: I18n.t("Ethernet")
-        subtitle: I18n.t("Connecté")
+        title: I18n.t("ETHERNET")
+        subtitle: I18n.t("CONNECTED")
             + (root.ipsFor(root.wired?.name ?? "") !== "" ? " · " + root.ipsFor(root.wired?.name ?? "") : "")
         active: true
         cursorShape: Qt.ArrowCursor
@@ -421,7 +421,7 @@ Column {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: psk.text === ""
-                text: I18n.t("Mot de passe puis Entrée")
+                text: I18n.t("PWD_THEN_ENTER")
                 color: Theme.fgDim
                 font: psk.font
             }
@@ -462,7 +462,7 @@ Column {
                     id: cancel
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Annuler")
+                    text: I18n.t("CANCEL")
                     color: cancelArea.containsMouse ? Theme.fg : Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 2
@@ -480,7 +480,7 @@ Column {
             CcField {
                 id: entId
                 width: parent.width
-                placeholder: I18n.t("Nom d'utilisateur")
+                placeholder: I18n.t("USERNAME")
                 onAccepted: entPass.input.forceActiveFocus()
             }
             CcField {
@@ -488,7 +488,7 @@ Column {
                 width: parent.width
                 password: true
                 revealable: true
-                placeholder: I18n.t("Mot de passe")
+                placeholder: I18n.t("PWD")
                 onAccepted: root.connectEnterprise(root.pending)
             }
             Rectangle {
@@ -500,7 +500,7 @@ Column {
 
                 Text {
                     anchors.centerIn: parent
-                    text: root.entBusy ? I18n.t("Connexion…") : I18n.t("Se connecter")
+                    text: root.entBusy ? I18n.t("CONNECTING") : I18n.t("SIGN_IN")
                     color: Theme.accentInk
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize
@@ -531,7 +531,7 @@ Column {
         horizontalAlignment: Text.AlignHCenter
         topPadding: 10
         bottomPadding: 10
-        text: root.wifiDev === null ? I18n.t("Aucune carte Wi-Fi") : I18n.t("Wi-Fi désactivé")
+        text: root.wifiDev === null ? I18n.t("ERR_NO_WIFI_CARD") : I18n.t("WIFI_DISABLED")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -542,7 +542,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 10
-        text: I18n.t("Recherche des réseaux…")
+        text: I18n.t("SCANNING_NETS")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -595,9 +595,9 @@ Column {
                 removable: entry.modelData.known
                 onRemoveRequested: {
                     const net = entry.modelData;
-                    ShellState.askConfirm(I18n.t("Oublier ce réseau ?"),
-                        I18n.t("« %1 » et son mot de passe seront supprimés de ce PC.", [net.name]),
-                        I18n.t("Oublier"), () => {
+                    ShellState.askConfirm(I18n.t("WIFI_FORGET_ASK"),
+                        I18n.t("WIFI_FORGET_X_HINT", [net.name]),
+                        I18n.t("FORGET"), () => {
                             if (root.pending === net) root.pending = null;
                             net.forget();
                         });
@@ -614,7 +614,7 @@ Column {
                 leftPadding: 4
 
                 BandChip {
-                    label: I18n.t("Auto")
+                    label: I18n.t("AUTO")
                     selected: root.lockedBssid(entry.modelData.name) === ""
                     onClicked: root.selectBand(entry.modelData.name, "")
                 }
@@ -645,7 +645,7 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         topPadding: 4
-        text: I18n.t("Clic : connecter / déconnecter")
+        text: I18n.t("CLICK_CONNECT_DISCONNECT")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 3

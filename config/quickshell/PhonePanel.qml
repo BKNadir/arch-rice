@@ -76,7 +76,7 @@ Column {
         wrapMode: Text.Wrap
         topPadding: 10
         bottomPadding: 10
-        text: Phone.online ? I18n.t("Aucun téléphone appairé") : I18n.t("Le service My Phone ne répond pas")
+        text: Phone.online ? I18n.t("PHONE_NONE_PAIRED") : I18n.t("ERR_PHONE_SERVICE_DOWN")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -85,8 +85,8 @@ Column {
     PanelRow {
         visible: root.home && Phone.unlinked
         icon: "󰐲"
-        title: I18n.t("Lier un téléphone")
-        subtitle: I18n.t("Dans les réglages : compte Microsoft et code QR")
+        title: I18n.t("PHONE_LINK")
+        subtitle: I18n.t("PHONE_LINK_HINT")
         onClicked: ShellState.openControl("telephone")
     }
 
@@ -94,8 +94,8 @@ Column {
         visible: root.home && Phone.phone !== null
         icon: "󰄜"
         title: Phone.phone?.name ?? ""
-        subtitle: Phone.connected ? I18n.t("Connecté") + (Phone.battery !== null ? " · " + Phone.battery + "%" : "")
-                                  : I18n.t("Hors ligne · cliquer pour connecter")
+        subtitle: Phone.connected ? I18n.t("CONNECTED") + (Phone.battery !== null ? " · " + Phone.battery + "%" : "")
+                                  : I18n.t("OFFLINE_CLICK_TO_CONNECT")
         trailing: Phone.connected ? "󰄬" : ""
         active: Phone.connected
         onClicked: if (!Phone.connected) Phone.run("phone.connect")
@@ -104,9 +104,9 @@ Column {
     PanelRow {
         visible: root.home && Phone.phone !== null
         icon: "󰀃"
-        title: I18n.t("Partage de connexion")
-        subtitle: Phone.hotspot === "on" ? I18n.t("Connecté · cliquer pour déconnecter")
-                                         : I18n.t("Cliquer pour activer le partage sur le téléphone")
+        title: I18n.t("HOTSPOT")
+        subtitle: Phone.hotspot === "on" ? I18n.t("CONNECTED_CLICK_TO_DISCONNECT")
+                                         : I18n.t("HOTSPOT_CLICK_TO_ENABLE")
         active: Phone.hotspot === "on"
         busy: Phone.hotspotBusy
         onClicked: Phone.toggleHotspot()
@@ -115,11 +115,11 @@ Column {
     PanelRow {
         visible: root.home && Phone.linked
         icon: "󰄶"
-        title: I18n.t("Écran du téléphone")
-        subtitle: Phone.screen.state === "accept" ? I18n.t("Déverrouillez le téléphone et acceptez le partage")
-                : Phone.screen.state === "open" ? I18n.t("Ouvert · cliquer pour fermer")
+        title: I18n.t("PHONE_SCREEN")
+        subtitle: Phone.screen.state === "accept" ? I18n.t("PHONE_SCREEN_ACCEPT_HINT")
+                : Phone.screen.state === "open" ? I18n.t("OPEN_CLICK_TO_CLOSE")
                 : Phone.screen.state === "failed" ? Phone.explain(Phone.screen.error ?? "")
-                : I18n.t("L'afficher et le contrôler ici")
+                : I18n.t("PHONE_SCREEN_HINT")
         active: Phone.screen.state === "open" || Phone.screen.state === "accept"
         busy: Phone.screen.state === "connecting"
         onClicked: Phone.screen.state === "open" || Phone.screenBusy ? Phone.run("screen.close") : Phone.openScreen("")
@@ -128,15 +128,15 @@ Column {
     PanelRow {
         visible: root.home && Phone.linked
         icon: "󰈔"
-        title: Phone.sending ? (Phone.transfer.sending ? I18n.t("Envoi vers le téléphone") : I18n.t("Réception du téléphone"))
-                             : I18n.t("Envoyer des fichiers")
+        title: Phone.sending ? (Phone.transfer.sending ? I18n.t("FILES_SENDING") : I18n.t("FILES_RECEIVING"))
+                             : I18n.t("FILES_SEND")
         subtitle: {
             const t = Phone.transfer;
-            if (t?.state === "running" && Phone.screen.state === "accept") return I18n.t("Déverrouillez le téléphone et acceptez le partage");
-            if (t?.state === "running") return Math.round(100 * (t.done ?? 0) / Math.max(1, t.total ?? 1)) + "% · " + I18n.t("cliquer pour annuler");
+            if (t?.state === "running" && Phone.screen.state === "accept") return I18n.t("PHONE_SCREEN_ACCEPT_HINT");
+            if (t?.state === "running") return Math.round(100 * (t.done ?? 0) / Math.max(1, t.total ?? 1)) + "% · " + I18n.t("CLICK_TO_CANCEL_LOWER");
             if (t?.state === "failed") return Phone.explain(t.error ?? "");
-            if (t?.state === "done") return t.sending ? I18n.t("Envoyé") : I18n.t("Reçu dans ~/myphone");
-            return I18n.t("Choisir des fichiers sur ce PC");
+            if (t?.state === "done") return t.sending ? I18n.t("FILES_SENT") : I18n.t("FILES_RECEIVED_IN_MYPHONE");
+            return I18n.t("FILES_CHOOSE_ON_PC");
         }
         active: Phone.sending
         onClicked: Phone.sending ? Phone.run("files.cancel") : Phone.pickFiles()
@@ -145,8 +145,8 @@ Column {
     PanelRow {
         visible: root.home && Phone.linked
         icon: "󰂞"
-        title: I18n.t("Faire sonner le téléphone")
-        subtitle: Phone.ringing ? I18n.t("Il sonne · cliquer pour arrêter") : I18n.t("Pour le retrouver")
+        title: I18n.t("PHONE_RING")
+        subtitle: Phone.ringing ? I18n.t("PHONE_RINGING_CLICK_TO_STOP") : I18n.t("PHONE_RING_HINT")
         active: Phone.ringing
         onClicked: Phone.toggleRinging()
     }
@@ -155,8 +155,8 @@ Column {
         // 1 is off, 2 and more are on (all, alarms only, priority only); below is unknown.
         visible: root.home && Phone.linked && (root.status?.doNotDisturb ?? 0) >= 1
         icon: "󰍶"
-        title: I18n.t("Ne pas déranger (téléphone)")
-        subtitle: active ? I18n.t("Activé") : I18n.t("Désactivé")
+        title: I18n.t("PHONE_DND")
+        subtitle: active ? I18n.t("ENABLED") : I18n.t("DISABLED")
         active: (root.status?.doNotDisturb ?? 0) > 1
         onClicked: Phone.run("status.doNotDisturb", active ? 1 : 2)
     }
@@ -166,8 +166,8 @@ Column {
         readonly property int mode: root.status?.ringer ?? -1
         visible: root.home && Phone.linked && mode >= 0
         icon: ["󰖁", "󰕃", "󰕾"][mode] ?? ""
-        title: I18n.t("Sonnerie du téléphone")
-        subtitle: [I18n.t("Silencieux"), I18n.t("Vibreur"), I18n.t("Sonnerie")][mode] ?? ""
+        title: I18n.t("PHONE_RINGER")
+        subtitle: [I18n.t("RINGER_SILENT"), I18n.t("RINGER_VIBRATE"), I18n.t("RINGER_RING")][mode] ?? ""
         active: mode === 2
         onClicked: Phone.run("status.ringer", mode === 2 ? 1 : mode === 1 ? 0 : 2)
     }
@@ -175,8 +175,8 @@ Column {
     PanelRow {
         visible: root.home && Phone.online
         icon: "󰅍"
-        title: I18n.t("Presse-papiers partagé")
-        subtitle: Phone.settings.clipboard ? I18n.t("Activé") : I18n.t("Désactivé")
+        title: I18n.t("CLIPBOARD_SHARED")
+        subtitle: Phone.settings.clipboard ? I18n.t("ENABLED") : I18n.t("DISABLED")
         active: Phone.settings.clipboard ?? false
         onClicked: Phone.run("settings.set", { name: "clipboard", on: !Phone.settings.clipboard })
     }
@@ -184,8 +184,8 @@ Column {
     PanelRow {
         visible: root.home && Phone.online
         icon: "󰍡"
-        title: I18n.t("Notifications du téléphone sur ce PC")
-        subtitle: Phone.settings.banners ? I18n.t("Activé") : I18n.t("Désactivé")
+        title: I18n.t("PHONE_NOTIFS_ON_PC")
+        subtitle: Phone.settings.banners ? I18n.t("ENABLED") : I18n.t("DISABLED")
         active: Phone.settings.banners ?? false
         onClicked: Phone.run("settings.set", { name: "banners", on: !Phone.settings.banners })
     }
@@ -196,7 +196,7 @@ Column {
         leftPadding: 12
         rightPadding: 12
         wrapMode: Text.Wrap
-        text: I18n.t("Messages, photos et notifications : en attente du téléphone…")
+        text: I18n.t("PHONE_CONTENT_WAITING")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 2
@@ -211,8 +211,8 @@ Column {
         text: [
             root.status?.batteryPercent !== undefined ? (root.status.charging ? "󰂄 " : "󰁹 ") + root.status.batteryPercent + "%" : "",
             root.status?.operator ? "󰢾 " + root.status.operator + " " + root.status.signal + "/" + root.status.signalMax : "",
-            root.status?.wifi ? "󰖩 " + I18n.t("Wi-Fi") : "",
-            root.status?.airplane ? "󰀝 " + I18n.t("Mode avion") : ""
+            root.status?.wifi ? "󰖩 " + I18n.t("WIFI") : "",
+            root.status?.airplane ? "󰀝 " + I18n.t("AIRPLANE_MODE") : ""
         ].filter(part => part !== "").join("   ")
         color: Theme.fgDim
         font.family: Theme.iconFont

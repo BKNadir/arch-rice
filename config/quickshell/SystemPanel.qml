@@ -18,16 +18,16 @@ Column {
         if (!seconds || seconds <= 0) return "";
         const h = Math.floor(seconds / 3600);
         const m = Math.round((seconds % 3600) / 60);
-        return h > 0 ? I18n.t("%1 h %2", [h, (m < 10 ? "0" : "") + m]) : I18n.t("%1 min", [m]);
+        return h > 0 ? I18n.t("X_H_Y", [h, (m < 10 ? "0" : "") + m]) : I18n.t("X_MIN", [m]);
     }
 
     readonly property string batState: {
         if (!bat) return "";
         switch (bat.state) {
-        case UPowerDeviceState.Charging: return I18n.t("En charge") + (duration(bat.timeToFull) ? " · " + I18n.t("plein dans %1", [duration(bat.timeToFull)]) : "");
-        case UPowerDeviceState.FullyCharged: return I18n.t("Chargée");
-        case UPowerDeviceState.Discharging: return I18n.t("Sur batterie") + (duration(bat.timeToEmpty) ? " · " + I18n.t("%1 restantes", [duration(bat.timeToEmpty)]) : "");
-        default: return I18n.t("Branchée");
+        case UPowerDeviceState.Charging: return I18n.t("CHARGING") + (duration(bat.timeToFull) ? " · " + I18n.t("BATTERY_FULL_IN_X", [duration(bat.timeToFull)]) : "");
+        case UPowerDeviceState.FullyCharged: return I18n.t("BATTERY_FULL");
+        case UPowerDeviceState.Discharging: return I18n.t("ON_BATTERY") + (duration(bat.timeToEmpty) ? " · " + I18n.t("X_REMAINING", [duration(bat.timeToEmpty)]) : "");
+        default: return I18n.t("PLUGGED_IN_AC");
         }
     }
 
@@ -52,7 +52,7 @@ Column {
         Quickshell.execDetached(["brightnessctl", "-q", "s", Math.round(brightness * 100) + "%"]);
     }
 
-    PanelHeader { icon: "󰒓"; title: I18n.t("Système"); controlPage: "systeme" }
+    PanelHeader { icon: "󰒓"; title: I18n.t("SYSTEM"); controlPage: "systeme" }
 
     // Luminosité
     Row {
@@ -89,7 +89,7 @@ Column {
         visible: root.bat?.isLaptopBattery ?? false
         cursorShape: Qt.ArrowCursor
         icon: root.bat?.state === UPowerDeviceState.Charging ? "󰂄" : "󰁹"
-        title: I18n.t("Batterie · ") + Math.round(root.pct) + "%"
+        title: I18n.t("BATTERY_PREFIX") + Math.round(root.pct) + "%"
         subtitle: root.batState
     }
 
@@ -110,7 +110,7 @@ Column {
             anchors.left: parent.left
             anchors.leftMargin: 36
             anchors.verticalCenter: parent.verticalCenter
-            text: I18n.t("Ne pas déranger")
+            text: I18n.t("DND")
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
@@ -129,9 +129,9 @@ Column {
         width: root.width
         readonly property var profiles: [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
         options: [
-            { icon: "󰌪", label: I18n.t("Économie") },
-            { icon: "󰾅", label: I18n.t("Équilibré") },
-            { icon: "󰓅", label: I18n.t("Performance") }
+            { icon: "󰌪", label: I18n.t("POWER_SAVER") },
+            { icon: "󰾅", label: I18n.t("BALANCED") },
+            { icon: "󰓅", label: I18n.t("PERFORMANCE") }
         ]
         currentIndex: Math.max(0, profiles.indexOf(PowerProfiles.profile))
         onSelected: i => PowerProfiles.profile = profiles[i]
@@ -144,10 +144,10 @@ Column {
 
         Repeater {
             model: [
-                { icon: "󰌾", tip: I18n.t("Verrouiller"), run: () => ShellState.lock() },
-                { icon: "󰒓", tip: I18n.t("Réglages"), run: () => ShellState.togglePanel("settings") },
-                { icon: "󰌌", tip: I18n.t("Raccourcis"), run: () => ShellState.toggleHelp() },
-                { icon: "⏻", tip: I18n.t("Alimentation"), run: () => ShellState.togglePower() }
+                { icon: "󰌾", tip: I18n.t("LOCK"), run: () => ShellState.lock() },
+                { icon: "󰒓", tip: I18n.t("SETTINGS"), run: () => ShellState.togglePanel("settings") },
+                { icon: "󰌌", tip: I18n.t("SHORTCUTS"), run: () => ShellState.toggleHelp() },
+                { icon: "⏻", tip: I18n.t("POWER_SUPPLY"), run: () => ShellState.togglePower() }
             ]
             delegate: MouseArea {
                 id: b

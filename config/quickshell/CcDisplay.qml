@@ -38,9 +38,9 @@ Column {
         s.displayMode = mode;
         s.displayScale = scale;
         revert.restart();
-        ShellState.askConfirm(I18n.t("Conserver cet affichage ?"),
-            I18n.t("Sans réponse, l'ancien affichage revient dans 15 secondes."),
-            I18n.t("Conserver"), () => { revert.stop(); root.previous = null; }, () => root.undo());
+        ShellState.askConfirm(I18n.t("KEEP_DISPLAY_ASK"),
+            I18n.t("DISPLAY_REVERT_HINT"),
+            I18n.t("KEEP"), () => { revert.stop(); root.previous = null; }, () => root.undo());
     }
     function undo(): void {
         revert.stop();
@@ -54,10 +54,10 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Luminosité")
+        title: I18n.t("BRIGHTNESS")
         CcRow {
             icon: "󰃠"
-            label: I18n.t("Luminosité de l'écran")
+            label: I18n.t("SCREEN_BRIGHTNESS")
             separator: false
             Slider {
                 width: 300
@@ -73,20 +73,20 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Écran intégré")
-        hint: root.internal ? I18n.t("%1 — définition maximale %2", [root.internal.description || root.internal.name, (root.internal.availableModes ?? [""])[0].replace(/@.*/, "")]) : ""
+        title: I18n.t("SCREEN_BUILT_IN")
+        hint: root.internal ? I18n.t("X_MAX_RESOLUTION_Y", [root.internal.description || root.internal.name, (root.internal.availableModes ?? [""])[0].replace(/@.*/, "")]) : ""
         CcRow {
             icon: "󰍹"
-            label: I18n.t("Résolution")
+            label: I18n.t("RESOLUTION")
             value: root.s.displayMode
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Résolution"), root.modes.map(m => ({ value: m, label: m.replace("x", " × ") })),
+            onClicked: ShellState.askPick(I18n.t("RESOLUTION"), root.modes.map(m => ({ value: m, label: m.replace("x", " × ") })),
                                           root.s.displayMode, m => root.applyDisplay(m, root.s.displayScale))
         }
         CcRow {
             icon: "󰁌"
-            label: I18n.t("Mise à l'échelle")
-            hint: I18n.t("Agrandit le texte et l'interface sur les écrans à haute définition.")
+            label: I18n.t("SCALING")
+            hint: I18n.t("SCALE_HINT")
             Segmented {
                 width: 340
                 options: [1, 1.25, 1.5, 1.75, 2].map(x => ({ icon: "", label: Math.round(x * 100) + "%" }))
@@ -96,8 +96,8 @@ Column {
         }
         CcRow {
             icon: "󰑵"
-            label: I18n.t("Orientation")
-            value: [I18n.t("Normale"), I18n.t("Portrait"), I18n.t("Retournée"), I18n.t("Portrait inversé")][Tablet.transform] ?? ""
+            label: I18n.t("ORIENTATION")
+            value: [I18n.t("NORMAL"), I18n.t("PORTRAIT"), I18n.t("FLIPPED"), I18n.t("PORTRAIT_FLIPPED")][Tablet.transform] ?? ""
             clickable: Tablet.supported
             separator: false
             onClicked: ShellState.controlPage = "tablette"
@@ -106,12 +106,12 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Éclairage nocturne")
-        hint: root.sunsetInstalled ? I18n.t("Réduit la lumière bleue le soir pour reposer les yeux.")
-                                   : I18n.t("Nécessite hyprsunset (paquet officiel).")
+        title: I18n.t("NIGHT_LIGHT")
+        hint: root.sunsetInstalled ? I18n.t("NIGHT_LIGHT_HINT")
+                                   : I18n.t("REQUIRES_HYPRSUNSET")
         CcRow {
             icon: "󰖔"
-            label: I18n.t("Filtre chaud")
+            label: I18n.t("WARM_FILTER")
             Toggle {
                 visible: root.sunsetInstalled
                 checked: root.s.nightLight
@@ -119,13 +119,13 @@ Column {
             }
             CcButton {
                 visible: !root.sunsetInstalled
-                text: I18n.t("Installer")
-                onClicked: Terminal.run(I18n.t("Filtre chaud"), "sudo pacman -S --needed hyprsunset")
+                text: I18n.t("INSTALL")
+                onClicked: Terminal.run(I18n.t("WARM_FILTER"), "sudo pacman -S --needed hyprsunset")
             }
         }
         CcRow {
             icon: "󰔏"
-            label: I18n.t("Intensité")
+            label: I18n.t("INTENSITY")
             value: root.s.nightTemp + " K"
             separator: false
             Slider {
@@ -139,7 +139,7 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Écrans branchés")
+        title: I18n.t("SCREENS_CONNECTED")
         Repeater {
             model: root.monitors
             CcRow {
@@ -148,7 +148,7 @@ Column {
                 icon: modelData.name.startsWith("eDP") ? "󰌢" : "󰍹"
                 label: (modelData.make + " " + modelData.model).trim() || modelData.name
                 hint: modelData.name + " · " + modelData.width + " × " + modelData.height + " · "
-                      + Math.round(modelData.refreshRate) + " Hz · " + I18n.t("échelle") + " " + modelData.scale
+                      + Math.round(modelData.refreshRate) + " Hz · " + I18n.t("SCALE_LOWER") + " " + modelData.scale
                 separator: index < root.monitors.length - 1
             }
         }

@@ -28,27 +28,27 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Applications")
-        hint: I18n.t("Appliqué aux applications GTK et Qt (Fichiers, Firefox, VLC…). Certaines applications doivent être relancées.")
+        title: I18n.t("APPS")
+        hint: I18n.t("THEME_GTK_QT_HINT")
         CcRow {
             icon: "󰀻"
-            label: I18n.t("Thème d'icônes")
+            label: I18n.t("ICON_THEME")
             value: root.s.iconTheme
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Thème d'icônes"),
+            onClicked: ShellState.askPick(I18n.t("ICON_THEME"),
                 root.iconThemes.map(t => ({ value: t, label: t })), root.s.iconTheme, v => root.s.iconTheme = v)
         }
         CcRow {
             icon: "󰇀"
-            label: I18n.t("Thème du curseur")
+            label: I18n.t("CURSOR_THEME")
             value: root.s.cursorTheme
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Thème du curseur"),
+            onClicked: ShellState.askPick(I18n.t("CURSOR_THEME"),
                 root.cursorThemes.map(t => ({ value: t, label: t })), root.s.cursorTheme, v => root.s.cursorTheme = v)
         }
         CcRow {
             icon: "󰆿"
-            label: I18n.t("Taille du curseur")
+            label: I18n.t("CURSOR_SIZE")
             separator: false
             Segmented {
                 width: 260
@@ -61,9 +61,9 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Polices")
-        CcRow { icon: "󰛖"; label: I18n.t("Interface"); value: Theme.font }
-        CcRow { icon: "󰯂"; label: I18n.t("Icônes de l'interface"); value: Theme.iconFont }
-        CcRow { icon: "󰆍"; label: I18n.t("Terminal"); value: "JetBrainsMono Nerd Font"; separator: false }
+        title: I18n.t("FONTS")
+        CcRow { icon: "󰛖"; label: I18n.t("UI"); value: Theme.font }
+        CcRow { icon: "󰯂"; label: I18n.t("UI_ICONS"); value: Theme.iconFont }
+        CcRow { icon: "󰆍"; label: I18n.t("TERMINAL"); value: "JetBrainsMono Nerd Font"; separator: false }
     }
 }

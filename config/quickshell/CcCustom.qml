@@ -85,24 +85,24 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Scripts custom (Lua)")
-        hint: I18n.t("Un fichier = une feature, dans %1. Activer ou désactiver un script recharge Hyprland. Les actions déclarées avec qs_bind apparaissent aussi dans Raccourcis.", [root.dir])
+        title: I18n.t("CUSTOM_SCRIPTS")
+        hint: I18n.t("CUSTOM_SCRIPTS_HINT_X", [root.dir])
 
         CcRow {
             icon: "󰉋"
-            label: I18n.t("Dossier des scripts custom")
+            label: I18n.t("CUSTOM_SCRIPTS_FOLDER")
             hint: root.dir
             separator: true
             Row {
                 spacing: 8
                 CcButton {
                     icon: "󰉏"
-                    text: I18n.t("Ouvrir")
+                    text: I18n.t("OPEN_BTN")
                     onClicked: Quickshell.execDetached(["xdg-open", root.dir])
                 }
                 CcButton {
                     icon: "󰑓"
-                    text: I18n.t("Recharger Hyprland")
+                    text: I18n.t("RELOAD_HYPRLAND")
                     onClicked: root.applyChange()
                 }
             }
@@ -110,8 +110,8 @@ Column {
 
         CcRow {
             icon: "󰐕"
-            label: I18n.t("Nouveau script Lua")
-            hint: I18n.t("Crée un fichier vide dans le dossier custom et l'ouvre dans l'éditeur")
+            label: I18n.t("CUSTOM_NEW_SCRIPT")
+            hint: I18n.t("CUSTOM_NEW_SCRIPT_HINT")
             separator: root.scripts.length > 0
             Row {
                 spacing: 8
@@ -122,7 +122,7 @@ Column {
                     onAccepted: root.create()
                 }
                 CcButton {
-                    text: I18n.t("Créer")
+                    text: I18n.t("CREATE")
                     enabled: newName.text.trim() !== ""
                     onClicked: root.create()
                 }
@@ -138,13 +138,13 @@ Column {
                 icon: "󰆍"
                 label: I18n.t(row.modelData.name)
                 hint: (row.modelData.description !== "" ? I18n.t(row.modelData.description) + " · " : "") + row.modelData.file
-                value: row.modelData.enabled ? I18n.t("Actif") : I18n.t("Désactivé")
+                value: row.modelData.enabled ? I18n.t("ACTIVE") : I18n.t("DISABLED")
                 separator: index < root.scripts.length - 1
                 Row {
                     spacing: 8
                     CcButton {
                         icon: "󰏫"
-                        text: I18n.t("Modifier")
+                        text: I18n.t("EDIT")
                         onClicked: root.edit(row.modelData)
                     }
                     Toggle {
@@ -159,8 +159,8 @@ Column {
         CcRow {
             visible: root.loaded && root.scripts.length === 0
             icon: "󰅖"
-            label: I18n.t("Aucun script custom")
-            hint: I18n.t("Crée un fichier ci-dessus ou dépose un .lua dans le dossier custom.")
+            label: I18n.t("CUSTOM_NO_SCRIPT")
+            hint: I18n.t("CUSTOM_NO_SCRIPT_HINT")
             separator: false
         }
     }

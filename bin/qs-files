@@ -52,7 +52,7 @@ def cmd_list(arg, hidden):
     try:
         info = f.query_info("standard::type,standard::display-name,standard::icon", FLAGS, None)
         if info.get_file_type() != Gio.FileType.DIRECTORY:
-            return out({"ok": False, "error": "Ce n'est pas un dossier"})
+            return out({"ok": False, "error": "ERR_NOT_A_FOLDER"})
         enumerator = f.enumerate_children(ATTRS, FLAGS, None)
     except GLib.Error as e:
         return out({"ok": False, "error": e.message, "uri": f.get_uri()})
@@ -108,14 +108,14 @@ def cmd_list(arg, hidden):
 def cmd_places():
     places = []
     home = GLib.get_home_dir()
-    places.append({"id": "home", "label": "Accueil", "uri": Gio.File.new_for_path(home).get_uri()})
+    places.append({"id": "home", "label": "HOME", "uri": Gio.File.new_for_path(home).get_uri()})
     specials = [
-        ("desktop", "Bureau", GLib.UserDirectory.DIRECTORY_DESKTOP),
-        ("documents", "Documents", GLib.UserDirectory.DIRECTORY_DOCUMENTS),
-        ("download", "Téléchargements", GLib.UserDirectory.DIRECTORY_DOWNLOAD),
-        ("music", "Musique", GLib.UserDirectory.DIRECTORY_MUSIC),
-        ("pictures", "Images", GLib.UserDirectory.DIRECTORY_PICTURES),
-        ("videos", "Vidéos", GLib.UserDirectory.DIRECTORY_VIDEOS),
+        ("desktop", "DESKTOP", GLib.UserDirectory.DIRECTORY_DESKTOP),
+        ("documents", "DOCUMENTS", GLib.UserDirectory.DIRECTORY_DOCUMENTS),
+        ("download", "DOWNLOADS", GLib.UserDirectory.DIRECTORY_DOWNLOAD),
+        ("music", "MUSIC", GLib.UserDirectory.DIRECTORY_MUSIC),
+        ("pictures", "PICTURES", GLib.UserDirectory.DIRECTORY_PICTURES),
+        ("videos", "VIDEOS", GLib.UserDirectory.DIRECTORY_VIDEOS),
     ]
     for pid, label, kind in specials:
         try:
@@ -124,8 +124,8 @@ def cmd_places():
             p = None
         if p and os.path.isdir(p):
             places.append({"id": pid, "label": label, "uri": Gio.File.new_for_path(p).get_uri()})
-    places.append({"id": "root", "label": "Système", "uri": "file:///"})
-    places.append({"id": "trash", "label": "Corbeille", "uri": "trash:///"})
+    places.append({"id": "root", "label": "SYSTEM", "uri": "file:///"})
+    places.append({"id": "trash", "label": "TRASH", "uri": "trash:///"})
     mounts = []
     try:
         monitor = Gio.VolumeMonitor.get()
@@ -243,7 +243,7 @@ def copy_tree(src, dst, overwrite=False):
     info = src.query_info("standard::type", FLAGS, None)
     if info.get_file_type() == Gio.FileType.DIRECTORY:
         if dst.query_exists(None):
-            raise GLib.Error("Le dossier de destination existe déjà")
+            raise GLib.Error("ERR_FOLDER_EXISTS")
         dst.make_directory(None)
         en = src.enumerate_children("standard::name,standard::type", FLAGS, None)
         names = []
@@ -271,7 +271,7 @@ def transfer(dest_dir, sources, move):
     dest = to_file(dest_dir)
     try:
         if dest.query_info("standard::type", FLAGS, None).get_file_type() != Gio.FileType.DIRECTORY:
-            return out({"ok": False, "error": "La destination n'est pas un dossier"})
+            return out({"ok": False, "error": "ERR_DEST_NOT_A_FOLDER"})
     except GLib.Error as e:
         return out({"ok": False, "error": e.message})
     errors = []
@@ -298,7 +298,7 @@ def transfer(dest_dir, sources, move):
             errors.append(f"{src.get_basename()}: {e}")
     res = {"ok": len(errors) == 0, "done": done}
     if errors:
-        res["error"] = "; ".join(errors)
+        res["error"] = "; ".join(dict.fromkeys(errors))
     return out(res)
 
 
@@ -327,7 +327,7 @@ def main():
             name = args[1]
             f = parent.resolve_relative_path(name)
             if f.query_exists(None):
-                return out({"ok": False, "error": "Existe déjà"})
+                return out({"ok": False, "error": "ERR_EXISTS"})
             if cmd == "mkdir":
                 f.make_directory(None)
             else:
@@ -351,14 +351,14 @@ def main():
                         done += 1
                     except GLib.Error as e:
                         if cmd == "trash" and e.code == Gio.IOErrorEnum.NOT_SUPPORTED:
-                            errors.append("Corbeille non disponible sur cet emplacement")
+                            errors.append("ERR_NO_TRASH_HERE")
                         else:
                             errors.append(e.message)
                 except Exception as e:
                     errors.append(str(e))
             res = {"ok": len(errors) == 0, "done": done}
             if errors:
-                res["error"] = "; ".join(errors)
+                res["error"] = "; ".join(dict.fromkeys(errors))
             return out(res)
         if cmd in ("copy", "move"):
             return transfer(args[0], args[1:], cmd == "move")

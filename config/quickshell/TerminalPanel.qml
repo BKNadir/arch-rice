@@ -57,7 +57,7 @@ Item {
             Text {
                 width: parent.width
                 elide: Text.ElideRight
-                text: Terminal.title !== "" ? Terminal.title : I18n.t("Terminal intégré")
+                text: Terminal.title !== "" ? Terminal.title : I18n.t("TERMINAL_BUILT_IN")
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize
@@ -100,9 +100,9 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: Terminal.running || Terminal.finished
-                    text: Terminal.running ? I18n.t("En cours…")
-                        : Terminal.exitCode === 0 ? I18n.t("Terminé")
-                        : I18n.t("Code de sortie : %1", [Terminal.exitCode])
+                    text: Terminal.running ? I18n.t("RUNNING")
+                        : Terminal.exitCode === 0 ? I18n.t("DONE")
+                        : I18n.t("EXIT_CODE_X", [Terminal.exitCode])
                     color: Terminal.running ? Theme.fgDim : (Terminal.exitCode === 0 ? Theme.good : Theme.bad)
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 2
@@ -112,17 +112,17 @@ Item {
                 visible: Terminal.running
                 danger: true
                 icon: "󰓛"
-                text: I18n.t("Arrêter")
+                text: I18n.t("STOP")
                 onClicked: Terminal.stop()
             }
             CcButton {
                 enabled: !Terminal.running && Terminal.text !== ""
-                text: I18n.t("Effacer")
+                text: I18n.t("CLEAR")
                 onClicked: Terminal.clear()
             }
             CcButton {
                 enabled: !Terminal.running
-                text: I18n.t("Fermer")
+                text: I18n.t("CLOSE")
                 onClicked: Terminal.close()
             }
         }
@@ -159,7 +159,7 @@ Item {
         Text {
             anchors.top: parent.top
             visible: Terminal.text === ""
-            text: Terminal.running ? I18n.t("En cours…") : ""
+            text: Terminal.running ? I18n.t("RUNNING") : ""
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 1
@@ -191,7 +191,7 @@ Item {
         CcField {
             id: input
             anchors.fill: parent
-            placeholder: I18n.t("Saisir une réponse puis Entrée…")
+            placeholder: I18n.t("TERMINAL_REPLY_HINT")
             onAccepted: text => {
                 Terminal.send(text);
                 input.text = "";

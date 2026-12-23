@@ -13,15 +13,15 @@ Column {
     property var autostart: []     // [{ file, name, enabled }]
 
     readonly property var categories: [
-        { id: "web", icon: "󰖟", label: "Navigateur web" },
-        { id: "mail", icon: "󰇮", label: "Courriel" },
-        { id: "files", icon: "󰉋", label: "Dossiers" },
-        { id: "music", icon: "󰝚", label: "Musique" },
-        { id: "video", icon: "󰕧", label: "Vidéos" },
-        { id: "images", icon: "󰋩", label: "Images" },
-        { id: "pdf", icon: "󰈦", label: "Documents PDF" },
-        { id: "text", icon: "󰈙", label: "Fichiers texte" },
-        { id: "archive", icon: "󰗄", label: "Archives" }
+        { id: "web", icon: "󰖟", label: "APP_WEB" },
+        { id: "mail", icon: "󰇮", label: "APP_MAIL" },
+        { id: "files", icon: "󰉋", label: "APP_FOLDERS" },
+        { id: "music", icon: "󰝚", label: "MUSIC" },
+        { id: "video", icon: "󰕧", label: "VIDEOS" },
+        { id: "images", icon: "󰋩", label: "PICTURES" },
+        { id: "pdf", icon: "󰈦", label: "APP_PDF" },
+        { id: "text", icon: "󰈙", label: "APP_TEXT" },
+        { id: "archive", icon: "󰗄", label: "APP_ARCHIVES" }
     ]
 
     function refresh(): void {
@@ -40,12 +40,12 @@ Column {
     Component.onCompleted: refresh()
 
     function appName(cat: string, id: string): string {
-        return (defaults[cat]?.apps ?? []).find(a => a.id === id)?.name ?? (id ? id.replace(/\.desktop$/, "") : I18n.t("Aucune"));
+        return (defaults[cat]?.apps ?? []).find(a => a.id === id)?.name ?? (id ? id.replace(/\.desktop$/, "") : I18n.t("NONE"));
     }
 
     CcCard {
         width: root.w
-        title: I18n.t("Applications par défaut")
+        title: I18n.t("DEFAULT_APPS")
         Repeater {
             model: root.categories
             CcRow {
@@ -66,8 +66,8 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Au démarrage")
-        hint: I18n.t("Applications lancées automatiquement à l'ouverture de la session.")
+        title: I18n.t("AT_STARTUP")
+        hint: I18n.t("AUTOSTART_HINT")
         Repeater {
             model: root.autostart
             CcRow {
@@ -87,7 +87,7 @@ Column {
                     CcButton {
                         icon: "󰩹"
                         text: ""
-                        onClicked: ShellState.askConfirm(I18n.t("Retirer du démarrage ?"), modelData.name, I18n.t("Retirer"),
+                        onClicked: ShellState.askConfirm(I18n.t("AUTOSTART_REMOVE_ASK"), modelData.name, I18n.t("REMOVE"),
                                                          () => act.run(["rm", "-f", modelData.file]))
                     }
                 }
@@ -95,7 +95,7 @@ Column {
         }
         CcRow {
             icon: "󰐕"
-            label: I18n.t("Ajouter une application…")
+            label: I18n.t("ADD_APP")
             clickable: true
             separator: false
             onClicked: apps.run([root.bin + "qs-defaults", "apps"])
@@ -106,7 +106,7 @@ Column {
         onDone: out => {
             let list = [];
             try { list = JSON.parse(out); } catch (e) {}
-            ShellState.askPick(I18n.t("Lancer au démarrage"), list.map(a => ({ value: a.id, label: a.name, hint: a.comment })), "",
+            ShellState.askPick(I18n.t("LAUNCH_AT_STARTUP"), list.map(a => ({ value: a.id, label: a.name, hint: a.comment })), "",
                 id => act.run(["sh", "-c", "mkdir -p \"$HOME/.config/autostart\"; for d in \"$HOME/.local/share/applications\" /usr/share/applications /var/lib/flatpak/exports/share/applications; do "
                     + "[ -f \"$d/$1\" ] && cp \"$d/$1\" \"$HOME/.config/autostart/$1\" && break; done", "sh", id]));
         }

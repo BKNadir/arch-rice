@@ -48,16 +48,16 @@ Singleton {
         const news = receiving;
         receiving = received === "running";
         if (!news) return;
-        if (received === "done") tellFile(I18n.t("Reçu du téléphone"), (transfer.names ?? []).join(", "), transfer.paths?.[0] ?? "");
-        else if (received === "failed") tell(I18n.t("Fichiers du téléphone non reçus"), explain(transfer.error ?? ""));
+        if (received === "done") tellFile(I18n.t("FILES_RECEIVED"), (transfer.names ?? []).join(", "), transfer.paths?.[0] ?? "");
+        else if (received === "failed") tell(I18n.t("ERR_FILES_NOT_RECEIVED"), explain(transfer.error ?? ""));
     }
     // A click on this one opens the folder the file is in.
     function tellFile(title: string, text: string, path: string): void {
         const script = 'choice=$(notify-send -a "My Phone" -i "$4" -A default="$3" "$1" "$2"); '
             + '[ "$choice" = default ] && exec qs ipc call files openPath "$(dirname "$5")"';
         const picture = /\.(jpe?g|png|webp|gif)$/i.test(path);
-        Quickshell.execDetached(["sh", "-c", script, "sh", title, text + "\n" + I18n.t("Cliquer pour ouvrir le dossier"),
-            I18n.t("Ouvrir le dossier"), picture ? path : "smartphone", path]);
+        Quickshell.execDetached(["sh", "-c", script, "sh", title, text + "\n" + I18n.t("CLICK_TO_OPEN_FOLDER"),
+            I18n.t("OPEN_FOLDER"), picture ? path : "smartphone", path]);
     }
     function tell(title: string, text: string): void {
         Quickshell.execDetached(["notify-send", "-a", "My Phone", "-i", "smartphone", title, text]);
@@ -77,7 +77,7 @@ Singleton {
     function run(name: string, value: var, done: var): void {
         root.error = "";
         if (!socket.connected) {
-            root.error = I18n.t("Le service My Phone ne répond pas");
+            root.error = I18n.t("ERR_PHONE_SERVICE_DOWN");
             return;
         }
         const id = ++root.lastId;
@@ -88,60 +88,60 @@ Singleton {
 
     // The daemon speaks English; its usual refusals are shown in the interface's language.
     readonly property var reasons: [
-        ["sign-in was declined", "La connexion a été refusée sur la page Microsoft"],
-        ["sign-in code has expired", "Le code Microsoft a expiré : recommencez"],
-        ["Microsoft sign-in has expired", "La connexion Microsoft a expiré : refaites la liaison dans les réglages"],
-        ["Microsoft account refused", "Microsoft a refusé la connexion"],
-        ["another Microsoft account", "Le téléphone utilise un autre compte Microsoft"],
-        ["code to scan has expired", "Le code QR a expiré : recommencez"],
-        ["linking has already started", "La liaison est déjà en cours"],
-        ["DeviceUnlinked", "Ce PC a été retiré du compte : déliez-le ici, puis refaites la liaison"],
-        ["the relay refused", "Le service de Microsoft a refusé la demande"],
-        ["nobody accepted", "Personne n'a accepté sur le téléphone"],
-        ["over 500 MB", "Le téléphone n'accepte pas les fichiers de plus de 500 Mo"],
-        ["100 files at a time", "Le téléphone accepte 100 fichiers à la fois au plus"],
-        ["did not confirm the file", "Le téléphone n'a pas confirmé le fichier"],
-        ["could not keep the file", "Le téléphone n'a pas pu enregistrer le fichier"],
-        ["screen was closed", "L'écran du téléphone a été fermé"],
-        ["agree on a direct line", "Le téléphone n'a pas ouvert de connexion directe"],
-        ["direct line", "La connexion directe avec le téléphone est coupée"],
-        ["closed the line", "La connexion directe avec le téléphone est coupée"],
-        ["closed its screen", "Le téléphone a fermé son écran"],
-        ["its screen in time", "Le téléphone n'a pas ouvert son écran"],
-        ["not set up on this computer", "Les appels ne sont pas activés sur ce PC"],
-        ["the call is over", "L'appel est terminé"],
-        ["did not delete", "Le téléphone n'a pas supprimé la photo"],
-        ["is in airplane mode", "Le mode avion du téléphone est activé"],
-        ["no SIM card", "Le téléphone n'a pas de carte SIM"],
-        ["no network", "Le téléphone n'a pas de réseau"],
-        ["was not sent", "Le message n'a pas été envoyé"],
-        ["refused on the phone", "Refusé sur le téléphone"],
-        ["did not press the button", "Le téléphone n'a pas exécuté le bouton (défaut de son application de liaison) : faites-le sur le téléphone"],
-        ["needs a permission", "Le téléphone demande une autorisation : ouvrez l'application de liaison sur le téléphone"],
-        ["over mobile data", "Le téléphone ne synchronise pas en données mobiles"],
-        ["phone is locked", "Le téléphone est verrouillé"],
-        ["not on the relay", "Le téléphone est hors ligne"],
-        ["could not do it", "Le téléphone n'a pas pu le faire"],
-        ["does not offer this", "Le téléphone ne propose pas cette fonction"],
-        ["did not send the photo", "Le téléphone n'a pas envoyé la photo"],
-        ["airplane mode", "Le mode avion du téléphone est activé"],
-        ["data saver", "L'économiseur de données du téléphone est activé"],
-        ["mobile plan", "Le forfait mobile n'autorise pas le partage"],
-        ["SIM card", "La carte SIM du téléphone n'est pas prête"],
-        ["may be on already", "Le partage n'a pas démarré : il est peut-être déjà allumé sur le téléphone"],
-        ["not trust", "Le téléphone n'a pas autorisé ce PC"],
-        ["not linked", "Ce PC n'est pas encore lié au téléphone"],
-        ["keyring is locked", "Le trousseau de clés est verrouillé"],
-        ["did not show up", "Le réseau du téléphone est introuvable"],
-        ["refused the connection", "Le réseau du téléphone a refusé la connexion"],
-        ["org.bluez.Error", "Le téléphone ne répond pas en Bluetooth"],
-        ["Bluetooth", "Le téléphone ne répond pas en Bluetooth"],
-        ["did not answer", "Le téléphone ne répond pas"],
-        ["no phone", "Aucun téléphone appairé"]
+        ["sign-in was declined", "ERR_MS_SIGN_IN_DECLINED"],
+        ["sign-in code has expired", "ERR_MS_CODE_EXPIRED"],
+        ["Microsoft sign-in has expired", "ERR_MS_SIGN_IN_EXPIRED"],
+        ["Microsoft account refused", "ERR_MS_SIGN_IN_REFUSED"],
+        ["another Microsoft account", "ERR_MS_OTHER_ACCOUNT"],
+        ["code to scan has expired", "ERR_QR_EXPIRED"],
+        ["linking has already started", "ERR_LINK_IN_PROGRESS"],
+        ["DeviceUnlinked", "ERR_PC_REMOVED_FROM_ACCOUNT"],
+        ["the relay refused", "ERR_MS_REQUEST_REFUSED"],
+        ["nobody accepted", "ERR_PHONE_NOBODY_ACCEPTED"],
+        ["over 500 MB", "ERR_FILE_TOO_BIG"],
+        ["100 files at a time", "ERR_FILES_TOO_MANY"],
+        ["did not confirm the file", "ERR_FILE_NOT_CONFIRMED"],
+        ["could not keep the file", "ERR_FILE_NOT_SAVED"],
+        ["screen was closed", "ERR_PHONE_SCREEN_CLOSED"],
+        ["agree on a direct line", "ERR_PHONE_NO_DIRECT_LINE"],
+        ["direct line", "ERR_PHONE_DIRECT_LINE_LOST"],
+        ["closed the line", "ERR_PHONE_DIRECT_LINE_LOST"],
+        ["closed its screen", "ERR_PHONE_CLOSED_SCREEN"],
+        ["its screen in time", "ERR_PHONE_SCREEN_NOT_OPENED"],
+        ["not set up on this computer", "ERR_CALLS_DISABLED"],
+        ["the call is over", "ERR_CALL_OVER"],
+        ["did not delete", "ERR_PHOTO_NOT_DELETED"],
+        ["is in airplane mode", "ERR_PHONE_AIRPLANE_MODE"],
+        ["no SIM card", "ERR_PHONE_NO_SIM"],
+        ["no network", "ERR_PHONE_NO_NET"],
+        ["was not sent", "ERR_MSG_NOT_SENT"],
+        ["refused on the phone", "ERR_PHONE_DECLINED"],
+        ["did not press the button", "ERR_PHONE_BUTTON_NOT_RUN"],
+        ["needs a permission", "ERR_PHONE_NEEDS_PERMISSION"],
+        ["over mobile data", "ERR_PHONE_NO_MOBILE_SYNC"],
+        ["phone is locked", "ERR_PHONE_LOCKED"],
+        ["not on the relay", "ERR_PHONE_OFFLINE"],
+        ["could not do it", "ERR_PHONE_FAILED"],
+        ["does not offer this", "ERR_PHONE_UNSUPPORTED"],
+        ["did not send the photo", "ERR_PHOTO_NOT_RECEIVED"],
+        ["airplane mode", "ERR_PHONE_AIRPLANE_MODE"],
+        ["data saver", "ERR_PHONE_DATA_SAVER"],
+        ["mobile plan", "ERR_PHONE_PLAN_NO_HOTSPOT"],
+        ["SIM card", "ERR_PHONE_SIM_NOT_READY"],
+        ["may be on already", "ERR_HOTSPOT_NOT_STARTED"],
+        ["not trust", "ERR_PHONE_PC_NOT_ALLOWED"],
+        ["not linked", "ERR_PHONE_NOT_LINKED"],
+        ["keyring is locked", "ERR_KEYRING_LOCKED"],
+        ["did not show up", "ERR_PHONE_NET_NOT_FOUND"],
+        ["refused the connection", "ERR_PHONE_NET_REFUSED"],
+        ["org.bluez.Error", "ERR_PHONE_BT_NO_ANSWER"],
+        ["BLUETOOTH", "ERR_PHONE_BT_NO_ANSWER"],
+        ["did not answer", "ERR_PHONE_NO_ANSWER"],
+        ["no phone", "PHONE_NONE_PAIRED"]
     ]
     function explain(text: string): string {
         const known = reasons.find(r => text.includes(r[0]));
-        return known ? I18n.t(known[1]) : I18n.t("Le téléphone a répondu : %1", [text]);
+        return known ? I18n.t(known[1]) : I18n.t("PHONE_ANSWERED_X", [text]);
     }
 
     function toggleHotspot(): void {
@@ -200,7 +200,7 @@ Singleton {
         return Qt.formatDate(date, date.getFullYear() === now.getFullYear() ? "dd/MM" : "dd/MM/yy");
     }
     function lasting(seconds: int): string {
-        return seconds < 60 ? I18n.t("%1 s", [seconds]) : I18n.t("%1 min", [Math.round(seconds / 60)]);
+        return seconds < 60 ? I18n.t("X_SEC", [seconds]) : I18n.t("X_MIN", [Math.round(seconds / 60)]);
     }
 
     function receive(line: string): void {
@@ -221,7 +221,7 @@ Singleton {
 
     Process {
         id: picker
-        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + I18n.t("Envoyer au téléphone")]
+        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + I18n.t("PHONE_SEND_TO")]
         stdout: StdioCollector {
             onStreamFinished: {
                 const files = text.split("\n").filter(file => file !== "");

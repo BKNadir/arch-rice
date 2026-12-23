@@ -66,7 +66,7 @@ Column {
 
     PanelHeader {
         icon: "󰂯"
-        title: I18n.t("Bluetooth")
+        title: I18n.t("BLUETOOTH")
         controlPage: "bluetooth"
         embedded: root.embedded
         hasToggle: root.adapter !== null
@@ -80,7 +80,7 @@ Column {
         horizontalAlignment: Text.AlignHCenter
         topPadding: 10
         bottomPadding: 10
-        text: root.adapter === null ? I18n.t("Aucun adaptateur Bluetooth") : I18n.t("Bluetooth désactivé")
+        text: root.adapter === null ? I18n.t("ERR_NO_BT_ADAPTER") : I18n.t("BT_DISABLED")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -93,18 +93,18 @@ Column {
             required property var modelData
             icon: root.deviceIcon(modelData)
             title: root.label(modelData)
-            subtitle: modelData.pairing ? I18n.t("Appairage…")
-                    : modelData.connected ? I18n.t("Connecté") + (modelData.batteryAvailable ? " · " + Math.round((modelData.battery > 1 ? modelData.battery : modelData.battery * 100)) + "%" : "")
-                    : modelData.paired ? I18n.t("Appairé") : "Disponible"
+            subtitle: modelData.pairing ? I18n.t("PAIRING")
+                    : modelData.connected ? I18n.t("CONNECTED") + (modelData.batteryAvailable ? " · " + Math.round((modelData.battery > 1 ? modelData.battery : modelData.battery * 100)) + "%" : "")
+                    : modelData.paired ? I18n.t("PAIRED") : "Disponible"
             trailing: modelData.connected ? "󰄬" : ""
             active: modelData.connected
             busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
             removable: modelData.paired
             onRemoveRequested: {
                 const dev = modelData;
-                ShellState.askConfirm(I18n.t("Supprimer l'appareil ?"),
-                    I18n.t("« %1 » sera oublié. Il faudra l'appairer de nouveau pour le reconnecter.", [root.label(dev)]),
-                    I18n.t("Supprimer"), () => dev.forget());
+                ShellState.askConfirm(I18n.t("BT_DELETE_ASK"),
+                    I18n.t("BT_FORGET_X_HINT", [root.label(dev)]),
+                    I18n.t("DELETE"), () => dev.forget());
             }
             onClicked: root.activate(modelData)
         }
@@ -127,7 +127,7 @@ Column {
         }
         Text {
             anchors.centerIn: parent
-            text: "󰑐  " + I18n.t(root.adapter?.discovering ? "Recherche en cours… (cliquer pour arrêter)" : "Rechercher des appareils")
+            text: "󰑐  " + I18n.t(root.adapter?.discovering ? "BT_SEARCHING_CLICK_TO_STOP" : "BT_SEARCH_DEVICES")
             color: root.adapter?.discovering ? Theme.accent : Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
@@ -138,7 +138,7 @@ Column {
         visible: root.enabled
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
-        text: I18n.t("Clic : connecter / appairer")
+        text: I18n.t("CLICK_CONNECT_PAIR")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 3

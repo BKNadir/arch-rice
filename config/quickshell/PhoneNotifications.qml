@@ -95,7 +95,7 @@ Item {
                 CcField {
                     visible: card.replying !== null
                     width: parent.width
-                    placeholder: I18n.t("Répondre")
+                    placeholder: I18n.t("REPLY")
                     onVisibleChanged: if (visible) input.forceActiveFocus()
                     onAccepted: answer => {
                         if (answer.trim() === "") return;
@@ -109,7 +109,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.items.length === 0
-        text: I18n.t("Aucune notification")
+        text: I18n.t("NO_NOTIF")
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
@@ -119,7 +119,7 @@ Item {
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         visible: root.items.length > 0
         icon: "󰎟"
-        label: I18n.t("Tout effacer")
+        label: I18n.t("CLEAR_ALL")
         onClicked: Phone.run("notifications.clear")
     }
 }

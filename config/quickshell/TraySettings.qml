@@ -34,13 +34,13 @@ Column {
     CcCard {
         width: parent ? parent.width : 600
         visible: root.trayItems.length > 0
-        title: I18n.t("Zone de notification")
-        hint: I18n.t("Dans la barre : glisser une icône pour la déplacer, sur la flèche pour la cacher ; clic du milieu = cacher / afficher.")
+        title: I18n.t("TRAY_AREA")
+        hint: I18n.t("TRAY_DRAG_HINT")
 
         CcRow {
             icon: "󰌽"
-            label: I18n.t("Glisser-déposer des icônes")
-            hint: I18n.t("Glisser une icône pour la déplacer, sur la flèche pour la cacher")
+            label: I18n.t("TRAY_DRAG_ICONS")
+            hint: I18n.t("TRAY_DRAG_ICONS_HINT")
             separator: root.trayItems.length > 0
             Toggle {
                 checked: root.s.trayDrag
@@ -55,7 +55,7 @@ Column {
                 required property int index
                 icon: " "     // reserves the icon column; the real tray icon is drawn below
                 label: modelData.tooltipTitle || modelData.title || modelData.id
-                hint: root.hidden.includes(root.key(modelData)) ? I18n.t("Caché dans le tiroir") : I18n.t("Affiché dans la barre")
+                hint: root.hidden.includes(root.key(modelData)) ? I18n.t("TRAY_HIDDEN") : I18n.t("SHOWN_IN_BAR")
                 separator: index < root.trayItems.length - 1
                 IconImage {
                     x: 2

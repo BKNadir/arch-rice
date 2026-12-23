@@ -17,7 +17,7 @@ Column {
     CcCard {
         width: root.w
         visible: root.adapter === null
-        CcRow { icon: "󰂲"; label: I18n.t("Aucun adaptateur Bluetooth détecté"); separator: false }
+        CcRow { icon: "󰂲"; label: I18n.t("ERR_NO_BT_ADAPTER_DETECTED"); separator: false }
     }
 
     CcCard {
@@ -25,29 +25,29 @@ Column {
         visible: root.adapter !== null
         CcRow {
             icon: "󰂯"
-            label: I18n.t("Bluetooth")
-            hint: root.adapter?.enabled ? I18n.t("Activé") : I18n.t("Désactivé")
+            label: I18n.t("BLUETOOTH")
+            hint: root.adapter?.enabled ? I18n.t("ENABLED") : I18n.t("DISABLED")
             Toggle { checked: root.adapter?.enabled ?? false; onToggled: root.adapter.enabled = !root.adapter.enabled }
         }
         CcRow {
             icon: "󰈈"
-            label: I18n.t("Visible par les autres appareils")
-            hint: I18n.t("Pendant 3 minutes, pour appairer depuis un téléphone.")
+            label: I18n.t("BT_VISIBLE")
+            hint: I18n.t("BT_VISIBLE_HINT")
             Toggle {
                 checked: root.adapter?.discoverable ?? false
                 onToggled: { root.adapter.pairable = true; root.adapter.discoverable = !root.adapter.discoverable; }
             }
         }
-        CcRow { icon: "󰒍"; label: I18n.t("Nom de l'adaptateur"); value: root.adapter?.name ?? "" }
+        CcRow { icon: "󰒍"; label: I18n.t("BT_ADAPTER_NAME"); value: root.adapter?.name ?? "" }
         CcRow {
             icon: root.agentRunning ? "󰄬" : "󰀦"
-            label: I18n.t("Agent d'appairage")
-            hint: root.agentRunning ? I18n.t("Actif : les confirmations d'appairage sont acceptées.")
-                                    : I18n.t("Arrêté : les souris et claviers récents ne peuvent pas s'appairer.")
+            label: I18n.t("BT_PAIRING_AGENT")
+            hint: root.agentRunning ? I18n.t("BT_AGENT_ON_HINT")
+                                    : I18n.t("BT_AGENT_OFF_HINT")
             separator: false
             CcButton {
                 visible: !root.agentRunning
-                text: I18n.t("Démarrer")
+                text: I18n.t("START")
                 onClicked: { Quickshell.execDetached(["sh", "-c", "setsid ~/.local/bin/bt-agent >/dev/null 2>&1 &"]); restart.start(); }
                 Timer { id: restart; interval: 1500; onTriggered: agent.run(["pgrep", "-f", "^python3 .*/bt-agent$"]) }
             }
@@ -57,8 +57,8 @@ Column {
     CcCard {
         width: root.w
         visible: root.adapter?.enabled ?? false
-        title: I18n.t("Appareils")
-        hint: I18n.t("Pour appairer : mets l'appareil en mode appairage, lance la recherche puis touche son nom.")
+        title: I18n.t("DEVICES")
+        hint: I18n.t("BT_PAIR_HINT")
         BluetoothPanel { width: parent.width; embedded: true }
     }
 }

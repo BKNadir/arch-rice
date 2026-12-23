@@ -268,7 +268,7 @@ end
 -- Enregistre une action assignable dans Réglages → Raccourcis et pose son bind.
 -- Utilisable aussi par les scripts custom (~/.config/hypr/custom/*.lua) :
 --   qs_bind({ id = "custom.exemple", key = "SUPER + X", dispatcher = fn,
---             desc = "Fenêtres|Mon action", category = "Fenêtres", label = "Mon action",
+--             desc = "CAT_WIN|My action",
 --             opts = { non_consuming = true } })
 function qs_bind(a)
     if type(a) ~= "table" or not a.id or not a.dispatcher then return end
@@ -294,7 +294,7 @@ function qs_bind(a)
         key = key,
         default = default_key,
         desc = desc or "",
-        category = cat or "Divers",
+        category = cat or "MISC",
         label = lab or a.id,
     })
     if key ~= "" then
@@ -313,41 +313,41 @@ local function bind(id, key, dispatcher, desc, opts, label, category)
 end
 
 -- Applications
-bind("app.terminal", mod .. " + RETURN", hl.dsp.exec_cmd(term), "Applications|Terminal")
-bind("app.browser",  mod .. " + B",      hl.dsp.exec_cmd(browser), "Applications|Navigateur")
-bind("app.files",    mod .. " + E",      qs("files toggle"), "Applications|Fichiers")
+bind("app.terminal", mod .. " + RETURN", hl.dsp.exec_cmd(term), "CAT_APPS|BIND_TERMINAL")
+bind("app.browser",  mod .. " + B",      hl.dsp.exec_cmd(browser), "CAT_APPS|BIND_BROWSER")
+bind("app.files",    mod .. " + E",      qs("files toggle"), "CAT_APPS|BIND_FILES")
 
 -- Interface Quickshell
-bind("ui.launcher",         mod .. " + D",             qs("launcher toggle"), "Interface|Lanceur d'applications")
+bind("ui.launcher",         mod .. " + D",             qs("launcher toggle"), "CAT_UI|BIND_UI_LAUNCHER")
 hl.bind(mod .. " + CTRL + RETURN", qs("launcher toggle"))   -- alias fixe du lanceur
-bind("ui.clipboard",        mod .. " + V",             qs("launcher clipboard"), "Interface|Historique du presse-papiers")
-bind("ui.help",             mod .. " + H",             qs("help toggle"), "Interface|Aide : raccourcis clavier")
-bind("ui.wifi",             mod .. " + N",             qs("panel toggle wifi"), "Interface|Menu Wi-Fi")
-bind("ui.control",          mod .. " + I",             qs("control toggle"), "Interface|Centre de contrôle (tous les réglages)")
-bind("ui.settings",         mod .. " + SHIFT + I",     qs("panel toggle settings"), "Interface|Réglages rapides de l'interface")
-bind("ui.wallpaper.random", mod .. " + SHIFT + W",     qs("wallpaper random"), "Interface|Fond d'écran au hasard")
-bind("ui.wallpaper.picker", mod .. " + W",             qs("wallpaper toggle"), "Interface|Fond d'écran")
-bind("ui.wallpaper.prev",   mod .. " + ALT + left",   qs("wallpaper prev"), "Interface|Précédent")
-bind("ui.wallpaper.next",   mod .. " + ALT + right",  qs("wallpaper next"), "Interface|Suivant")
-bind("ui.system",           mod .. " + S",             qs("panel toggle system"), "Interface|Système")
-bind("ui.lock",             mod .. " + L",             qs("lock lock"), "Interface|Verrouiller la session")
-bind("ui.power",            mod .. " + CTRL + Q",      qs("power toggle"), "Interface|Menu d'alimentation")
+bind("ui.clipboard",        mod .. " + V",             qs("launcher clipboard"), "CAT_UI|BIND_UI_CLIPBOARD")
+bind("ui.help",             mod .. " + H",             qs("help toggle"), "CAT_UI|BIND_UI_HELP")
+bind("ui.wifi",             mod .. " + N",             qs("panel toggle wifi"), "CAT_UI|BIND_UI_WIFI")
+bind("ui.control",          mod .. " + I",             qs("control toggle"), "CAT_UI|BIND_UI_CONTROL_CENTER")
+bind("ui.settings",         mod .. " + SHIFT + I",     qs("panel toggle settings"), "CAT_UI|BIND_UI_QUICK_SETTINGS")
+bind("ui.wallpaper.random", mod .. " + SHIFT + W",     qs("wallpaper random"), "CAT_UI|BIND_UI_RANDOM_WALLPAPER")
+bind("ui.wallpaper.picker", mod .. " + W",             qs("wallpaper toggle"), "CAT_UI|WALLPAPER")
+bind("ui.wallpaper.prev",   mod .. " + ALT + left",   qs("wallpaper prev"), "CAT_UI|PREV")
+bind("ui.wallpaper.next",   mod .. " + ALT + right",  qs("wallpaper next"), "CAT_UI|NEXT")
+bind("ui.system",           mod .. " + S",             qs("panel toggle system"), "CAT_UI|SYSTEM")
+bind("ui.lock",             mod .. " + L",             qs("lock lock"), "CAT_UI|BIND_UI_LOCK")
+bind("ui.power",            mod .. " + CTRL + Q",      qs("power toggle"), "CAT_UI|BIND_UI_POWER")
 bind("ui.restart",          mod .. " + SHIFT + B",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
-     "Interface|Redémarrer l'interface")
+     "CAT_UI|BIND_UI_RESTART")
 -- Actions pratiques sans touche par défaut (à assigner dans Réglages → Raccourcis)
-bind("ui.bluetooth", "", qs("panel toggle bluetooth"), nil, nil, "Menu Bluetooth", "Interface")
-bind("ui.audio",     "", qs("panel toggle audio"),     nil, nil, "Menu Son", "Interface")
-bind("ui.media",     "", qs("panel toggle media"),     nil, nil, "Panneau média", "Interface")
+bind("ui.bluetooth", "", qs("panel toggle bluetooth"), nil, nil, "BT_MENU", "CAT_UI")
+bind("ui.audio",     "", qs("panel toggle audio"),     nil, nil, "SOUND_MENU", "CAT_UI")
+bind("ui.media",     "", qs("panel toggle media"),     nil, nil, "MEDIA_PANEL", "CAT_UI")
 bind("ui.control.notifications", "", qs("control open notifications"), nil, nil,
-     "Centre de contrôle : Notifications", "Interface")
+     "CONTROL_CENTER_NOTIFS", "CAT_UI")
 
 -- Captures d'écran (presse-papiers + ~/Images)
 bind("capture.area",       mod .. " + SHIFT + S", hl.dsp.exec_cmd("grimblast --notify copysave area"),
-     "Captures|Zone de l'écran", nil, "Zone de l'écran")
+     "CAT_CAPTURE|BIND_CAPTURE_AREA", nil, "BIND_CAPTURE_AREA")
 bind("capture.area.print", "PRINT",               hl.dsp.exec_cmd("grimblast --notify copysave area"),
-     "Captures|Zone de l'écran", nil, "Zone de l'écran (Impr.)")
+     "CAT_CAPTURE|BIND_CAPTURE_AREA", nil, "CAPTURE_AREA_PRINT")
 bind("capture.output",     mod .. " + PRINT",     hl.dsp.exec_cmd("grimblast --notify copysave output"),
-     "Captures|Écran entier")
+     "CAT_CAPTURE|BIND_CAPTURE_FULL")
 
 -- Fenêtres
 -- Super + Q : un lecteur en cours de lecture (Tidal, Spotify…) n'est pas fermé mais rangé dans
@@ -369,7 +369,7 @@ function qs_close_or_background()
     end
 end
 bind("win.close", mod .. " + Q", qs_close_or_background,
-     "Fenêtres|Fermer (un lecteur qui joue passe en arrière-plan)")
+     "CAT_WIN|BIND_WIN_CLOSE")
 
 -- Minimize the active window to the hidden "minimized" workspace: it appears as a
 -- chip in the left bar island, clicking it restores it.
@@ -378,23 +378,23 @@ function qs_minimize()
     if not w then return end
     hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
 end
-bind("win.minimize", mod .. " + SHIFT + M", qs_minimize, "Fenêtres|Réduire la fenêtre dans la barre")
+bind("win.minimize", mod .. " + SHIFT + M", qs_minimize, "CAT_WIN|WIN_MINIMIZE")
 bind("win.music",    mod .. " + M", hl.dsp.workspace.toggle_special("musique"),
-     "Fenêtres|Afficher / masquer les lecteurs en arrière-plan")
-bind("win.kill",       mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      "Fenêtres|Forcer la fermeture")
-bind("win.fullscreen", mod .. " + F",         hl.dsp.window.fullscreen(),                "Fenêtres|Plein écran")
-bind("win.float",      mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), "Fenêtres|Flottante / en mosaïque")
-bind("win.split.toggle", mod .. " + J",       hl.dsp.layout("togglesplit"),              "Fenêtres|Changer l'orientation de la division")
-bind("win.split.swap",   mod .. " + K",       hl.dsp.layout("swapsplit"),                "Fenêtres|Échanger les deux côtés")
-bind("win.group",        mod .. " + G",       hl.dsp.group.toggle(),                     "Fenêtres|Grouper en onglets")
+     "CAT_WIN|BIND_WIN_BACKGROUND_PLAYERS")
+bind("win.kill",       mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      "CAT_WIN|BIND_WIN_KILL")
+bind("win.fullscreen", mod .. " + F",         hl.dsp.window.fullscreen(),                "CAT_WIN|BIND_WIN_FULLSCREEN")
+bind("win.float",      mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), "CAT_WIN|BIND_WIN_FLOAT")
+bind("win.split.toggle", mod .. " + J",       hl.dsp.layout("togglesplit"),              "CAT_WIN|BIND_WIN_SPLIT_DIR")
+bind("win.split.swap",   mod .. " + K",       hl.dsp.layout("swapsplit"),                "CAT_WIN|BIND_WIN_SPLIT_SWAP")
+bind("win.group",        mod .. " + G",       hl.dsp.group.toggle(),                     "CAT_WIN|BIND_WIN_GROUP")
 
-bind("win.pin", mod .. " + P", hl.dsp.window.pin(), "Fenêtres|Épingler / désépingler la fenêtre")
+bind("win.pin", mod .. " + P", hl.dsp.window.pin(), "CAT_WIN|BIND_WIN_PIN")
 
 local dirArrow = { left = "←", right = "→", up = "↑", down = "↓" }
 for i, dir in ipairs({ "left", "right", "up", "down" }) do
     bind("win.focus." .. dir, mod .. " + " .. dir, hl.dsp.focus({ direction = dir }),
-         i == 1 and "Fenêtres|Changer de fenêtre|Super + ← ↑ → ↓" or nil,
-         nil, "Changer de fenêtre " .. dirArrow[dir], "Fenêtres")
+         i == 1 and "CAT_WIN|BIND_WIN_FOCUS|BIND_WIN_FOCUS_KEYS" or nil,
+         nil, "WIN_SWITCH", "CAT_WIN")
 end
 
 local step = 100
@@ -404,13 +404,13 @@ for _, dir in ipairs({ "left", "right", "up", "down" }) do
     local v = resizes[dir]
     bind("win.resize." .. dir, mod .. " + SHIFT + " .. dir,
          hl.dsp.window.resize({ x = v[1], y = v[2], relative = true }),
-         first and "Fenêtres|Redimensionner|Super + Shift + ← ↑ → ↓" or nil,
-         { repeating = true }, "Redimensionner " .. dirArrow[dir], "Fenêtres")
+         first and "CAT_WIN|BIND_WIN_RESIZE|BIND_WIN_RESIZE_KEYS" or nil,
+         { repeating = true }, "RESIZE", "CAT_WIN")
     first = false
 end
 
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   d("Fenêtres|Déplacer à la souris", { mouse = true }))
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), d("Fenêtres|Redimensionner à la souris", { mouse = true }))
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   d("CAT_WIN|BIND_WIN_MOVE_MOUSE", { mouse = true }))
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), d("CAT_WIN|BIND_WIN_RESIZE_MOUSE", { mouse = true }))
 
 -- Workspaces (rangée de chiffres AZERTY belge)
 local wsKeys = { "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft",
@@ -418,44 +418,44 @@ local wsKeys = { "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft",
 
 for i, key in ipairs(wsKeys) do
     bind("ws.focus." .. i, mod .. " + " .. key, hl.dsp.focus({ workspace = tostring(i) }),
-         i == 1 and "Workspaces|Aller au workspace 1 à 10|Super + & … à" or nil,
-         nil, "Aller au workspace " .. i, "Workspaces")
+         i == 1 and "CAT_WS|BIND_WS_GO_TO|BIND_WS_GO_TO_KEYS" or nil,
+         nil, "BIND_WS_GO_TO", "CAT_WS")
     bind("ws.move." .. i, mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = tostring(i) }),
-         i == 1 and "Workspaces|Y envoyer la fenêtre|Super + Shift + & … à" or nil,
-         nil, "Envoyer la fenêtre au workspace " .. i, "Workspaces")
+         i == 1 and "CAT_WS|BIND_WS_SEND_TO|BIND_WS_SEND_TO_KEYS" or nil,
+         nil, "BIND_WS_SEND_TO", "CAT_WS")
 end
 
-bind("ws.next", mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }),   "Workspaces|Suivant")
-bind("ws.prev", mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }),   "Workspaces|Précédent")
+bind("ws.next", mod .. " + Tab",         hl.dsp.focus({ workspace = "m+1" }),   "CAT_WS|BIND_WS_NEXT")
+bind("ws.prev", mod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "m-1" }),   "CAT_WS|BIND_WS_PREV")
 bind("ws.wheel.down", mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }),
-     "Workspaces|Parcourir à la molette|Super + Molette", nil, "Workspace suivant (molette ↓)", "Workspaces")
+     "CAT_WS|BIND_WS_WHEEL|BIND_WS_WHEEL_KEYS", nil, "WS_NEXT_WHEEL", "CAT_WS")
 bind("ws.wheel.up",   mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }),
-     nil, nil, "Workspace précédent (molette ↑)", "Workspaces")
-bind("ws.empty", mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), "Workspaces|Premier workspace vide")
+     nil, nil, "WS_PREV_WHEEL", "CAT_WS")
+bind("ws.empty", mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), "CAT_WS|BIND_WS_FIRST_EMPTY")
 
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
 
 bind("media.volume.up",   "XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
-     "Multimédia|Volume|Vol+ / Vol−", rep, "Volume +", "Multimédia")
+     "CAT_MEDIA|BIND_MEDIA_VOLUME|BIND_MEDIA_VOLUME_KEYS", rep, "VOL_UP", "CAT_MEDIA")
 bind("media.volume.down", "XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
-     nil, rep, "Volume −", "Multimédia")
+     nil, rep, "VOL_DOWN", "CAT_MEDIA")
 bind("media.mute",        "XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
-     "Multimédia|Couper le son", lck)
+     "CAT_MEDIA|BIND_MEDIA_MUTE", lck)
 bind("media.micmute",     "XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
-     "Multimédia|Couper le micro", lck)
+     "CAT_MEDIA|BIND_MEDIA_MUTE_MIC", lck)
 bind("media.brightness.up",   "XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q s +10%"),
-     "Multimédia|Luminosité|Lum+ / Lum−", rep, "Luminosité +", "Multimédia")
+     "CAT_MEDIA|BIND_MEDIA_BRIGHTNESS|BIND_MEDIA_BRIGHTNESS_KEYS", rep, "BRIGHTNESS_UP", "CAT_MEDIA")
 bind("media.brightness.down", "XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q s 10%-"),
-     nil, rep, "Luminosité −", "Multimédia")
-bind("media.play",  "XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "Multimédia|Lecture / pause", lck)
-bind("media.pause", "XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"),      nil, lck, "Pause", "Multimédia")
-bind("media.next",  "XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "Multimédia|Piste suivante", lck)
-bind("media.prev",  "XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "Multimédia|Piste précédente", lck)
+     nil, rep, "BRIGHTNESS_DOWN", "CAT_MEDIA")
+bind("media.play",  "XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), "CAT_MEDIA|BIND_MEDIA_PLAY_PAUSE", lck)
+bind("media.pause", "XF86AudioPause", hl.dsp.exec_cmd("playerctl pause"),      nil, lck, "PAUSE", "CAT_MEDIA")
+bind("media.next",  "XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       "CAT_MEDIA|BIND_MEDIA_NEXT", lck)
+bind("media.prev",  "XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   "CAT_MEDIA|BIND_MEDIA_PREV", lck)
 
 -- Système
-bind("sys.reload", mod .. " + SHIFT + R", hl.dsp.reload_config(), "Système|Recharger la config Hyprland")
+bind("sys.reload", mod .. " + SHIFT + R", hl.dsp.reload_config(), "CAT_SYSTEM|BIND_SYS_RELOAD")
 
 -- ---------------------------------------------------------------------
 --  Sous-carte de capture pour Réglages → Raccourcis (les binds globaux sont

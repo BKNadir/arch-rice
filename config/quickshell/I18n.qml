@@ -3,11 +3,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Traductions de l'interface. Le texte source (français) sert de clé :
-//   I18n.t("Réglages")                 → « Settings » en anglais
-//   I18n.t("%1 appareils", [n])        → remplace %1, %2…
-// Dictionnaires : i18n/<langue>.json  { "texte français": "traduction" }.
-// Langue : Settings.data.language, ou « auto » = langue du système (LANG).
+// Interface translations. Keys are short, explicit English in UPPER_SNAKE_CASE:
+//   I18n.t("SETTINGS")          -> "Réglages" in French
+//   I18n.t("X_RESULTS", [n])    -> replaces %1, %2…
+// Dictionaries: i18n/<lang>.json, { "KEY": "text" }. A key missing from a language falls back to English.
+// Prefixes: ERR_ errors, BIND_ and CAT_ Hyprland shortcuts, KW_ search words, KEY_ keyboard keys; X is a value.
+// Language: Settings.data.language, or "auto" = the system's (LANG).
 Singleton {
     id: root
 
@@ -40,35 +41,40 @@ Singleton {
     readonly property bool rtl: languages.find(x => x.code === lang)?.rtl ?? false
     readonly property string locale: ({ zh: "zh_CN", nb: "nb_NO", pt: "pt_PT", en: "en_GB" })[lang] ?? lang
 
-    property var dict: ({})
+    property var dict: ({})         // the chosen language
+    property var fallback: ({})     // English, for what it lacks
+
+    function read(text: string): var {
+        try { return JSON.parse(text); } catch (e) { return {}; }
+    }
 
     FileView {
-        path: root.lang === "fr" ? "" : Quickshell.shellPath("i18n/" + root.lang + ".json")
+        path: Quickshell.shellPath("i18n/en.json")
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.dict = JSON.parse(text()); } catch (e) { root.dict = {}; } }
+        onLoaded: root.fallback = root.read(text())
+    }
+    FileView {
+        path: Quickshell.shellPath("i18n/" + root.lang + ".json")
+        blockLoading: true
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.dict = root.read(text())
         onLoadFailed: root.dict = {}
-        onPathChanged: if (path === "") root.dict = {}
     }
 
-    function t(s: string, args: var): string {
-        let r = (root.lang !== "fr" && root.dict[s]) ? root.dict[s] : s;
+    function t(key: string, args: var): string {
+        let r = root.dict[key] ?? root.fallback[key] ?? key;
         if (args) for (let i = 0; i < args.length; i++) r = r.split("%" + (i + 1)).join(String(args[i]));
         return r;
     }
 
-    // Hyprland bind description "Category|Text[|key hints]": lookup the full string first
-    // (dictionaries store it whole), then fall back to translating the parts separately.
+    // Hyprland bind description "CATEGORY|TEXT[|KEYS]", each part a key or plain text.
     function parts(desc: string): var {
-        const tr = t(desc);
         const p = desc.split("|");
-        const cat = p.length > 1 ? p[0] : "Divers";
-        const text = p.length > 1 ? p[1] : p[0];
-        if (tr !== desc && tr.includes("|")) {
-            const q = tr.split("|");
-            return { cat: q[0], text: q.length > 1 ? q[1] : text };
-        }
-        return { cat: t(cat), text: t(text) };
+        return p.length > 1 ? { cat: t(p[0]), text: t(p[1]) } : { cat: t("MISC"), text: t(p[0]) };
     }
 }

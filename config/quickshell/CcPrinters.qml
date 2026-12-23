@@ -36,15 +36,15 @@ Column {
     CcCard {
         width: root.w
         visible: !root.cups
-        hint: I18n.t("Installe CUPS (service d'impression) et l'outil de configuration des imprimantes.")
+        hint: I18n.t("INSTALL_CUPS_HINT")
         CcRow {
             icon: "󰐪"
-            label: I18n.t("Le service d'impression n'est pas installé")
+            label: I18n.t("ERR_NO_CUPS")
             separator: false
             CcButton {
-                text: I18n.t("Installer")
+                text: I18n.t("INSTALL")
                 primary: true
-                onClicked: Terminal.run(I18n.t("Imprimantes"),
+                onClicked: Terminal.run(I18n.t("PRINTERS"),
                     "sudo pacman -S --needed cups cups-pdf system-config-printer && sudo systemctl enable --now cups.socket")
             }
         }
@@ -53,8 +53,8 @@ Column {
     CcCard {
         width: root.w
         visible: root.cups
-        title: I18n.t("Imprimantes")
-        hint: root.printers.length === 0 ? I18n.t("Aucune imprimante. Les imprimantes réseau récentes sont souvent détectées automatiquement.") : ""
+        title: I18n.t("PRINTERS")
+        hint: root.printers.length === 0 ? I18n.t("NO_PRINTER_HINT") : ""
         Repeater {
             model: root.printers
             CcRow {
@@ -64,12 +64,12 @@ Column {
                 hint: modelData.state
                 CcButton {
                     visible: modelData.name !== root.defaultPrinter
-                    text: I18n.t("Par défaut")
+                    text: I18n.t("DEFAULT")
                     onClicked: act.run(["lpoptions", "-d", modelData.name])
                 }
                 Text {
                     visible: modelData.name === root.defaultPrinter
-                    text: I18n.t("Par défaut")
+                    text: I18n.t("DEFAULT")
                     color: Theme.accent
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1
@@ -78,7 +78,7 @@ Column {
         }
         CcRow {
             icon: "󰐕"
-            label: I18n.t("Ajouter ou configurer une imprimante…")
+            label: I18n.t("ADD_PRINTER")
             clickable: true
             separator: false
             onClicked: Quickshell.execDetached(["system-config-printer"])

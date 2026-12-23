@@ -31,7 +31,7 @@ Item {
             width: ListView.view.width
             source: modelData.image ?? ""
             title: modelData.name
-            subtitle: (modelData.mine ? I18n.t("Vous : %1", [modelData.text]) : modelData.text) || I18n.t("Image")
+            subtitle: (modelData.mine ? I18n.t("MSG_YOU_X", [modelData.text]) : modelData.text) || I18n.t("MSG_IMAGE")
             trailing: Phone.when(modelData.time)
             badge: modelData.unread
             strong: modelData.unread > 0
@@ -126,7 +126,7 @@ Item {
                     anchors.right: message.modelData.mine ? parent.right : undefined
                     leftPadding: 8
                     rightPadding: 8
-                    text: message.modelData.failed ? I18n.t("Non envoyé") : Phone.when(message.modelData.time)
+                    text: message.modelData.failed ? I18n.t("MSG_NOT_SENT") : Phone.when(message.modelData.time)
                     color: message.modelData.failed ? Theme.bad : Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 4
@@ -140,7 +140,7 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             enabled: !sending
             opacity: sending ? 0.5 : 1
-            placeholder: sending ? I18n.t("Envoi…") : I18n.t("Écrire un message")
+            placeholder: sending ? I18n.t("MSG_SENDING") : I18n.t("MSG_WRITE")
             onAccepted: message => {
                 if (message.trim() === "") return;
                 sending = true;

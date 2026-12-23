@@ -50,19 +50,19 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Heure")
+        title: I18n.t("TIME")
         CcRow {
             icon: "󰖟"
-            label: I18n.t("Régler l'heure automatiquement")
-            hint: root.ntp ? (root.info.NTPSynchronized === "yes" ? I18n.t("Synchronisée par Internet.") : I18n.t("Synchronisation en cours…"))
-                           : I18n.t("Désactivé : l'heure peut dériver.")
+            label: I18n.t("TIME_SET_AUTO")
+            hint: root.ntp ? (root.info.NTPSynchronized === "yes" ? I18n.t("NTP_ON_HINT") : I18n.t("SYNCING"))
+                           : I18n.t("NTP_OFF_HINT")
             Toggle { checked: root.ntp; onToggled: act.run(["timedatectl", "set-ntp", root.ntp ? "false" : "true"]) }
         }
         CcRow {
             icon: "󰥔"
             visible: !root.ntp
-            label: I18n.t("Régler l'heure manuellement")
-            hint: I18n.t("Format : AAAA-MM-JJ HH:MM")
+            label: I18n.t("TIME_SET_MANUAL")
+            hint: I18n.t("DATE_FORMAT_HINT")
             CcField {
                 width: 220
                 placeholder: Qt.formatDateTime(root.now, "yyyy-MM-dd HH:mm")
@@ -71,17 +71,17 @@ Column {
         }
         CcRow {
             icon: "󰥔"
-            label: I18n.t("Fuseau horaire")
+            label: I18n.t("TIMEZONE")
             value: root.info.Timezone ?? ""
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Fuseau horaire"),
+            onClicked: ShellState.askPick(I18n.t("TIMEZONE"),
                 root.zones.map(z => ({ value: z, label: z.replace(/_/g, " ").replace(/\//g, " / ") })), root.info.Timezone,
                 z => act.run(["timedatectl", "set-timezone", z]))
         }
         CcRow {
             icon: "󰔟"
-            label: I18n.t("Horloge matérielle à l'heure locale")
-            hint: I18n.t("À activer seulement en double démarrage avec Windows si l'heure se décale.")
+            label: I18n.t("RTC_LOCAL_TIME")
+            hint: I18n.t("RTC_LOCAL_TIME_HINT")
             separator: false
             Toggle {
                 checked: root.info.LocalRTC === "yes"
@@ -92,15 +92,15 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Affichage")
+        title: I18n.t("DISPLAY")
         CcRow {
             icon: "󰔛"
-            label: I18n.t("Format 24 heures")
+            label: I18n.t("FORMAT_24H")
             Toggle { checked: root.s.clock24h; onToggled: root.s.clock24h = !root.s.clock24h }
         }
         CcRow {
             icon: "󱎫"
-            label: I18n.t("Afficher les secondes dans la barre")
+            label: I18n.t("BAR_SHOW_SECONDS")
             separator: false
             Toggle { checked: root.s.clockSeconds; onToggled: root.s.clockSeconds = !root.s.clockSeconds }
         }

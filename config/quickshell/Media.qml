@@ -128,10 +128,10 @@ Singleton {
     // Quelque chose à afficher dans la barre ?
     readonly property bool active: phone !== null || (player !== null && (playing || (player.trackTitle ?? "") !== "")) || fallbackActive
 
-    readonly property string title: phone ? (phone.title ?? "") : player ? (player.trackTitle || player.identity || "Lecture") : fallbackApp
-    readonly property string artist: phone ? (phone.artist ?? "") : player ? (player.trackArtist ?? "") : I18n.t("Lecture audio")
+    readonly property string title: phone ? (phone.title ?? "") : player ? (player.trackTitle || player.identity || I18n.t("PLAYBACK")) : fallbackApp
+    readonly property string artist: phone ? (phone.artist ?? "") : player ? (player.trackArtist ?? "") : I18n.t("AUDIO_PLAYBACK")
     readonly property string artUrl: phone ? (phone.image ? "file://" + phone.image : "") : player?.trackArtUrl ?? ""
-    readonly property string source: phone ? (Phone.phone?.name ?? I18n.t("Téléphone")) + (phone.app ? " · " + phone.app : "") : player ? (player.identity ?? "") : fallbackApp
+    readonly property string source: phone ? (Phone.phone?.name ?? I18n.t("PHONE")) + (phone.app ? " · " + phone.app : "") : player ? (player.identity ?? "") : fallbackApp
 
     // Détection simplifiée des vidéos (lecteurs vidéo, ou navigateur sans métadonnées musicales)
     readonly property bool isVideo: {

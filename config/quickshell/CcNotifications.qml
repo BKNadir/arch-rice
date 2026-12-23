@@ -12,29 +12,29 @@ Column {
         width: root.w
         CcRow {
             icon: "󰂛"
-            label: I18n.t("Ne pas déranger")
-            hint: I18n.t("Masque les notifications, sauf les alertes critiques (batterie faible…).")
+            label: I18n.t("DND")
+            hint: I18n.t("DND_HINT")
             Toggle { checked: ShellState.dnd; onToggled: ShellState.dnd = !ShellState.dnd }
         }
         CcRow {
             icon: "󰂞"
-            label: I18n.t("Son des notifications")
+            label: I18n.t("NOTIF_SOUND")
             Toggle { checked: Settings.data.notifySound; onToggled: Settings.data.notifySound = !Settings.data.notifySound }
         }
         CcRow {
             icon: "󰓃"
-            label: I18n.t("Son de notification")
+            label: I18n.t("NOTIF_SOUND_TITLE")
             value: NotifySound.labelOf(Settings.data.notifySoundFile)
             clickable: true
             onClicked: ShellState.openControl("son")
         }
         CcRow {
             icon: "󰎟"
-            label: I18n.t("Envoyer une notification de test")
+            label: I18n.t("NOTIF_SEND_TEST")
             separator: false
             CcButton {
-                text: I18n.t("Tester")
-                onClicked: Quickshell.execDetached(["notify-send", "-a", I18n.t("Centre de contrôle"), I18n.t("Notification de test"), I18n.t("Les notifications fonctionnent.")])
+                text: I18n.t("TEST")
+                onClicked: Quickshell.execDetached(["notify-send", "-a", I18n.t("CONTROL_CENTER"), I18n.t("NOTIF_TEST_TITLE"), I18n.t("NOTIF_TEST_BODY")])
             }
         }
     }

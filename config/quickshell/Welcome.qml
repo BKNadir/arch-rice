@@ -15,7 +15,7 @@ Scope {
     readonly property bool fromGreeter: Quickshell.env("QS_GREETER_FIRST") === "1"
     readonly property string user: Quickshell.env("QS_GREETER_USER") || Quickshell.env("USER") || ""
     readonly property string sessionName: Quickshell.env("QS_GREETER_SESSION_NAME") || ""
-    readonly property string hello: Quickshell.env("QS_GREETER_WELCOME_TEXT") || I18n.t("Bienvenue")
+    readonly property string hello: Quickshell.env("QS_GREETER_WELCOME_TEXT") || I18n.t("WELCOME")
 
     property real appear: 1
     property bool finished: !root.fromGreeter

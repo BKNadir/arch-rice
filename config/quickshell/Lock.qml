@@ -32,13 +32,13 @@ Scope {
                 ShellState.locked = false;
                 root.status = "";
             } else {
-                root.status = I18n.t("Mot de passe incorrect");
+                root.status = I18n.t("ERR_PWD_WRONG");
             }
             root.password = "";
         }
 
         onError: () => {
-            root.status = I18n.t("Erreur d'authentification");
+            root.status = I18n.t("ERR_AUTH");
             root.password = "";
         }
     }
@@ -79,7 +79,7 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDateTime(clock.date, Settings.data.clock24h ? "HH:mm" : I18n.t("h:mm AP"))
+                    text: Qt.formatDateTime(clock.date, Settings.data.clock24h ? "HH:mm" : I18n.t("TIME_FORMAT_AP"))
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: 96
@@ -127,7 +127,7 @@ Scope {
                         Text {
                             anchors.centerIn: parent
                             visible: field.text === ""
-                            text: root.busy ? I18n.t("Vérification…") : I18n.t("Mot de passe")
+                            text: root.busy ? I18n.t("CHECKING") : I18n.t("PWD")
                             color: Theme.fgDim
                             font: field.font
                         }

@@ -165,7 +165,7 @@ Scope {
                                 Text {
                                     width: parent.width - when.implicitWidth
                                     elide: Text.ElideRight
-                                    text: notif.modelData.appName || "Notification"
+                                    text: notif.modelData.appName || I18n.t("NOTIF")
                                     color: Theme.fgDim
                                     font.family: Theme.font
                                     font.pixelSize: Theme.fontSize - 3
@@ -174,7 +174,7 @@ Scope {
                                 }
                                 Text {
                                     id: when
-                                    text: "maintenant"
+                                    text: I18n.t("NOW")
                                     color: Theme.fgDim
                                     font.family: Theme.font
                                     font.pixelSize: Theme.fontSize - 3

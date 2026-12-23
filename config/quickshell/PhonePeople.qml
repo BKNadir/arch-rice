@@ -18,18 +18,18 @@ Item {
 
     function describe(call: var): string {
         switch (call.kind) {
-        case "missed": return I18n.t("Appel manqué");
-        case "refused": return I18n.t("Appel refusé");
-        case "voicemail": return I18n.t("Messagerie vocale");
-        case "outgoing": return I18n.t("Appel sortant") + " · " + Phone.lasting(call.seconds);
-        default: return I18n.t("Appel entrant") + " · " + Phone.lasting(call.seconds);
+        case "missed": return I18n.t("CALL_MISSED");
+        case "refused": return I18n.t("CALL_DECLINED");
+        case "voicemail": return I18n.t("CALL_VOICEMAIL");
+        case "outgoing": return I18n.t("CALL_OUTGOING") + " · " + Phone.lasting(call.seconds);
+        default: return I18n.t("CALL_INCOMING") + " · " + Phone.lasting(call.seconds);
         }
     }
 
     CcField {
         id: search
         width: parent.width
-        placeholder: I18n.t("Chercher un contact")
+        placeholder: I18n.t("SEARCH_CONTACT")
     }
     ListView {
         anchors { left: parent.left; right: parent.right; top: search.bottom; bottom: parent.bottom; topMargin: 8 }
@@ -40,7 +40,7 @@ Item {
             required property var modelData
             width: ListView.view.width
             source: modelData.image ?? ""
-            title: modelData.name || modelData.number || I18n.t("Numéro masqué")
+            title: modelData.name || modelData.number || I18n.t("CALL_HIDDEN_NBR")
             subtitle: root.searching ? modelData.number : root.describe(modelData)
             subtitleColor: modelData.kind === "missed" ? Theme.bad : Theme.fgDim
             trailing: root.searching ? "" : Phone.when(modelData.time)
@@ -53,9 +53,9 @@ Item {
                 iconColor: Theme.accent
                 active: true
                 onClicked: ShellState.confirm = {
-                    title: I18n.t("Appeler %1 ?", [parent.modelData.name || parent.modelData.number]),
+                    title: I18n.t("CALL_X_ASK", [parent.modelData.name || parent.modelData.number]),
                     text: parent.modelData.number,
-                    button: I18n.t("Appeler"),
+                    button: I18n.t("CALL"),
                     action: () => Phone.run("call.dial", parent.modelData.number)
                 }
             }

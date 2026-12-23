@@ -32,38 +32,38 @@ Column {
     CcCard {
         width: root.w
         visible: !Phone.online
-        CcRow { icon: "󰀦"; label: I18n.t("Le service My Phone ne répond pas"); separator: false }
+        CcRow { icon: "󰀦"; label: I18n.t("ERR_PHONE_SERVICE_DOWN"); separator: false }
     }
 
     // Not linked, or linked: what this computer is to the phone.
     CcCard {
         width: root.w
         visible: Phone.online && !root.busy
-        hint: root.state_ === "linked" ? I18n.t("Délier retire seulement ce PC : vos autres ordinateurs restent liés au téléphone.")
-                                       : I18n.t("Il faut l'application « Lien avec Windows » sur le téléphone, et le même compte Microsoft des deux côtés.")
+        hint: root.state_ === "linked" ? I18n.t("PHONE_UNLINK_HINT")
+                                       : I18n.t("PHONE_LINK_NEEDS_HINT")
         CcRow {
             visible: root.state_ === "linked"
             icon: "󰄜"
-            label: root.setup.phone ?? Phone.phone?.name ?? I18n.t("Téléphone lié")
-            hint: Phone.linked ? I18n.t("Lié · en ligne") : I18n.t("Lié · en attente du téléphone")
+            label: root.setup.phone ?? Phone.phone?.name ?? I18n.t("PHONE_LINKED")
+            hint: Phone.linked ? I18n.t("PHONE_LINKED_ONLINE") : I18n.t("PHONE_LINKED_WAITING")
             CcButton {
-                text: I18n.t("Délier")
+                text: I18n.t("UNLINK")
                 danger: true
                 onClicked: ShellState.confirm = {
-                    title: I18n.t("Délier le téléphone ?"),
-                    text: I18n.t("Messages, photos, notifications et partage de connexion ne marcheront plus sur ce PC."),
-                    button: I18n.t("Délier"),
+                    title: I18n.t("PHONE_UNLINK_ASK"),
+                    text: I18n.t("PHONE_UNLINK_ASK_HINT"),
+                    button: I18n.t("UNLINK"),
                     action: () => Phone.run("setup.unlink")
                 }
             }
         }
         CcRow {
             icon: "󰐲"
-            label: root.state_ === "linked" ? I18n.t("Refaire la liaison") : I18n.t("Lier un téléphone")
-            hint: I18n.t("Connexion au compte Microsoft, puis code QR à scanner.")
+            label: root.state_ === "linked" ? I18n.t("PHONE_RELINK") : I18n.t("PHONE_LINK")
+            hint: I18n.t("PHONE_RELINK_HINT")
             separator: false
             CcButton {
-                text: root.state_ === "linked" ? I18n.t("Recommencer") : I18n.t("Lier")
+                text: root.state_ === "linked" ? I18n.t("REDO") : I18n.t("LINK")
                 primary: root.state_ !== "linked"
                 onClicked: Phone.run("setup.start")
             }
@@ -85,10 +85,10 @@ Column {
     CcCard {
         width: root.w
         visible: Phone.online && root.busy
-        title: root.state_ === "code" ? I18n.t("Étape 1 sur 3 : compte Microsoft")
-             : root.state_ === "scan" ? I18n.t("Étape 2 sur 3 : code QR")
-             : root.state_ === "starting" ? I18n.t("Préparation")
-             : I18n.t("Étape 3 sur 3 : confirmation")
+        title: root.state_ === "code" ? I18n.t("LINK_STEP_1_ACCOUNT")
+             : root.state_ === "scan" ? I18n.t("LINK_STEP_2_QR")
+             : root.state_ === "starting" ? I18n.t("PREPARING")
+             : I18n.t("LINK_STEP_3_CONFIRM")
 
         Column {
             width: parent.width
@@ -98,12 +98,12 @@ Column {
 
             Note {
                 visible: root.state_ === "starting"
-                text: I18n.t("Un instant…")
+                text: I18n.t("ONE_MOMENT")
             }
 
             Note {
                 visible: root.state_ === "code"
-                text: I18n.t("Ouvrez la page Microsoft, connectez-vous et tapez ce code :")
+                text: I18n.t("LINK_MS_CODE_HINT")
             }
             Code { visible: root.state_ === "code"; text: root.setup.code ?? "" }
             Row {
@@ -112,7 +112,7 @@ Column {
                 spacing: 10
                 CcButton {
                     icon: "󰏌"
-                    text: I18n.t("Copier le code et ouvrir la page")
+                    text: I18n.t("LINK_COPY_CODE_OPEN_PAGE")
                     primary: true
                     onClicked: {
                         Quickshell.execDetached(["wl-copy", root.setup.code]);
@@ -123,7 +123,7 @@ Column {
 
             Note {
                 visible: root.state_ === "scan"
-                text: I18n.t("Scannez ce code avec l'appareil photo du téléphone, puis suivez les étapes sur le téléphone.")
+                text: I18n.t("LINK_QR_HINT")
             }
             // Always dark on white, with its margin: a camera may not read the theme's colours.
             Rectangle {
@@ -154,30 +154,30 @@ Column {
 
             Note {
                 visible: root.state_ === "pin"
-                text: I18n.t("Tapez ce code sur le téléphone :")
+                text: I18n.t("LINK_PHONE_CODE_HINT")
             }
             Code { visible: root.state_ === "pin"; text: root.setup.pin ?? "" }
 
             Note {
                 visible: root.state_ === "again"
-                text: I18n.t("Le code était faux ou trop vieux.")
+                text: I18n.t("ERR_LINK_CODE_WRONG")
             }
             CcButton {
                 visible: root.state_ === "again"
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: I18n.t("Nouveau code")
+                text: I18n.t("LINK_NEW_CODE")
                 primary: true
                 onClicked: Phone.run("setup.again")
             }
 
             Note {
                 visible: root.state_ === "accept"
-                text: I18n.t("Acceptez les autorisations demandées sur le téléphone.")
+                text: I18n.t("LINK_PERMISSIONS_HINT")
             }
 
             CcButton {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: I18n.t("Annuler")
+                text: I18n.t("CANCEL")
                 onClicked: Phone.run("setup.stop")
             }
         }
@@ -189,9 +189,9 @@ Column {
         visible: Phone.online
         CcRow {
             icon: "󰂯"
-            label: I18n.t("Bluetooth du téléphone")
-            hint: Phone.phone === null ? I18n.t("À appairer aussi : c'est lui qui allume le partage de connexion.")
-                                       : I18n.t("%1 est appairé.", [Phone.phone.name])
+            label: I18n.t("PHONE_BT")
+            hint: Phone.phone === null ? I18n.t("PHONE_BT_HINT")
+                                       : I18n.t("X_IS_PAIRED", [Phone.phone.name])
             clickable: true
             separator: false
             onClicked: ShellState.controlPage = "bluetooth"

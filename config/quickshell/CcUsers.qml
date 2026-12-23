@@ -65,7 +65,7 @@ Column {
 
     function saveKey(t: string): void {
         if (krSave.running) return;
-        if (t === "") { root.secMsg = I18n.t("Entre la clé du trousseau."); root.secBad = true; return; }
+        if (t === "") { root.secMsg = I18n.t("KEYRING_ENTER_KEY"); root.secBad = true; return; }
         krSave.run([root.keyringBin, "save"], t + "\n");
     }
     Cmd {
@@ -73,10 +73,10 @@ Column {
         onDone: (out, code) => {
             if (code === 0) {
                 keyField.text = "";
-                root.secMsg = I18n.t("Clé enregistrée.");
+                root.secMsg = I18n.t("KEYRING_KEY_SAVED");
                 root.secBad = false;
             } else {
-                root.secMsg = root.err.includes("invalid password") ? I18n.t("Clé incorrecte.") : I18n.t("Impossible d'accéder au trousseau.");
+                root.secMsg = root.err.includes("invalid password") ? I18n.t("ERR_KEYRING_KEY_WRONG") : I18n.t("ERR_KEYRING_ACCESS");
                 root.secBad = true;
             }
             root.refreshSecurity();
@@ -84,14 +84,14 @@ Column {
     }
     Cmd {
         id: krForget
-        onDone: { root.secMsg = I18n.t("Clé supprimée."); root.secBad = false; root.refreshSecurity(); }
+        onDone: { root.secMsg = I18n.t("KEYRING_KEY_REMOVED"); root.secBad = false; root.refreshSecurity(); }
     }
     function forgetKey(): void { krForget.run([root.keyringBin, "forget"]) }
 
     function changeKey(): void {
         if (krChange.running) return;
         const old = oldKeyField.text, nw = newKeyField.text;
-        if (nw === "") { root.pwMsg = I18n.t("Le nouveau mot de passe ne peut pas être vide."); root.pwBad = true; return; }
+        if (nw === "") { root.pwMsg = I18n.t("ERR_NEW_PWD_EMPTY"); root.pwBad = true; return; }
         krChange.run([root.keyringBin, "change"], old + "\n" + nw + "\n");
     }
     Cmd {
@@ -100,11 +100,11 @@ Column {
             if (code === 0) {
                 oldKeyField.text = "";
                 newKeyField.text = "";
-                root.pwMsg = I18n.t("Mot de passe du trousseau changé.");
+                root.pwMsg = I18n.t("KEYRING_PWD_CHANGED");
                 root.pwBad = false;
                 root.refreshSecurity();
             } else {
-                root.pwMsg = root.err.includes("invalid password") ? I18n.t("Mot de passe actuel du trousseau incorrect.") : I18n.t("Impossible de changer le mot de passe du trousseau.");
+                root.pwMsg = root.err.includes("invalid password") ? I18n.t("ERR_KEYRING_PWD_WRONG") : I18n.t("ERR_KEYRING_PWD_CHANGE");
                 root.pwBad = true;
             }
         }
@@ -113,19 +113,19 @@ Column {
     function askRename(t: string): void {
         const u = t.trim();
         if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(u) || u === "root") {
-            root.secMsg = I18n.t("Identifiant invalide (minuscules, chiffres, « _ » ou « - », 32 caractères max).");
+            root.secMsg = I18n.t("ERR_USERNAME_INVALID");
             root.secBad = true;
             return;
         }
         if (u === root.me.user) {
-            root.secMsg = I18n.t("C'est déjà ton identifiant.");
+            root.secMsg = I18n.t("ERR_USERNAME_SAME");
             root.secBad = true;
             return;
         }
         root.secMsg = "";
-        ShellState.askConfirm(I18n.t("Renommer le compte ?"),
-            I18n.t("L'identifiant passera de %1 à %2 au prochain démarrage ; le dossier personnel devient /home/%2.", [root.me.user, u]),
-            I18n.t("Renommer"), () => root.term(I18n.t("Renommer"), "sudo arch-rice-rename-user schedule " + u));
+        ShellState.askConfirm(I18n.t("RENAME_ACCOUNT_ASK"),
+            I18n.t("RENAME_X_TO_Y_HINT", [root.me.user, u]),
+            I18n.t("RENAME"), () => root.term(I18n.t("RENAME"), "sudo arch-rice-rename-user schedule " + u));
     }
 
     Component.onCompleted: { refresh(); faceCheck.run(["test", "-f", root.home + "/.face"]); refreshSecurity(); }
@@ -180,91 +180,91 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             Text { text: root.me.name || root.me.user || ""; color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize + 8; font.weight: Font.DemiBold }
-            Text { text: root.me.user ? "@" + root.me.user + " · " + (root.me.groups.includes("wheel") ? I18n.t("Administrateur") : I18n.t("Utilisateur standard")) : ""; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize }
+            Text { text: root.me.user ? "@" + root.me.user + " · " + (root.me.groups.includes("wheel") ? I18n.t("ADMIN") : I18n.t("USER_STANDARD")) : ""; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize }
         }
     }
     Cmd {
         id: pics
-        onDone: out => ShellState.askPick(I18n.t("Photo du compte"),
+        onDone: out => ShellState.askPick(I18n.t("ACCOUNT_PICTURE"),
             out.split("\n").filter(f => f).map(f => ({ value: f, label: f.split("/").pop(), hint: f })), "",
             f => act.run(["magick", f, "-resize", "256x256^", "-gravity", "center", "-extent", "256x256", root.home + "/.face"]))
     }
 
     CcCard {
         width: root.w
-        title: I18n.t("Mon compte")
+        title: I18n.t("MY_ACCOUNT")
         CcRow {
             icon: "󰀄"
-            label: I18n.t("Nom complet")
-            hint: I18n.t("Affiché sur l'écran de connexion.")
+            label: I18n.t("FULL_NAME")
+            hint: I18n.t("SHOWN_ON_LOGIN_SCREEN")
             CcField {
                 width: 240
                 text: root.me.name ?? ""
-                onAccepted: t => root.term(I18n.t("Nom complet"), "chfn -f \"" + t.replace(/"/g, "") + "\"")
+                onAccepted: t => root.term(I18n.t("FULL_NAME"), "chfn -f \"" + t.replace(/"/g, "") + "\"")
             }
         }
         CcRow {
             icon: "󰌋"
-            label: I18n.t("Mot de passe")
+            label: I18n.t("PWD")
             clickable: true
-            value: I18n.t("Changer…")
-            onClicked: root.term(I18n.t("Mot de passe"), "passwd")
+            value: I18n.t("CHANGE_BTN")
+            onClicked: root.term(I18n.t("PWD"), "passwd")
         }
         CcRow {
             icon: "󰆍"
-            label: I18n.t("Shell")
+            label: I18n.t("SHELL")
             value: root.me.shell ?? ""
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Shell"), root.shells.map(x => ({ value: x, label: x.split("/").pop(), hint: x })), root.me.shell,
-                                          v => root.term(I18n.t("Shell"), "chsh -s " + v))
+            onClicked: ShellState.askPick(I18n.t("SHELL"), root.shells.map(x => ({ value: x, label: x.split("/").pop(), hint: x })), root.me.shell,
+                                          v => root.term(I18n.t("SHELL"), "chsh -s " + v))
         }
-        CcRow { icon: "󰋜"; label: I18n.t("Dossier personnel"); value: root.me.home ?? "" }
-        CcRow { icon: "󰀎"; label: I18n.t("Groupes"); hint: (root.me.groups ?? []).join(", "); separator: false }
+        CcRow { icon: "󰋜"; label: I18n.t("HOME_FOLDER"); value: root.me.home ?? "" }
+        CcRow { icon: "󰀎"; label: I18n.t("GROUPS"); hint: (root.me.groups ?? []).join(", "); separator: false }
     }
 
     CcCard {
         width: root.w
-        title: I18n.t("Sécurité")
+        title: I18n.t("SECURITY")
         CcRow {
             icon: "󰀄"
-            label: I18n.t("Identifiant de connexion")
+            label: I18n.t("LOGIN_NAME")
             hint: root.pendingRename !== ""
-                ? I18n.t("Renommage en attente : %1 → %2 (appliqué au prochain démarrage).", root.pendingRename.split(/\s+/))
-                : I18n.t("Nom utilisé pour ouvrir la session. Le changement s'applique au prochain démarrage et déplace le dossier personnel.")
+                ? I18n.t("RENAME_X_TO_Y_PENDING", root.pendingRename.split(/\s+/))
+                : I18n.t("LOGIN_NAME_HINT")
             Row {
                 spacing: 8
                 CcField {
                     id: loginField
                     width: 190
                     anchors.verticalCenter: parent.verticalCenter
-                    placeholder: I18n.t("Nouvel identifiant")
+                    placeholder: I18n.t("USERNAME_NEW")
                     onAccepted: t => root.askRename(t)
                 }
                 CcButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Renommer")
+                    text: I18n.t("RENAME")
                     onClicked: root.askRename(loginField.text)
                 }
                 CcButton {
                     visible: root.pendingRename !== ""
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Annuler")
-                    onClicked: root.term(I18n.t("Renommer"), "sudo arch-rice-rename-user cancel")
+                    text: I18n.t("CANCEL")
+                    onClicked: root.term(I18n.t("RENAME"), "sudo arch-rice-rename-user cancel")
                 }
             }
         }
         CcRow {
             icon: root.keyringLocked === "0" ? "󰌾" : "󰌿"
-            label: I18n.t("Trousseau de mots de passe")
+            label: I18n.t("KEYRING")
             hint: root.keyringSaved
-                ? I18n.t("Clé enregistrée : le trousseau est déverrouillé automatiquement à la connexion.")
-                : I18n.t("Déverrouillé à la connexion si son mot de passe est identique à celui de la session.")
-            value: root.keyringLocked === "0" ? I18n.t("Déverrouillé") : I18n.t("Verrouillé")
+                ? I18n.t("KEYRING_KEY_SAVED_AUTO")
+                : I18n.t("KEYRING_UNLOCK_HINT")
+            value: root.keyringLocked === "0" ? I18n.t("UNLOCKED") : I18n.t("LOCKED")
         }
         CcRow {
             icon: "󰌋"
-            label: I18n.t("Clé du trousseau")
-            hint: I18n.t("Pour un mot de passe de trousseau différent de celui de la session. Enregistrée dans ~/.config/arch-rice/keyring.key, lisible par ton compte uniquement.")
+            label: I18n.t("KEYRING_KEY")
+            hint: I18n.t("KEYRING_KEY_HINT")
             Row {
                 spacing: 8
                 CcField {
@@ -273,19 +273,19 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     password: true
                     revealable: true
-                    placeholder: I18n.t("Clé du trousseau")
+                    placeholder: I18n.t("KEYRING_KEY")
                     onAccepted: t => root.saveKey(t)
                 }
                 CcButton {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.keyringSaved ? I18n.t("Mettre à jour") : I18n.t("Enregistrer")
+                    text: root.keyringSaved ? I18n.t("UPDATE") : I18n.t("SAVE")
                     busy: krSave.running
                     onClicked: root.saveKey(keyField.text)
                 }
                 CcButton {
                     visible: root.keyringSaved
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Oublier")
+                    text: I18n.t("FORGET")
                     onClicked: root.forgetKey()
                 }
             }
@@ -305,10 +305,10 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Mot de passe du trousseau")
+        title: I18n.t("KEYRING_PWD")
         CcRow {
             icon: "󰌋"
-            label: I18n.t("Mot de passe actuel")
+            label: I18n.t("PWD_CURRENT")
             CcField {
                 id: oldKeyField
                 width: 220
@@ -318,8 +318,8 @@ Column {
         }
         CcRow {
             icon: "󰌋"
-            label: I18n.t("Nouveau mot de passe")
-            hint: I18n.t("Si une clé est enregistrée, elle est mise à jour avec le nouveau mot de passe.")
+            label: I18n.t("PWD_NEW")
+            hint: I18n.t("KEYRING_KEY_UPDATE_HINT")
             CcField {
                 id: newKeyField
                 width: 220
@@ -330,10 +330,10 @@ Column {
         }
         CcRow {
             icon: "󰑓"
-            label: I18n.t("Changer le mot de passe du trousseau")
+            label: I18n.t("KEYRING_CHANGE_PWD")
             separator: false
             CcButton {
-                text: I18n.t("Changer")
+                text: I18n.t("CHANGE")
                 busy: krChange.running
                 onClicked: root.changeKey()
             }
@@ -352,18 +352,18 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Autres utilisateurs")
+        title: I18n.t("OTHER_USERS")
         Repeater {
             model: root.users.filter(u => u.user !== root.me.user)
             CcRow { required property var modelData; icon: "󰀉"; label: modelData.name || modelData.user; value: modelData.user }
         }
         CcRow {
             icon: "󰐕"
-            label: I18n.t("Ajouter un utilisateur…")
-            hint: I18n.t("Dans le terminal, avec ton mot de passe administrateur.")
+            label: I18n.t("ADD_USER")
+            hint: I18n.t("PWD_IN_TERMINAL_HINT")
             clickable: true
             separator: false
-            onClicked: root.term(I18n.t("Ajouter un utilisateur…"), "read -p 'Identifiant du nouvel utilisateur : ' u && sudo useradd -m -G users \"$u\" && sudo passwd \"$u\"")
+            onClicked: root.term(I18n.t("ADD_USER"), "read -p 'Identifiant du nouvel utilisateur : ' u && sudo useradd -m -G users \"$u\" && sudo passwd \"$u\"")
         }
     }
 }

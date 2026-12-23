@@ -50,19 +50,19 @@ Column {
         width: root.w
         CcRow {
             icon: root.checking ? "󰑓" : root.total > 0 ? "󰚰" : "󰄬"
-            label: root.checking ? I18n.t("Recherche des mises à jour…")
-                 : root.total > 0 ? I18n.t("%1 mises à jour disponibles", [root.total]) : I18n.t("Le système est à jour")
-            hint: root.lastCheck ? I18n.t("Dernière vérification : %1", [root.lastCheck]) : ""
+            label: root.checking ? I18n.t("CHECKING_UPDATES")
+                 : root.total > 0 ? I18n.t("X_UPDATES_AVAILABLE", [root.total]) : I18n.t("SYSTEM_UP_TO_DATE")
+            hint: root.lastCheck ? I18n.t("LAST_CHECK_X", [root.lastCheck]) : ""
             separator: false
             Row {
                 spacing: 8
-                CcButton { text: I18n.t("Vérifier"); busy: root.checking; onClicked: root.check() }
+                CcButton { text: I18n.t("CHECK"); busy: root.checking; onClicked: root.check() }
                 CcButton {
                     visible: root.total > 0
                     primary: true
                     icon: "󰚰"
-                    text: I18n.t("Tout mettre à jour")
-                    onClicked: root.term(I18n.t("Mises à jour"), "yay -Syu" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
+                    text: I18n.t("UPDATE_ALL")
+                    onClicked: root.term(I18n.t("UPDATES"), "yay -Syu" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
                 }
             }
         }
@@ -88,21 +88,21 @@ Column {
         }
     }
 
-    UpdList { title: I18n.t("Paquets officiels (%1)", [root.repo.length]); items: root.repo }
-    UpdList { title: I18n.t("AUR (%1)", [root.aur.length]); items: root.aur }
-    UpdList { title: I18n.t("Flatpak (%1)", [root.flat.length]); items: root.flat }
+    UpdList { title: I18n.t("PKGS_OFFICIAL_X", [root.repo.length]); items: root.repo }
+    UpdList { title: I18n.t("AUR_X", [root.aur.length]); items: root.aur }
+    UpdList { title: I18n.t("FLATPAK_X", [root.flat.length]); items: root.flat }
 
     CcCard {
         width: root.w
-        title: I18n.t("Micrologiciels")
+        title: I18n.t("FIRMWARE")
         CcRow {
             icon: "󰍛"
-            label: I18n.t("Mises à jour du BIOS et des périphériques")
-            hint: root.fwupd ? I18n.t("Via fwupd (LVFS).") : I18n.t("Nécessite fwupd.")
+            label: I18n.t("FIRMWARE_HINT")
+            hint: root.fwupd ? I18n.t("VIA_FWUPD") : I18n.t("REQUIRES_FWUPD")
             separator: false
             CcButton {
-                text: root.fwupd ? I18n.t("Rechercher") : I18n.t("Installer")
-                onClicked: root.term(I18n.t("Micrologiciels"), root.fwupd ? "fwupdmgr refresh; fwupdmgr get-updates && fwupdmgr update" : "sudo pacman -S --needed fwupd")
+                text: root.fwupd ? I18n.t("SEARCH") : I18n.t("INSTALL")
+                onClicked: root.term(I18n.t("FIRMWARE"), root.fwupd ? "fwupdmgr refresh; fwupdmgr get-updates && fwupdmgr update" : "sudo pacman -S --needed fwupd")
             }
         }
     }

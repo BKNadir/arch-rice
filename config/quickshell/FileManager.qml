@@ -12,7 +12,7 @@ FloatingWindow {
     id: win
 
     readonly property bool open: ShellState.fileManagerOpen
-    title: I18n.t("Fichiers")
+    title: I18n.t("FILES")
     implicitWidth: 1320
     implicitHeight: 860
     color: "transparent"
@@ -103,18 +103,18 @@ FloatingWindow {
     }
     function locationLabel(uri: string): string {
         if (!uri) return "";
-        if (uri === homeUri || uri === "file://" + Quickshell.env("HOME")) return I18n.t("Accueil");
-        if (uri === "trash:///") return I18n.t("Corbeille");
+        if (uri === homeUri || uri === "file://" + Quickshell.env("HOME")) return I18n.t("HOME");
+        if (uri === "trash:///") return I18n.t("TRASH");
         if (uri.startsWith("file://")) {
             const p = formatLocation(uri);
-            if (p === "/") return I18n.t("Système");
+            if (p === "/") return I18n.t("SYSTEM");
             return p.replace(/\/+$/, "").split("/").pop() || "/";
         }
         return uri;
     }
     function humanSize(b: real): string {
         if (!b || b < 0) return "—";
-        const u = ["o", "Ko", "Mo", "Go", "To"];
+        const u = ["UNIT_B", "UNIT_KB", "UNIT_MB", "UNIT_GB", "UNIT_TB"];
         let i = 0, n = b;
         while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
         return (i === 0 ? Math.round(n) : n.toFixed(1)) + " " + I18n.t(u[i]);
@@ -256,8 +256,8 @@ FloatingWindow {
         onDone: (out, code) => {
             win.busy = false;
             let res = {};
-            try { res = JSON.parse(out.trim()); } catch (e) { res = { ok: false, error: out || I18n.t("Erreur inconnue") }; }
-            if (!res.ok) win.showToast(res.error || I18n.t("Échec de l'opération"), true);
+            try { res = JSON.parse(out.trim()); } catch (e) { res = { ok: false, error: out || I18n.t("ERR_UNKNOWN") }; }
+            if (!res.ok) win.showToast(I18n.t(res.error || "") || I18n.t("ERR_OPERATION"), true);
             else if (win.opLabel !== "") win.showToast(win.opLabel, false);
             const after = win.opAfter;
             win.opAfter = null;
@@ -269,7 +269,7 @@ FloatingWindow {
         }
     }
     function runOp(args: var, stdinData: string, okMsg: string, after: var): void {
-        if (win.busy) { win.showToast(I18n.t("Opération en cours…"), true); return; }
+        if (win.busy) { win.showToast(I18n.t("OPERATION_RUNNING"), true); return; }
         win.busy = true;
         win.opLabel = okMsg ?? "";
         win.opAfter = after ?? null;
@@ -280,46 +280,46 @@ FloatingWindow {
     }
     function actionCopy(cut: bool): void {
         const sel = selectedUris();
-        if (sel.length === 0) { win.showToast(I18n.t("Aucun fichier sélectionné"), true); return; }
+        if (sel.length === 0) { win.showToast(I18n.t("NO_FILE_SELECTED"), true); return; }
         win.clipboard = sel;
         win.clipMode = cut ? "cut" : "copy";
-        win.showToast(cut ? I18n.t("%1 élément(s) coupé(s)", [sel.length]) : I18n.t("%1 élément(s) copié(s)", [sel.length]), false);
+        win.showToast(cut ? I18n.t("X_ITEMS_CUT", [sel.length]) : I18n.t("X_ITEMS_COPIED", [sel.length]), false);
     }
     function actionPaste(): void {
-        if (clipboard.length === 0) { win.showToast(I18n.t("Presse-papiers vide"), true); return; }
+        if (clipboard.length === 0) { win.showToast(I18n.t("CLIPBOARD_EMPTY"), true); return; }
         const dest = activePane.uri;
         const move = clipMode === "cut";
         const items = clipboard.slice();
-        runOp([helper, move ? "move" : "copy", dest].concat(items), "", move ? I18n.t("Élément(s) déplacé(s)") : I18n.t("Élément(s) copié(s)"), res => {
+        runOp([helper, move ? "move" : "copy", dest].concat(items), "", move ? I18n.t("ITEMS_MOVED") : I18n.t("ITEMS_COPIED"), res => {
             if (res.ok && move) { win.clipboard = []; win.clipMode = ""; }
         });
     }
     function actionTransfer(move: bool): void {
-        if (!isSplit) { win.showToast(I18n.t("Activez deux panneaux d'abord"), true); return; }
+        if (!isSplit) { win.showToast(I18n.t("ERR_NEEDS_TWO_PANES"), true); return; }
         const sel = selectedUris();
-        if (sel.length === 0) { win.showToast(I18n.t("Aucun fichier sélectionné"), true); return; }
+        if (sel.length === 0) { win.showToast(I18n.t("NO_FILE_SELECTED"), true); return; }
         const dest = otherPane.uri;
         if (!dest) return;
         runOp([helper, move ? "move" : "copy", dest].concat(sel), "",
-              move ? I18n.t("Élément(s) déplacé(s) vers l'autre panneau") : I18n.t("Élément(s) copié(s) vers l'autre panneau"));
+              move ? I18n.t("ITEMS_MOVED_OTHER_PANE") : I18n.t("ITEMS_COPIED_OTHER_PANE"));
     }
     function actionRefresh(): void {
         if (activePane && activePane.uri !== "") activePane.refresh();
     }
     function actionDelete(): void {
         const sel = selectedUris();
-        if (sel.length === 0) { win.showToast(I18n.t("Aucun fichier sélectionné"), true); return; }
+        if (sel.length === 0) { win.showToast(I18n.t("NO_FILE_SELECTED"), true); return; }
         const inTrash = activePane.uri.startsWith("trash:///");
         if (inTrash) {
             confirmReq = {
-                title: I18n.t("Supprimer définitivement ?"),
-                text: I18n.t("%1 élément(s) seront supprimés définitivement.", [sel.length]),
-                button: I18n.t("Supprimer"),
-                action: () => runOp([helper, "remove"].concat(sel), "", I18n.t("Élément(s) supprimé(s)"))
+                title: I18n.t("DELETE_FOREVER_ASK"),
+                text: I18n.t("X_ITEMS_DELETE_HINT", [sel.length]),
+                button: I18n.t("DELETE"),
+                action: () => runOp([helper, "remove"].concat(sel), "", I18n.t("ITEMS_DELETED"))
             };
             return;
         }
-        runOp([helper, "trash"].concat(sel), "", I18n.t("Élément(s) placé(s) dans la corbeille"));
+        runOp([helper, "trash"].concat(sel), "", I18n.t("ITEMS_TRASHED"));
     }
     function actionOpenSelected(): void {
         const sel = selectedUris();
@@ -344,24 +344,24 @@ FloatingWindow {
         if (!d) return;
         const value = dialogField.text.trim();
         if (value === "") return;
-        if (d.mode === "mkdir") runOp([helper, "mkdir", d.parentUri, value], "", I18n.t("Dossier créé"));
-        else if (d.mode === "touch") runOp([helper, "touch", d.parentUri, value], "", I18n.t("Fichier créé"));
-        else if (d.mode === "rename") runOp([helper, "rename", d.target, value], "", I18n.t("Renommé"));
+        if (d.mode === "mkdir") runOp([helper, "mkdir", d.parentUri, value], "", I18n.t("FOLDER_CREATED"));
+        else if (d.mode === "touch") runOp([helper, "touch", d.parentUri, value], "", I18n.t("FILE_CREATED"));
+        else if (d.mode === "rename") runOp([helper, "rename", d.target, value], "", I18n.t("RENAMED"));
         dialog = null;
     }
     function promptNewFolder(): void {
         if (!activePane || activePane.uri === "") return;
-        openDialog({ mode: "mkdir", title: I18n.t("Nouveau dossier"), value: I18n.t("Nouveau dossier"), parentUri: activePane.uri });
+        openDialog({ mode: "mkdir", title: I18n.t("FOLDER_NEW"), value: I18n.t("FOLDER_NEW"), parentUri: activePane.uri });
     }
     function promptNewFile(): void {
         if (!activePane || activePane.uri === "") return;
-        openDialog({ mode: "touch", title: I18n.t("Nouveau fichier"), value: "nouveau.txt", parentUri: activePane.uri });
+        openDialog({ mode: "touch", title: I18n.t("FILE_NEW"), value: "nouveau.txt", parentUri: activePane.uri });
     }
     function promptRename(): void {
         const sel = selectedUris();
-        if (sel.length !== 1 || !activePane) { win.showToast(I18n.t("Sélectionnez un seul élément"), true); return; }
+        if (sel.length !== 1 || !activePane) { win.showToast(I18n.t("ERR_SELECT_ONE"), true); return; }
         const e = activePane.entries.find(x => x.uri === sel[0]);
-        if (e) openDialog({ mode: "rename", title: I18n.t("Renommer"), value: e.name, target: e.uri });
+        if (e) openDialog({ mode: "rename", title: I18n.t("RENAME"), value: e.name, target: e.uri });
     }
 
     // ---- Partage réseau -----------------------------------------------------
@@ -388,14 +388,14 @@ FloatingWindow {
     }
     function submitMount(): void {
         const uri = schemeUri();
-        if (uri === "") { win.showToast(I18n.t("Indique un serveur"), true); return; }
+        if (uri === "") { win.showToast(I18n.t("ERR_SERVER_EMPTY"), true); return; }
         const opts = {
             user: (shareForm.user ?? "").trim(),
             password: shareForm.password ?? "",
             domain: (shareForm.domain ?? "").trim(),
             anonymous: !!shareForm.anonymous
         };
-        runOp([helper, "mount", uri], JSON.stringify(opts), I18n.t("Partage monté"), res => {
+        runOp([helper, "mount", uri], JSON.stringify(opts), I18n.t("SHARE_MOUNTED"), res => {
             if (res.ok) {
                 shareOpen = false;
                 activePane.navigate(uri, true);
@@ -403,7 +403,7 @@ FloatingWindow {
         });
     }
     function unmount(uri: string): void {
-        runOp([helper, "unmount", uri], "", I18n.t("Partage déconnecté"), () => {
+        runOp([helper, "unmount", uri], "", I18n.t("SHARE_DISCONNECTED"), () => {
             placesCmd.run([helper, "places"]);
         });
     }
@@ -692,9 +692,9 @@ FloatingWindow {
                 onStreamFinished: {
                     pane.loading = false;
                     let res = {};
-                    try { res = JSON.parse(text.trim()); } catch (e) { res = { ok: false, error: I18n.t("Réponse invalide du gestionnaire de fichiers") }; }
+                    try { res = JSON.parse(text.trim()); } catch (e) { res = { ok: false, error: I18n.t("ERR_FILES_BAD_ANSWER") }; }
                     if (!res.ok) {
-                        pane.errorText = res.error || I18n.t("Impossible d'ouvrir ce dossier");
+                        pane.errorText = I18n.t(res.error || "") || I18n.t("ERR_FOLDER_OPEN");
                         pane.entries = [];
                         return;
                     }
@@ -743,7 +743,7 @@ FloatingWindow {
                 anchors.rightMargin: 4
                 width: 128
                 height: 30
-                placeholder: I18n.t("Filtrer…")
+                placeholder: I18n.t("FILTER_PLACEHOLDER")
                 input.onTextChanged: if (pane.filterText !== input.text) pane.filterText = input.text
             }
             CcField {
@@ -753,7 +753,7 @@ FloatingWindow {
                 anchors.right: filterField.left
                 anchors.rightMargin: 6
                 height: 30
-                placeholder: I18n.t("Chemin ou adresse (smb://, nfs://, sftp://…)")
+                placeholder: I18n.t("PATH_PLACEHOLDER")
                 onAccepted: t => { pane.navigate(t.trim(), true); if (pane.manager) pane.manager.focusRoot(); }
             }
         }
@@ -770,9 +770,9 @@ FloatingWindow {
             height: 24
             radius: 6
             color: Qt.rgba(1, 1, 1, 0.03)
-            Text { x: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Nom"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
-            Text { width: 78; horizontalAlignment: Text.AlignRight; anchors.right: dateCol.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Taille"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
-            Text { id: dateCol; width: 126; horizontalAlignment: Text.AlignRight; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Modifié"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
+            Text { x: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("NAME"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
+            Text { width: 78; horizontalAlignment: Text.AlignRight; anchors.right: dateCol.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("SIZE"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
+            Text { id: dateCol; width: 126; horizontalAlignment: Text.AlignRight; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: I18n.t("MODIFIED"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold }
         }
 
         // Liste des fichiers
@@ -889,12 +889,12 @@ FloatingWindow {
             visible: !pane.loading && pane.errorText !== ""
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰅖"; color: Theme.bad; font.family: Theme.iconFont; font.pixelSize: 28 }
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pane.errorText; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 1; wrapMode: Text.WordWrap }
-            CcButton { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Réessayer"); onClicked: pane.refresh() }
+            CcButton { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("RETRY"); onClicked: pane.refresh() }
         }
         Text {
             anchors.centerIn: parent
             visible: !pane.loading && pane.errorText === "" && pane.entries.length === 0
-            text: I18n.t("Dossier vide")
+            text: I18n.t("FOLDER_EMPTY")
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize
@@ -923,9 +923,9 @@ FloatingWindow {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: pane.loading ? I18n.t("Chargement…")
-                    : (pane.shown.length + " " + (pane.shown.length === 1 ? I18n.t("élément") : I18n.t("éléments")))
-                      + (pane.selectedUris.length > 0 ? " · " + pane.selectedUris.length + " " + I18n.t("sélectionné(s)") + (pane.selSize > 0 ? " (" + pane.manager.humanSize(pane.selSize) + ")" : "") : "")
+                text: pane.loading ? I18n.t("LOADING")
+                    : (pane.shown.length + " " + (pane.shown.length === 1 ? I18n.t("ITEM_LOWER") : I18n.t("ITEMS_LOWER")))
+                      + (pane.selectedUris.length > 0 ? " · " + pane.selectedUris.length + " " + I18n.t("SELECTED_LOWER") + (pane.selSize > 0 ? " (" + pane.manager.humanSize(pane.selSize) + ")" : "") : "")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
@@ -933,7 +933,7 @@ FloatingWindow {
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: pane.fsSize > 0 ? I18n.t("%1 libres sur %2", [pane.manager.humanSize(pane.fsFree), pane.manager.humanSize(pane.fsSize)]) : ""
+                text: pane.fsSize > 0 ? I18n.t("X_FREE_OF_Y", [pane.manager.humanSize(pane.fsFree), pane.manager.humanSize(pane.fsSize)]) : ""
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
@@ -970,7 +970,7 @@ FloatingWindow {
                     color: Theme.accentSoft
                     Text { anchors.centerIn: parent; text: "󰉋"; color: Theme.accent; font.family: Theme.iconFont; font.pixelSize: 16 }
                 }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Fichiers"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize + 3; font.weight: Font.DemiBold }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("FILES"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize + 3; font.weight: Font.DemiBold }
                 Text { anchors.verticalCenter: parent.verticalCenter; visible: win.busy; text: "󰑓"; color: Theme.accent; font.family: Theme.iconFont; font.pixelSize: 15; RotationAnimation on rotation { running: win.busy; loops: Animation.Infinite; from: 0; to: 360; duration: 900 } }
                 Text { anchors.verticalCenter: parent.verticalCenter; visible: win.busy && win.opLabel !== ""; text: win.opLabel; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 2 }
             }
@@ -1044,7 +1044,7 @@ FloatingWindow {
                             id: tabLabel
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, 150)
-                            text: modelData.title || I18n.t("Fichiers")
+                            text: modelData.title || I18n.t("FILES")
                             elide: Text.ElideMiddle
                             color: Theme.fg
                             font.family: Theme.font
@@ -1092,18 +1092,18 @@ FloatingWindow {
                 id: flow
                 width: parent.width
                 spacing: 6
-                ToolButton { icon: "󰕘"; label: I18n.t("Deux panneaux"); active: win.isSplit; primary: win.isSplit; onClicked: win.toggleSplit() }
-                ToolButton { icon: "󰉋"; label: I18n.t("Nouveau dossier"); onClicked: win.promptNewFolder() }
-                ToolButton { icon: "󰈔"; label: I18n.t("Nouveau fichier"); onClicked: win.promptNewFile() }
-                ToolButton { icon: "󰆏"; label: I18n.t("Copier"); onClicked: win.actionCopy(false) }
-                ToolButton { icon: "󰆐"; label: I18n.t("Couper"); onClicked: win.actionCopy(true) }
-                ToolButton { icon: "󰆒"; label: I18n.t("Coller"); enabled: win.clipboard.length > 0; onClicked: win.actionPaste() }
-                ToolButton { icon: "󰁔"; label: I18n.t("Copier vers l'autre"); enabled: win.isSplit; onClicked: win.actionTransfer(false) }
-                ToolButton { icon: "󰑮"; label: I18n.t("Déplacer vers l'autre"); enabled: win.isSplit; onClicked: win.actionTransfer(true) }
-                ToolButton { icon: "󰏫"; label: I18n.t("Renommer"); onClicked: win.promptRename() }
-                ToolButton { icon: "󰩹"; label: I18n.t("Supprimer"); onClicked: win.actionDelete() }
-                ToolButton { icon: "󰖟"; label: I18n.t("Partage réseau"); onClicked: win.openShareDialog() }
-                ToolButton { icon: "󰑓"; label: I18n.t("Actualiser"); onClicked: win.actionRefresh() }
+                ToolButton { icon: "󰕘"; label: I18n.t("TWO_PANES"); active: win.isSplit; primary: win.isSplit; onClicked: win.toggleSplit() }
+                ToolButton { icon: "󰉋"; label: I18n.t("FOLDER_NEW"); onClicked: win.promptNewFolder() }
+                ToolButton { icon: "󰈔"; label: I18n.t("FILE_NEW"); onClicked: win.promptNewFile() }
+                ToolButton { icon: "󰆏"; label: I18n.t("COPY"); onClicked: win.actionCopy(false) }
+                ToolButton { icon: "󰆐"; label: I18n.t("CUT"); onClicked: win.actionCopy(true) }
+                ToolButton { icon: "󰆒"; label: I18n.t("PASTE"); enabled: win.clipboard.length > 0; onClicked: win.actionPaste() }
+                ToolButton { icon: "󰁔"; label: I18n.t("COPY_TO_OTHER"); enabled: win.isSplit; onClicked: win.actionTransfer(false) }
+                ToolButton { icon: "󰑮"; label: I18n.t("MOVE_TO_OTHER"); enabled: win.isSplit; onClicked: win.actionTransfer(true) }
+                ToolButton { icon: "󰏫"; label: I18n.t("RENAME"); onClicked: win.promptRename() }
+                ToolButton { icon: "󰩹"; label: I18n.t("DELETE"); onClicked: win.actionDelete() }
+                ToolButton { icon: "󰖟"; label: I18n.t("SHARE_NET"); onClicked: win.openShareDialog() }
+                ToolButton { icon: "󰑓"; label: I18n.t("REFRESH"); onClicked: win.actionRefresh() }
             }
         }
 
@@ -1142,7 +1142,7 @@ FloatingWindow {
                         width: parent.width
                         spacing: 2
 
-                        Text { leftPadding: 8; topPadding: 4; bottomPadding: 4; text: I18n.t("Accès rapide"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: 0.5 }
+                        Text { leftPadding: 8; topPadding: 4; bottomPadding: 4; text: I18n.t("QUICK_ACCESS"); color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSize - 3; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: 0.5 }
                         Repeater {
                             model: win.places
                             delegate: Rectangle {
@@ -1192,7 +1192,7 @@ FloatingWindow {
                         ToolButton {
                             width: sideCol.width
                             icon: "󰖟"
-                            label: I18n.t("Partages réseau…")
+                            label: I18n.t("SHARES_NET_BTN")
                             onClicked: win.openShareDialog()
                         }
                         Repeater {
@@ -1301,7 +1301,7 @@ FloatingWindow {
                 id: clipLabel
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: win.clipboard.length > 0 ? (win.clipMode === "cut" ? I18n.t("Presse-papiers : %1 à déplacer", [win.clipboard.length]) : I18n.t("Presse-papiers : %1 à copier", [win.clipboard.length])) : ""
+                text: win.clipboard.length > 0 ? (win.clipMode === "cut" ? I18n.t("CLIPBOARD_X_TO_MOVE", [win.clipboard.length]) : I18n.t("CLIPBOARD_X_TO_COPY", [win.clipboard.length])) : ""
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
@@ -1364,20 +1364,20 @@ FloatingWindow {
                             }
                             signal activated(var entry)
                         }
-                        MenuItem { icon: "󰈑"; label: I18n.t("Ouvrir"); onActivated: e => win.openEntry(e, win.activePane) }
-                        MenuItem { icon: "󰆏"; label: I18n.t("Copier"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(false); } }
-                        MenuItem { icon: "󰆐"; label: I18n.t("Couper"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(true); } }
-                        MenuItem { icon: "󰆒"; label: I18n.t("Coller"); enabled: win.clipboard.length > 0; onActivated: e => { win.actionPaste(); } }
+                        MenuItem { icon: "󰈑"; label: I18n.t("OPEN_BTN"); onActivated: e => win.openEntry(e, win.activePane) }
+                        MenuItem { icon: "󰆏"; label: I18n.t("COPY"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(false); } }
+                        MenuItem { icon: "󰆐"; label: I18n.t("CUT"); onActivated: e => { win.activePane.selectSingle(e); win.actionCopy(true); } }
+                        MenuItem { icon: "󰆒"; label: I18n.t("PASTE"); enabled: win.clipboard.length > 0; onActivated: e => { win.actionPaste(); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
-                        MenuItem { icon: "󰁔"; label: I18n.t("Copier vers l'autre panneau"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(false); } }
-                        MenuItem { icon: "󰑮"; label: I18n.t("Déplacer vers l'autre panneau"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(true); } }
+                        MenuItem { icon: "󰁔"; label: I18n.t("COPY_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(false); } }
+                        MenuItem { icon: "󰑮"; label: I18n.t("MOVE_TO_OTHER_PANE"); enabled: win.isSplit; onActivated: e => { win.activePane.selectSingle(e); win.actionTransfer(true); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
-                        MenuItem { icon: "󰏫"; label: I18n.t("Renommer"); onActivated: e => { win.activePane.selectSingle(e); win.promptRename(); } }
-                        MenuItem { icon: "󰩹"; label: I18n.t("Supprimer"); danger: true; onActivated: e => { win.activePane.selectSingle(e); win.actionDelete(); } }
+                        MenuItem { icon: "󰏫"; label: I18n.t("RENAME"); onActivated: e => { win.activePane.selectSingle(e); win.promptRename(); } }
+                        MenuItem { icon: "󰩹"; label: I18n.t("DELETE"); danger: true; onActivated: e => { win.activePane.selectSingle(e); win.actionDelete(); } }
                         Rectangle { width: menuCol.width; height: 1; color: Theme.border }
-                        MenuItem { icon: "󰉋"; label: I18n.t("Nouveau dossier"); onActivated: e => win.promptNewFolder() }
-                        MenuItem { icon: "󰈔"; label: I18n.t("Nouveau fichier"); onActivated: e => win.promptNewFile() }
-                        MenuItem { icon: "󰑓"; label: I18n.t("Actualiser"); onActivated: e => win.actionRefresh() }
+                        MenuItem { icon: "󰉋"; label: I18n.t("FOLDER_NEW"); onActivated: e => win.promptNewFolder() }
+                        MenuItem { icon: "󰈔"; label: I18n.t("FILE_NEW"); onActivated: e => win.promptNewFile() }
+                        MenuItem { icon: "󰑓"; label: I18n.t("REFRESH"); onActivated: e => win.actionRefresh() }
                     }
                 }
             }
@@ -1411,14 +1411,14 @@ FloatingWindow {
                         CcField {
                             id: dialogField
                             width: parent.width
-                            placeholder: I18n.t("Nom")
+                            placeholder: I18n.t("NAME")
                             onAccepted: win.submitDialog()
                         }
                         Row {
                             anchors.right: parent.right
                             spacing: 8
-                            CcButton { text: I18n.t("Annuler"); onClicked: win.dialog = null }
-                            CcButton { text: I18n.t("Valider"); primary: true; onClicked: win.submitDialog() }
+                            CcButton { text: I18n.t("CANCEL"); onClicked: win.dialog = null }
+                            CcButton { text: I18n.t("CONFIRM"); primary: true; onClicked: win.submitDialog() }
                         }
                     }
                 }
@@ -1448,8 +1448,8 @@ FloatingWindow {
                         Row {
                             anchors.right: parent.right
                             spacing: 8
-                            CcButton { text: I18n.t("Annuler"); onClicked: win.confirmReq = null }
-                            CcButton { text: win.confirmReq ? win.confirmReq.button : I18n.t("Supprimer"); danger: true; onClicked: { const a = win.confirmReq ? win.confirmReq.action : null; win.confirmReq = null; if (a) a(); } }
+                            CcButton { text: I18n.t("CANCEL"); onClicked: win.confirmReq = null }
+                            CcButton { text: win.confirmReq ? win.confirmReq.button : I18n.t("DELETE"); danger: true; onClicked: { const a = win.confirmReq ? win.confirmReq.action : null; win.confirmReq = null; if (a) a(); } }
                         }
                     }
                 }
@@ -1474,7 +1474,7 @@ FloatingWindow {
                         anchors.top: parent.top
                         anchors.margins: 18
                         spacing: 10
-                        Text { text: I18n.t("Monter un partage réseau"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize + 2; font.weight: Font.DemiBold }
+                        Text { text: I18n.t("SHARE_MOUNT"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize + 2; font.weight: Font.DemiBold }
                         Row {
                             spacing: 6
                             Repeater {
@@ -1499,28 +1499,28 @@ FloatingWindow {
                         Row {
                             width: parent.width
                             spacing: 8
-                            CcField { id: shareHost; width: parent.width * 0.52; placeholder: I18n.t("Serveur (ex. nas.local)"); text: win.shareForm.host; onTextChanged: if (win.shareForm.host !== text) win.setShare("host", text) }
-                            CcField { width: parent.width * 0.48 - 8; placeholder: I18n.t("Partage / chemin (ex. public)"); text: win.shareForm.path; onTextChanged: if (win.shareForm.path !== text) win.setShare("path", text) }
+                            CcField { id: shareHost; width: parent.width * 0.52; placeholder: I18n.t("SERVER_PLACEHOLDER"); text: win.shareForm.host; onTextChanged: if (win.shareForm.host !== text) win.setShare("host", text) }
+                            CcField { width: parent.width * 0.48 - 8; placeholder: I18n.t("SHARE_PATH_PLACEHOLDER"); text: win.shareForm.path; onTextChanged: if (win.shareForm.path !== text) win.setShare("path", text) }
                         }
                         Row {
                             width: parent.width
                             spacing: 8
-                            CcField { width: parent.width * 0.31; placeholder: I18n.t("Utilisateur"); text: win.shareForm.user; onTextChanged: if (win.shareForm.user !== text) win.setShare("user", text) }
-                            CcField { width: parent.width * 0.38; placeholder: I18n.t("Mot de passe"); password: true; text: win.shareForm.password; onTextChanged: if (win.shareForm.password !== text) win.setShare("password", text) }
-                            CcField { width: parent.width * 0.31 - 16; placeholder: I18n.t("Domaine"); text: win.shareForm.domain; onTextChanged: if (win.shareForm.domain !== text) win.setShare("domain", text) }
+                            CcField { width: parent.width * 0.31; placeholder: I18n.t("USER_NAME"); text: win.shareForm.user; onTextChanged: if (win.shareForm.user !== text) win.setShare("user", text) }
+                            CcField { width: parent.width * 0.38; placeholder: I18n.t("PWD"); password: true; text: win.shareForm.password; onTextChanged: if (win.shareForm.password !== text) win.setShare("password", text) }
+                            CcField { width: parent.width * 0.31 - 16; placeholder: I18n.t("DOMAIN"); text: win.shareForm.domain; onTextChanged: if (win.shareForm.domain !== text) win.setShare("domain", text) }
                         }
                         Row {
                             width: parent.width
                             spacing: 8
                             Toggle { anchors.verticalCenter: parent.verticalCenter; checked: win.shareForm.anonymous; onToggled: win.setShare("anonymous", !win.shareForm.anonymous) }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("Connexion anonyme"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize - 1 }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.t("ANONYMOUS_LOGIN"); color: Theme.fg; font.family: Theme.font; font.pixelSize: Theme.fontSize - 1 }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: win.schemeUri(); color: Theme.fgDim; font.family: Theme.iconFont; font.pixelSize: Theme.fontSize - 3; elide: Text.ElideMiddle; width: Math.min(implicitWidth, parent.width * 0.5) }
                         }
                         Row {
                             anchors.right: parent.right
                             spacing: 8
-                            CcButton { text: I18n.t("Annuler"); onClicked: win.shareOpen = false }
-                            CcButton { text: I18n.t("Monter"); primary: true; busy: win.busy; onClicked: win.submitMount() }
+                            CcButton { text: I18n.t("CANCEL"); onClicked: win.shareOpen = false }
+                            CcButton { text: I18n.t("MOUNT"); primary: true; busy: win.busy; onClicked: win.submitMount() }
                         }
                     }
                 }

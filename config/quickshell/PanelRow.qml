@@ -92,7 +92,7 @@ MouseArea {
             width: parent.width
             visible: text !== ""
             elide: Text.ElideRight
-            text: root.busy ? I18n.t("Connexion…") : root.subtitle
+            text: root.busy ? I18n.t("CONNECTING") : root.subtitle
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2

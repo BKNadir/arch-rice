@@ -58,24 +58,24 @@ Column {
     function nodeName(n): string {
         const p = n.properties ?? {};
         const nick = p["node.nick"] || n.nickname || "";
-        const pretty = { "Speaker": I18n.t("Haut-parleurs"), "Headphones": I18n.t("Casque"), "Mic": I18n.t("Microphone") };
+        const pretty = { "Speaker": I18n.t("SPEAKERS"), "Headphones": I18n.t("HEADSET"), "Mic": I18n.t("MIC") };
         if (nick !== "") return pretty[nick] ?? nick;
-        return p["device.profile.description"] || n.description || n.name || I18n.t("Inconnu");
+        return p["device.profile.description"] || n.description || n.name || I18n.t("UNKNOWN");
     }
     function chooseSound(): void {
         const items = NotifySound.builtins.map(b => ({
-            value: b.id, label: I18n.t(b.label), hint: I18n.t("Son inclus")
+            value: b.id, label: I18n.t(b.label), hint: I18n.t("SOUND_INCLUDED")
         }));
         if (NotifySound.isCustom(Settings.data.notifySoundFile)) {
             const f = Settings.data.notifySoundFile;
-            items.unshift({ value: f, label: f.split("/").pop(), hint: I18n.t("Son personnalisé") });
+            items.unshift({ value: f, label: f.split("/").pop(), hint: I18n.t("SOUND_CUSTOM") });
         }
         items.push({
             value: "__custom__",
-            label: I18n.t("Choisir mon propre son…"),
-            hint: I18n.t("Fichier audio .ogg, .oga, .wav, .mp3, .flac")
+            label: I18n.t("SOUND_CHOOSE_OWN"),
+            hint: I18n.t("SOUND_FILE_TYPES")
         });
-        ShellState.askPick(I18n.t("Son de notification"), items, Settings.data.notifySoundFile, v => {
+        ShellState.askPick(I18n.t("NOTIF_SOUND_TITLE"), items, Settings.data.notifySoundFile, v => {
             if (v === "__custom__") root.pickCustomSound();
             else {
                 Settings.data.notifySoundFile = v;
@@ -94,7 +94,7 @@ Column {
         id: soundFiles
         onDone: out => {
             const files = out.split("\n").filter(f => f.length > 0);
-            ShellState.askPick(I18n.t("Choisir un son"),
+            ShellState.askPick(I18n.t("SOUND_CHOOSE"),
                 files.map(f => ({ value: f, label: f.split("/").pop(), hint: f })),
                 NotifySound.isCustom(Settings.data.notifySoundFile) ? Settings.data.notifySoundFile : "",
                 f => {
@@ -114,7 +114,7 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Sorties, entrées et applications")
+        title: I18n.t("AUDIO_MIXER_HINT")
         AudioPanel { width: parent.width; embedded: true }
     }
 
@@ -122,7 +122,7 @@ Column {
     CcCard {
         width: root.w
         visible: root.sinks.length > 0
-        title: I18n.t("Sortie")
+        title: I18n.t("OUTPUT")
 
         Repeater {
             model: root.sinks
@@ -142,7 +142,7 @@ Column {
     CcCard {
         width: root.w
         visible: root.sources.length > 0
-        title: I18n.t("Microphone")
+        title: I18n.t("MIC")
 
         Repeater {
             model: root.sources
@@ -161,13 +161,13 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Tester")
+        title: I18n.t("TEST")
         CcRow {
             icon: "󰓃"
-            label: I18n.t("Tester la sortie")
-            hint: (root.sink ? (root.sink.description || root.sink.name) + " · " : "") + I18n.t("Gauche → Droite → Stéréo")
+            label: I18n.t("TEST_OUTPUT")
+            hint: (root.sink ? (root.sink.description || root.sink.name) + " · " : "") + I18n.t("TEST_OUTPUT_STEPS")
             CcButton {
-                text: I18n.t("Jouer un son")
+                text: I18n.t("PLAY_SOUND")
                 icon: "󰐊"
                 onClicked: Quickshell.execDetached(["sh", "-c",
                     'pw-play --channel-map FL "$1"; pw-play --channel-map FR "$2"; pw-play "$3"',
@@ -179,8 +179,8 @@ Column {
         }
         CcRow {
             icon: "󰍬"
-            label: I18n.t("Micro")
-            hint: root.source ? (root.source.description || root.source.name) : I18n.t("Aucun micro")
+            label: I18n.t("KEY_MIC")
+            hint: root.source ? (root.source.description || root.source.name) : I18n.t("NO_MIC")
             separator: false
             Toggle {
                 checked: !(root.source?.audio?.muted ?? true)
@@ -191,29 +191,29 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Sons du système")
+        title: I18n.t("SYSTEM_SOUNDS")
         CcRow {
             icon: "󰂞"
-            label: I18n.t("Son des notifications")
-            hint: I18n.t("Un son discret à l'arrivée d'une notification.")
+            label: I18n.t("NOTIF_SOUND")
+            hint: I18n.t("NOTIF_SOUND_HINT")
             Toggle { checked: Settings.data.notifySound; onToggled: Settings.data.notifySound = !Settings.data.notifySound }
         }
         CcRow {
             icon: "󰓃"
-            label: I18n.t("Son de notification")
-            hint: I18n.t("Plusieurs sons inclus ou ton propre fichier audio.")
+            label: I18n.t("NOTIF_SOUND_TITLE")
+            hint: I18n.t("NOTIF_SOUND_CHOICE_HINT")
             value: NotifySound.labelOf(Settings.data.notifySoundFile)
             separator: false
             Row {
                 spacing: 8
                 CcButton {
                     icon: "󰐊"
-                    text: I18n.t("Écouter")
+                    text: I18n.t("LISTEN")
                     onClicked: NotifySound.play()
                 }
                 CcButton {
                     icon: "󰉏"
-                    text: I18n.t("Choisir")
+                    text: I18n.t("CHOOSE")
                     onClicked: root.chooseSound()
                 }
             }

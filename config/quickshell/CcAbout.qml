@@ -36,17 +36,17 @@ Column {
     }
     Cmd { id: act; onDone: info.run(info.command) }
 
-    function human(b: real): string { return (b / 1073741824).toFixed(b > 107374182400 ? 0 : 1) + " " + I18n.t("Go"); }
+    function human(b: real): string { return (b / 1073741824).toFixed(b > 107374182400 ? 0 : 1) + " " + I18n.t("UNIT_GB"); }
     function uptime(sec: int): string {
         const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
-        return (d > 0 ? I18n.t("%1 j", [d]) + " " : "") + I18n.t("%1 h %2 min", [h, m]);
+        return (d > 0 ? I18n.t("X_DAYS", [d]) + " " : "") + I18n.t("X_H_Y_MIN", [h, m]);
     }
     readonly property string summary: [
-        I18n.t("Appareil") + " : " + (i.vendor ?? "") + " " + (i.model ?? ""),
-        I18n.t("Processeur") + " : " + (i.cpu ?? "") + " (" + (i.cores ?? "") + ")",
-        I18n.t("Mémoire") + " : " + human(+i.mem || 0),
-        I18n.t("Carte graphique") + " : " + (i.gpu ?? ""),
-        I18n.t("Système") + " : " + (i.os ?? "") + ", Linux " + (i.kernel ?? ""),
+        I18n.t("DEVICE") + " : " + (i.vendor ?? "") + " " + (i.model ?? ""),
+        I18n.t("CPU") + " : " + (i.cpu ?? "") + " (" + (i.cores ?? "") + ")",
+        I18n.t("MEMORY") + " : " + human(+i.mem || 0),
+        I18n.t("GPU") + " : " + (i.gpu ?? ""),
+        I18n.t("SYSTEM") + " : " + (i.os ?? "") + ", Linux " + (i.kernel ?? ""),
         "Hyprland " + (i.hypr ?? "") + ", Quickshell " + (i.qs ?? "")
     ].join("\n")
 
@@ -72,11 +72,11 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Nom de l'appareil")
-        hint: I18n.t("Visible sur le réseau et par les appareils Bluetooth. Lettres, chiffres et tirets.")
+        title: I18n.t("DEVICE_NAME")
+        hint: I18n.t("DEVICE_NET_NAME_HINT")
         CcRow {
             icon: "󰒍"
-            label: I18n.t("Nom")
+            label: I18n.t("NAME")
             separator: false
             CcField {
                 width: 260
@@ -91,29 +91,29 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Matériel")
-        CcRow { icon: "󰍛"; label: I18n.t("Processeur"); value: (root.i.cpu ?? "") + " · " + I18n.t("%1 cœurs", [root.i.cores ?? ""]) }
-        CcRow { icon: "󰘚"; label: I18n.t("Mémoire"); value: root.human(+root.i.mem || 0) }
-        CcRow { icon: "󰢮"; label: I18n.t("Carte graphique"); value: (root.i.gpu ?? "").replace(/Corporation /, "") }
-        CcRow { icon: "󰋊"; label: I18n.t("Stockage"); value: root.i.disk ? root.human(+root.i.disk.trim().split(/\s+/)[0]) + " · " + root.i.disk.trim().split(/\s+/).slice(1).join(" ") : "" }
-        CcRow { icon: "󰍹"; label: I18n.t("Écran"); value: root.i.res ?? "" }
-        CcRow { icon: "󰌢"; label: I18n.t("Type"); value: I18n.t(({ convertible: "Portable convertible", laptop: "Portable", desktop: "Ordinateur de bureau", tablet: "Tablette" })[root.i.chassis] ?? (root.i.chassis ?? "")); separator: false }
+        title: I18n.t("HARDWARE")
+        CcRow { icon: "󰍛"; label: I18n.t("CPU"); value: (root.i.cpu ?? "") + " · " + I18n.t("X_CORES", [root.i.cores ?? ""]) }
+        CcRow { icon: "󰘚"; label: I18n.t("MEMORY"); value: root.human(+root.i.mem || 0) }
+        CcRow { icon: "󰢮"; label: I18n.t("GPU"); value: (root.i.gpu ?? "").replace(/Corporation /, "") }
+        CcRow { icon: "󰋊"; label: I18n.t("STORAGE"); value: root.i.disk ? root.human(+root.i.disk.trim().split(/\s+/)[0]) + " · " + root.i.disk.trim().split(/\s+/).slice(1).join(" ") : "" }
+        CcRow { icon: "󰍹"; label: I18n.t("SCREEN"); value: root.i.res ?? "" }
+        CcRow { icon: "󰌢"; label: I18n.t("TYPE"); value: I18n.t(({ convertible: "CHASSIS_CONVERTIBLE", laptop: "CHASSIS_LAPTOP", desktop: "CHASSIS_DESKTOP", tablet: "TABLET" })[root.i.chassis] ?? (root.i.chassis ?? "")); separator: false }
     }
 
     CcCard {
         width: root.w
-        title: I18n.t("Logiciels")
-        CcRow { icon: "󰣇"; label: I18n.t("Système"); value: root.i.os ?? "" }
-        CcRow { icon: "󰌽"; label: I18n.t("Noyau"); value: root.i.kernel ?? "" }
+        title: I18n.t("SOFTWARE")
+        CcRow { icon: "󰣇"; label: I18n.t("SYSTEM"); value: root.i.os ?? "" }
+        CcRow { icon: "󰌽"; label: I18n.t("KERNEL"); value: root.i.kernel ?? "" }
         CcRow { icon: "󰖯"; label: "Hyprland"; value: root.i.hypr ?? "" }
         CcRow { icon: "󰕮"; label: "Quickshell"; value: root.i.qs ?? "" }
-        CcRow { icon: "󰏗"; label: I18n.t("Paquets installés"); value: root.i.pkgs ?? "" }
-        CcRow { icon: "󰔟"; label: I18n.t("Allumé depuis"); value: root.uptime(+root.i.up || 0); separator: false }
+        CcRow { icon: "󰏗"; label: I18n.t("PKGS_INSTALLED"); value: root.i.pkgs ?? "" }
+        CcRow { icon: "󰔟"; label: I18n.t("UPTIME"); value: root.uptime(+root.i.up || 0); separator: false }
     }
 
     Row {
         spacing: 8
-        CcButton { icon: "󰆏"; text: I18n.t("Copier les informations"); onClicked: Quickshell.execDetached(["wl-copy", root.summary]) }
+        CcButton { icon: "󰆏"; text: I18n.t("COPY_INFO"); onClicked: Quickshell.execDetached(["wl-copy", root.summary]) }
         CcButton { icon: "󰊤"; text: "arch-rice"; onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/BKNadir/arch-rice"]) }
     }
 }

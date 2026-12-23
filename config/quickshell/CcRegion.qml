@@ -48,18 +48,18 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Langue du DE")
-        hint: I18n.t("Barre, menus, centre de contrôle… Le changement est immédiat.")
+        title: I18n.t("DE_LANG")
+        hint: I18n.t("UI_LANG_HINT")
         CcRow {
             icon: "󰗊"
-            label: I18n.t("Langue de l'interface")
+            label: I18n.t("UI_LANG")
             value: root.s.language === "auto"
-                ? I18n.t("Automatique (%1)", [I18n.languages.find(l => l.code === I18n.systemLang)?.name ?? I18n.systemLang])
+                ? I18n.t("AUTO_X", [I18n.languages.find(l => l.code === I18n.systemLang)?.name ?? I18n.systemLang])
                 : (I18n.languages.find(l => l.code === root.s.language)?.name ?? root.s.language)
             clickable: true
             separator: false
-            onClicked: ShellState.askPick(I18n.t("Langue de l'interface"),
-                [{ value: "auto", label: I18n.t("Automatique (langue du système)") }]
+            onClicked: ShellState.askPick(I18n.t("UI_LANG"),
+                [{ value: "auto", label: I18n.t("AUTO_SYSTEM_LANG") }]
                     .concat(I18n.languages.map(l => ({ value: l.code, label: l.name, hint: l.code }))),
                 root.s.language, v => root.s.language = v)
         }
@@ -67,30 +67,30 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Système")
-        hint: I18n.t("Langue des applications et des messages du système. Prend effet à la prochaine connexion.")
+        title: I18n.t("SYSTEM")
+        hint: I18n.t("SYSTEM_LANG_HINT")
         CcRow {
             icon: "󰊿"
-            label: I18n.t("Langue du système")
+            label: I18n.t("SYSTEM_LANG")
             value: root.localeName(root.current.LANG ?? "")
             clickable: true
-            onClicked: root.pickLocale(I18n.t("Langue du système"), root.current.LANG ?? "",
+            onClicked: root.pickLocale(I18n.t("SYSTEM_LANG"), root.current.LANG ?? "",
                 v => act.run(["localectl", "set-locale", "LANG=" + v].concat(
                     Object.keys(root.current).filter(k => k !== "LANG").map(k => k + "=" + root.current[k]))))
         }
         CcRow {
             icon: "󰃭"
-            label: I18n.t("Formats")
-            hint: I18n.t("Date, heure, nombres, monnaie, unités et papier.")
+            label: I18n.t("FORMATS")
+            hint: I18n.t("FORMATS_HINT")
             value: root.localeName(root.formats)
             clickable: true
-            onClicked: root.pickLocale(I18n.t("Formats"), root.formats,
+            onClicked: root.pickLocale(I18n.t("FORMATS"), root.formats,
                 v => act.run(["localectl", "set-locale", "LANG=" + (root.current.LANG ?? v)].concat(
                     ["LC_TIME", "LC_NUMERIC", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER"].map(k => k + "=" + v))))
         }
         CcRow {
             icon: "󰄨"
-            label: I18n.t("Aperçu")
+            label: I18n.t("PREVIEW")
             separator: false
             value: new Date().toLocaleString(root.fmtLocale, Locale.ShortFormat) + "  ·  "
                    + Number(1234567.89).toLocaleString(root.fmtLocale, "f", 2) + "  ·  "
@@ -100,8 +100,8 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Langues installées")
-        hint: I18n.t("Ajouter une langue la génère pour tout le système (mot de passe demandé dans le terminal).")
+        title: I18n.t("INSTALLED_LANGS")
+        hint: I18n.t("ADD_LANG_HINT")
         Repeater {
             model: root.locales
             CcRow {
@@ -113,12 +113,12 @@ Column {
         }
         CcRow {
             icon: "󰐕"
-            label: I18n.t("Ajouter une langue…")
+            label: I18n.t("ADD_LANG_BTN")
             clickable: true
             separator: false
-            onClicked: ShellState.askPick(I18n.t("Ajouter une langue"),
+            onClicked: ShellState.askPick(I18n.t("ADD_LANG"),
                 root.supported.filter(c => !root.locales.includes(c)).map(c => ({ value: c, label: root.localeName(c), hint: c })), "",
-                v => Terminal.run(I18n.t("Ajouter une langue"),
+                v => Terminal.run(I18n.t("ADD_LANG"),
                     "l='" + v + "'; sudo sed -i \"s/^#\\s*\\($l UTF-8\\)/\\1/\" /etc/locale.gen && grep -q \"^$l UTF-8\" /etc/locale.gen || echo \"$l UTF-8\" | sudo tee -a /etc/locale.gen >/dev/null; "
                     + "sudo locale-gen"))
         }

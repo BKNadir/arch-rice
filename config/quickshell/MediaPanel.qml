@@ -28,7 +28,7 @@ Column {
         onTriggered: root.player?.positionChanged()
     }
 
-    PanelHeader { icon: "󰎈"; title: I18n.t("Lecteur") }
+    PanelHeader { icon: "󰎈"; title: I18n.t("PLAYER") }
 
     // ---- Pochette + infos ----
     Item {
@@ -86,7 +86,7 @@ Column {
             }
             Text {
                 width: parent.width
-                text: root.shown ? Media.title : I18n.t("Aucune lecture en cours")
+                text: root.shown ? Media.title : I18n.t("NOTHING_PLAYING")
                 color: root.shown ? Theme.fg : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 3
@@ -214,7 +214,7 @@ Column {
         spacing: 6
 
         Text {
-            text: I18n.t("Cette application ne fournit pas de commandes de lecture.")
+            text: I18n.t("MEDIA_NO_CONTROLS")
             color: Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2
@@ -266,7 +266,7 @@ Column {
                     id: chipText
                     anchors.centerIn: parent
                     text: chip.remote ? (chip.modelData.playing ? "󰐊 " : "") + "󰄜 " + (chip.modelData.app ?? "")
-                                      : (chip.modelData.isPlaying ? "󰐊 " : "") + (chip.modelData.identity || "Lecteur")
+                                      : (chip.modelData.isPlaying ? "󰐊 " : "") + (chip.modelData.identity || I18n.t("PLAYER"))
                     color: chip.current ? Theme.accent : Theme.fg
                     font.family: Theme.iconFont
                     font.pixelSize: Theme.fontSize - 2

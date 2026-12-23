@@ -14,7 +14,7 @@ Column {
     property int orphans: 0
 
     function human(b: real): string {
-        const u = ["o", "Ko", "Mo", "Go", "To"];
+        const u = ["UNIT_B", "UNIT_KB", "UNIT_MB", "UNIT_GB", "UNIT_TB"];
         let i = 0;
         while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
         return (i > 1 ? b.toFixed(1) : Math.round(b)) + " " + I18n.t(u[i]);
@@ -53,14 +53,14 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Disques")
+        title: I18n.t("DISKS")
         Repeater {
             model: root.disks
             CcRow {
                 required property var modelData
                 icon: modelData.rota ? "󰋊" : "󰨣"
                 label: (modelData.model || modelData.name).trim()
-                hint: "/dev/" + modelData.name + " · " + (modelData.rota ? I18n.t("Disque dur") : I18n.t("SSD"))
+                hint: "/dev/" + modelData.name + " · " + (modelData.rota ? I18n.t("HDD") : I18n.t("SSD"))
                 value: root.human(modelData.size)
             }
         }
@@ -68,7 +68,7 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Espace utilisé")
+        title: I18n.t("DISK_USED")
         Repeater {
             model: root.mounts
             Item {
@@ -85,7 +85,7 @@ Column {
                 Text {
                     y: 10
                     anchors.right: parent.right
-                    text: I18n.t("%1 libres sur %2", [root.human(modelData.avail), root.human(modelData.size)])
+                    text: I18n.t("X_FREE_OF_Y", [root.human(modelData.avail), root.human(modelData.size)])
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1
@@ -110,43 +110,43 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Nettoyage")
+        title: I18n.t("CLEANUP")
         CcRow {
             icon: "󰏗"
-            label: I18n.t("Cache des paquets (pacman)")
-            hint: I18n.t("Garde la dernière version de chaque paquet installé.")
+            label: I18n.t("CACHE_PACMAN")
+            hint: I18n.t("CACHE_PACMAN_HINT")
             value: root.human(root.sizes["/var/cache/pacman/pkg"] ?? 0)
-            CcButton { text: I18n.t("Nettoyer"); onClicked: root.term(I18n.t("Cache des paquets (pacman)"), "sudo paccache -rk1 && sudo paccache -ruk0") }
+            CcButton { text: I18n.t("CLEAN"); onClicked: root.term(I18n.t("CACHE_PACMAN"), "sudo paccache -rk1 && sudo paccache -ruk0") }
         }
         CcRow {
             icon: "󰣇"
-            label: I18n.t("Cache AUR (yay)")
+            label: I18n.t("CACHE_AUR")
             value: root.human(root.sizes["~/.cache/yay"] ?? 0)
-            CcButton { text: I18n.t("Vider"); onClicked: act.run(["sh", "-c", "rm -rf \"$HOME/.cache/yay\"/*"]) }
+            CcButton { text: I18n.t("EMPTY"); onClicked: act.run(["sh", "-c", "rm -rf \"$HOME/.cache/yay\"/*"]) }
         }
         CcRow {
             icon: "󰋩"
-            label: I18n.t("Miniatures")
+            label: I18n.t("THUMBNAILS")
             value: root.human(root.sizes["~/.cache/thumbnails"] ?? 0)
-            CcButton { text: I18n.t("Vider"); onClicked: act.run(["sh", "-c", "rm -rf \"$HOME/.cache/thumbnails\"/*"]) }
+            CcButton { text: I18n.t("EMPTY"); onClicked: act.run(["sh", "-c", "rm -rf \"$HOME/.cache/thumbnails\"/*"]) }
         }
         CcRow {
             icon: "󰩹"
-            label: I18n.t("Corbeille")
+            label: I18n.t("TRASH")
             value: root.human(root.sizes["~/.local/share/Trash"] ?? 0)
             CcButton {
-                text: I18n.t("Vider")
-                onClicked: ShellState.askConfirm(I18n.t("Vider la corbeille ?"), I18n.t("Les fichiers seront supprimés définitivement."), I18n.t("Vider"),
+                text: I18n.t("EMPTY")
+                onClicked: ShellState.askConfirm(I18n.t("TRASH_EMPTY_ASK"), I18n.t("DELETE_FOREVER_HINT"), I18n.t("EMPTY"),
                                                  () => act.run(["gio", "trash", "--empty"]))
             }
         }
         CcRow {
             icon: "󰆧"
-            label: I18n.t("Paquets orphelins")
-            hint: I18n.t("Dépendances qui ne servent plus à aucun paquet.")
+            label: I18n.t("ORPHAN_PKGS")
+            hint: I18n.t("ORPHAN_PKGS_HINT")
             value: String(root.orphans)
             separator: false
-            CcButton { visible: root.orphans > 0; text: I18n.t("Supprimer"); onClicked: root.term(I18n.t("Paquets orphelins"), "sudo pacman -Rns $(pacman -Qdtq)") }
+            CcButton { visible: root.orphans > 0; text: I18n.t("DELETE"); onClicked: root.term(I18n.t("ORPHAN_PKGS"), "sudo pacman -Rns $(pacman -Qdtq)") }
         }
     }
 }

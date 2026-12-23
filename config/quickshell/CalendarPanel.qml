@@ -52,7 +52,7 @@ Column {
         return list;
     }
 
-    PanelHeader { icon: "󰃭"; title: I18n.t("Calendrier") }
+    PanelHeader { icon: "󰃭"; title: I18n.t("CALENDAR") }
 
     // ---- Navigation entre les mois ----
     Item {

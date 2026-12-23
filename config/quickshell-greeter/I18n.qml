@@ -3,9 +3,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Interface translations. The French source string is the key:
-//   I18n.t("Se connecter")            -> "Sign in" in English
-//   I18n.t("%1 résultats", [n])       -> replaces %1, %2…
+// Interface translations. Keys are short, explicit English in UPPER_SNAKE_CASE:
+//   I18n.t("SIGN_IN")                 -> "Se connecter" in French
+//   I18n.t("X_SESSIONS", [n])         -> replaces %1, %2…
 // Dictionaries: local i18n/<lang>.json first (greeter-specific strings), then the
 // DE's dictionaries: read live in preview from ~/.config/quickshell/i18n/, and under greetd
 // from /var/lib/arch-rice-greeter/i18n/ (copied by arch-rice-greeter-sync).
@@ -46,44 +46,61 @@ Singleton {
 
     property var base: ({})     // DE dictionaries
     property var extra: ({})    // greeter-specific strings
+    property var baseEn: ({})
+    property var extraEn: ({})
 
     function parse(text: string): var {
         try { return JSON.parse(text); } catch (e) { return {}; }
     }
 
+    // Where the DE keeps its dictionary of a language.
+    function basePath(lang: string): string {
+        const name = "i18n/" + lang + ".json";
+        if (Quickshell.env("QS_GREETER_LIVE") === "1") {
+            const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/arch-rice-greeter";
+            return dir + "/" + name;
+        }
+        return (Quickshell.env("HOME") || "") + "/.config/quickshell/" + name;
+    }
+
+    // English, for what the language lacks
+    FileView {
+        path: Quickshell.shellPath("i18n/en.json")
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.extraEn = parse(text())
+    }
+    FileView {
+        path: root.basePath("en")
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.baseEn = parse(text())
+    }
+
     FileView {
         id: extraFile
-        path: root.lang === "fr" ? "" : Quickshell.shellPath("i18n/" + root.lang + ".json")
+        path: Quickshell.shellPath("i18n/" + root.lang + ".json")
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.extra = parse(text())
         onLoadFailed: root.extra = {}
-        onPathChanged: if (path === "") root.extra = {}
     }
 
     FileView {
         id: baseFile
-        path: {
-            if (root.lang === "fr") return "";
-            const name = "i18n/" + root.lang + ".json";
-            if (Quickshell.env("QS_GREETER_LIVE") === "1") {
-                const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/arch-rice-greeter";
-                return dir + "/" + name;
-            }
-            return (Quickshell.env("HOME") || "") + "/.config/quickshell/" + name;
-        }
+        path: root.basePath(root.lang)
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.base = parse(text())
         onLoadFailed: root.base = {}
-        onPathChanged: if (path === "") root.base = {}
     }
 
     function t(s: string, args: var): string {
-        let r = s;
-        if (root.lang !== "fr") r = root.extra[s] ?? root.base[s] ?? s;
+        let r = root.extra[s] ?? root.base[s] ?? root.extraEn[s] ?? root.baseEn[s] ?? s;
         if (args) for (let i = 0; i < args.length; i++) r = r.split("%" + (i + 1)).join(String(args[i]));
         return r;
     }

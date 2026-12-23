@@ -7,11 +7,11 @@ Column {
 
     function name(call: var): string {
         const known = (Phone.topics.contacts ?? []).find(c => c.numbers.some(number => Phone.sameNumber(number, call.number)));
-        return known?.name || call.name || call.number || I18n.t("Numéro masqué");
+        return known?.name || call.name || call.number || I18n.t("CALL_HIDDEN_NBR");
     }
     function describe(state: string): string {
-        return state === "incoming" ? I18n.t("Appel entrant") : state === "outgoing" ? I18n.t("Appel en cours…")
-             : state === "held" ? I18n.t("En attente") : I18n.t("En communication");
+        return state === "incoming" ? I18n.t("CALL_INCOMING") : state === "outgoing" ? I18n.t("CALL_DIALING")
+             : state === "held" ? I18n.t("CALL_ON_HOLD") : I18n.t("CALL_ACTIVE");
     }
 
     Repeater {

@@ -26,22 +26,22 @@ PanelWindow {
     property string query: ""
 
     readonly property var icons: ({
-        "Applications": "󰀻", "Interface": "󰕮", "Captures": "󰹑", "Fenêtres": "󰖯",
-        "Workspaces": "󰍺", "Multimédia": "󰝚", "Système": "󰒓"
+        "CAT_APPS": "󰀻", "CAT_UI": "󰕮", "CAT_CAPTURE": "󰹑", "CAT_WIN": "󰖯",
+        "CAT_WS": "󰍺", "CAT_MEDIA": "󰝚", "CAT_SYSTEM": "󰒓"
     })
 
     readonly property var keyNames: ({
-        "RETURN": "Entrée", "Return": "Entrée", "Tab": "Tab", "PRINT": "Impr", "Print": "Impr",
-        "SPACE": "Espace", "space": "Espace", "Escape": "Échap",
+        "RETURN": "KEY_ENTER", "Return": "KEY_ENTER", "Tab": "KEY_TAB", "PRINT": "KEY_PRINT", "Print": "KEY_PRINT",
+        "SPACE": "KEY_SPACE", "space": "KEY_SPACE", "Escape": "KEY_ESC",
         "left": "←", "right": "→", "up": "↑", "down": "↓",
-        "mouse:272": "Clic gauche", "mouse:273": "Clic droit",
-        "mouse_down": "Molette ↓", "mouse_up": "Molette ↑",
+        "mouse:272": "KEY_CLICK_LEFT", "mouse:273": "KEY_CLICK_RIGHT",
+        "mouse_down": "KEY_WHEEL_DOWN", "mouse_up": "KEY_WHEEL_UP",
         "ampersand": "&", "eacute": "é", "quotedbl": "\"", "apostrophe": "'", "parenleft": "(",
         "section": "§", "egrave": "è", "exclam": "!", "ccedilla": "ç", "agrave": "à",
-        "XF86AudioRaiseVolume": "Vol+", "XF86AudioLowerVolume": "Vol−", "XF86AudioMute": "Muet",
-        "XF86AudioMicMute": "Micro", "XF86MonBrightnessUp": "Lum+", "XF86MonBrightnessDown": "Lum−",
-        "XF86AudioPlay": "Lecture", "XF86AudioPause": "Pause",
-        "XF86AudioNext": "Suivant", "XF86AudioPrev": "Précédent"
+        "XF86AudioRaiseVolume": "KEY_VOL_UP", "XF86AudioLowerVolume": "KEY_VOL_DOWN", "XF86AudioMute": "KEY_MUTE",
+        "XF86AudioMicMute": "KEY_MIC", "XF86MonBrightnessUp": "KEY_BRIGHT_UP", "XF86MonBrightnessDown": "KEY_BRIGHT_DOWN",
+        "XF86AudioPlay": "PLAYBACK", "XF86AudioPause": "PAUSE",
+        "XF86AudioNext": "NEXT", "XF86AudioPrev": "PREV"
     })
 
     function caps(b: var): var {
@@ -62,9 +62,9 @@ PanelWindow {
         for (const b of binds) {
             if (!b.has_description || !b.description) continue;
             const parts = b.description.split("|");
-            const cat = parts.length > 1 ? parts[0] : "Divers";
+            const cat = parts.length > 1 ? parts[0] : "MISC";
             const rawText = parts.length > 1 ? parts[1] : parts[0];
-            const keys = parts.length > 2 ? parts[2].split(" + ") : caps(b);
+            const keys = parts.length > 2 ? I18n.t(parts[2]).split(" + ") : caps(b);
             const hy = I18n.parts(b.description);
             if (!byName[cat]) {
                 byName[cat] = { name: hy.cat, icon: icons[cat] ?? "󰌌", rows: [] };
@@ -184,14 +184,14 @@ PanelWindow {
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text {
-                            text: I18n.t("Raccourcis clavier")
+                            text: I18n.t("KBD_SHORTCUTS")
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize + 5
                             font.weight: Font.DemiBold
                         }
                         Text {
-                            text: I18n.t("Super = touche Windows · Échap pour fermer")
+                            text: I18n.t("HELP_FOOTER")
                             color: Theme.fgDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 2
@@ -242,7 +242,7 @@ PanelWindow {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: search.text === ""
-                            text: I18n.t("Rechercher un raccourci…")
+                            text: I18n.t("SEARCH_SHORTCUT")
                             color: Theme.fgDim
                             font: search.font
                         }
@@ -420,7 +420,7 @@ PanelWindow {
                 visible: win.filtered.length === 0 && win.categories.length > 0
                 width: parent.width - 48
                 horizontalAlignment: Text.AlignHCenter
-                text: I18n.t("Aucun raccourci ne correspond à « ") + win.query + " »"
+                text: I18n.t("NO_SHORTCUT_MATCH") + win.query + " »"
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize

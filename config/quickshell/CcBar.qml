@@ -11,11 +11,11 @@ Column {
 
     CcCard {
         width: Math.min(parent.width, 760)
-        title: I18n.t("Horloge")
+        title: I18n.t("CLOCK")
         CcRow {
             icon: "󰥔"
-            label: I18n.t("Format 24 heures")
-            hint: I18n.t("Sinon 12 heures avec AM / PM.")
+            label: I18n.t("FORMAT_24H")
+            hint: I18n.t("FORMAT_12H_HINT")
             separator: false
             Toggle { checked: root.s.clock24h; onToggled: root.s.clock24h = !root.s.clock24h }
         }

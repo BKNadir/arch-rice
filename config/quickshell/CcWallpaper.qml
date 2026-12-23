@@ -27,19 +27,19 @@ Column {
 
     Row {
         spacing: 8
-        CcButton { icon: "󰒝"; text: I18n.t("Aléatoire"); primary: true; onClicked: WallpaperState.random() }
-        CcButton { icon: "󰋩"; text: I18n.t("Ajouter depuis Images…"); onClicked: pics.run(["sh", "-c", "find \"$(xdg-user-dir PICTURES)\" -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | head -300"]) }
-        CcButton { icon: "󰉋"; text: I18n.t("Ouvrir le dossier"); onClicked: Quickshell.execDetached(["xdg-open", WallpaperState.dir]) }
+        CcButton { icon: "󰒝"; text: I18n.t("RANDOM"); primary: true; onClicked: WallpaperState.random() }
+        CcButton { icon: "󰋩"; text: I18n.t("ADD_FROM_PICTURES"); onClicked: pics.run(["sh", "-c", "find \"$(xdg-user-dir PICTURES)\" -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | head -300"]) }
+        CcButton { icon: "󰉋"; text: I18n.t("OPEN_FOLDER"); onClicked: Quickshell.execDetached(["xdg-open", WallpaperState.dir]) }
     }
     Cmd {
         id: pics
-        onDone: out => ShellState.askPick(I18n.t("Ajouter un fond d'écran"),
+        onDone: out => ShellState.askPick(I18n.t("ADD_WALLPAPER"),
             out.split("\n").filter(f => f).map(f => ({ value: f, label: f.split("/").pop(), hint: f })), "",
             f => { copy.run(["sh", "-c", "mkdir -p \"$HOME/Pictures/wallpaper\" && cp -n \"$1\" \"$HOME/Pictures/wallpaper/\"", "sh", f]); WallpaperState.set(f.replace(/.*\//, WallpaperState.dir + "/")); })
     }
 
     Text {
-        text: I18n.t("%1 images", [root.files.length])
+        text: I18n.t("X_FRAMES", [root.files.length])
         color: Theme.fgDim
         font.family: Theme.font
         font.pixelSize: Theme.fontSize - 2

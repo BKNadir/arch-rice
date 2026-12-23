@@ -9,12 +9,12 @@ Singleton {
 
     readonly property string dir: Quickshell.shellPath("sounds")
     readonly property var builtins: [
-        { id: "chime",   label: "Carillon" },
-        { id: "bell",    label: "Cloche" },
-        { id: "pop",     label: "Pop" },
-        { id: "marimba", label: "Marimba" },
-        { id: "soft",    label: "Doux" },
-        { id: "bright",  label: "Éclat" }
+        { id: "chime",   label: "SOUND_CHIME" },
+        { id: "bell",    label: "SOUND_BELL" },
+        { id: "pop",     label: "SOUND_POP" },
+        { id: "marimba", label: "SOUND_MARIMBA" },
+        { id: "soft",    label: "SOUND_SOFT" },
+        { id: "bright",  label: "SOUND_BRIGHT" }
     ]
 
     function isCustom(v: string): bool { return (v ?? "").startsWith("/"); }

@@ -98,8 +98,8 @@ Item {
 
                 Repeater {
                     model: [
-                        { label: I18n.t("Annuler"), danger: false },
-                        { label: root.shownReq?.button ?? "Supprimer", danger: true }
+                        { label: I18n.t("CANCEL"), danger: false },
+                        { label: root.shownReq?.button ?? I18n.t("DELETE"), danger: true }
                     ]
                     delegate: MouseArea {
                         id: btn

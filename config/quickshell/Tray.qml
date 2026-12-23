@@ -257,7 +257,7 @@ Row {
             visible: root.hiddenItems.length === 0
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 6
-            text: root.dragTarget === "hidden" ? I18n.t("Déposer ici pour cacher") : I18n.t("Aucune icône cachée")
+            text: root.dragTarget === "hidden" ? I18n.t("TRAY_DROP_TO_HIDE") : I18n.t("NO_HIDDEN_ICON")
             color: root.dragTarget === "hidden" ? Theme.accent : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 2

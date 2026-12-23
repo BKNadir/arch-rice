@@ -48,8 +48,8 @@ Column {
         width: root.w
         CcRow {
             icon: "󰀝"
-            label: I18n.t("Mode avion")
-            hint: I18n.t("Coupe le Wi-Fi, le Bluetooth et toutes les radios.")
+            label: I18n.t("AIRPLANE_MODE")
+            hint: I18n.t("AIRPLANE_MODE_HINT")
             separator: false
             Toggle {
                 checked: root.airplane
@@ -64,7 +64,7 @@ Column {
     // ---- Wi-Fi (le menu Wi-Fi complet)
     CcCard {
         width: root.w
-        title: I18n.t("Wi-Fi")
+        title: I18n.t("WIFI")
         WifiPanel { width: parent.width; embedded: true }
     }
 
@@ -72,21 +72,21 @@ Column {
     CcCard {
         width: root.w
         visible: root.details["GENERAL.DEVICE"] !== undefined
-        title: I18n.t("Connexion active")
-        CcRow { icon: "󰛳"; label: I18n.t("Réseau"); value: root.details["GENERAL.CONNECTION"] ?? "" }
-        CcRow { icon: "󰩟"; label: I18n.t("Adresse IPv4"); value: (root.details["IP4.ADDRESS[1]"] ?? "—") }
-        CcRow { icon: "󰩟"; label: I18n.t("Adresse IPv6"); value: (root.details["IP6.ADDRESS[1]"] ?? "—") }
-        CcRow { icon: "󰑩"; label: I18n.t("Passerelle"); value: root.details["IP4.GATEWAY"] || "—" }
+        title: I18n.t("ACTIVE_CONNECTION")
+        CcRow { icon: "󰛳"; label: I18n.t("NET"); value: root.details["GENERAL.CONNECTION"] ?? "" }
+        CcRow { icon: "󰩟"; label: I18n.t("IPV4_ADDR"); value: (root.details["IP4.ADDRESS[1]"] ?? "—") }
+        CcRow { icon: "󰩟"; label: I18n.t("IPV6_ADDR"); value: (root.details["IP6.ADDRESS[1]"] ?? "—") }
+        CcRow { icon: "󰑩"; label: I18n.t("GATEWAY"); value: root.details["IP4.GATEWAY"] || "—" }
         CcRow {
             icon: "󰇖"
-            label: I18n.t("Serveurs DNS")
+            label: I18n.t("DNS_SERVERS")
             value: [1, 2, 3].map(i => root.details["IP4.DNS[" + i + "]"]).filter(x => x).join(", ") || "—"
         }
-        CcRow { icon: "󰒍"; label: I18n.t("Adresse matérielle (MAC)"); value: root.details["GENERAL.HWADDR"] ?? "" }
-        CcRow { icon: "󰾆"; label: I18n.t("Interface"); value: (root.details["GENERAL.DEVICE"] ?? "") + " · " + (root.details["GENERAL.TYPE"] ?? "") }
+        CcRow { icon: "󰒍"; label: I18n.t("MAC_ADDR"); value: root.details["GENERAL.HWADDR"] ?? "" }
+        CcRow { icon: "󰾆"; label: I18n.t("UI"); value: (root.details["GENERAL.DEVICE"] ?? "") + " · " + (root.details["GENERAL.TYPE"] ?? "") }
         CcRow {
             icon: "󰆏"
-            label: I18n.t("Copier les détails")
+            label: I18n.t("COPY_DETAILS")
             clickable: true
             separator: false
             onClicked: Quickshell.execDetached(["wl-copy", Object.keys(root.details).map(k => k + ": " + root.details[k]).join("\n")])
@@ -97,14 +97,14 @@ Column {
     CcCard {
         width: root.w
         visible: root.ethernet.length > 0
-        title: I18n.t("Ethernet")
+        title: I18n.t("ETHERNET")
         Repeater {
             model: root.ethernet
             CcRow {
                 required property var modelData
                 icon: "󰈀"
                 label: modelData.device
-                value: modelData.state === "connected" ? modelData.connection : I18n.t("Câble débranché")
+                value: modelData.state === "connected" ? modelData.connection : I18n.t("CABLE_UNPLUGGED")
                 separator: false
             }
         }
@@ -116,18 +116,18 @@ Column {
     // ---- Avancé
     CcCard {
         width: root.w
-        title: I18n.t("Avancé")
+        title: I18n.t("ADVANCED")
         CcRow {
             icon: "󰒍"
-            label: I18n.t("Nom de l'appareil sur le réseau")
+            label: I18n.t("DEVICE_NET_NAME")
             value: root.hostname
             clickable: true
             onClicked: ShellState.openControl("systeme")
         }
         CcRow {
             icon: "󰒓"
-            label: I18n.t("Éditeur de connexions avancé")
-            hint: I18n.t("Proxy, IP fixe, DNS personnalisés… (nmtui dans le terminal)")
+            label: I18n.t("NET_EDITOR_ADVANCED")
+            hint: I18n.t("NET_ADVANCED_HINT")
             clickable: true
             separator: false
             onClicked: Quickshell.execDetached(["kitty", "--class", "nmtui", "-e", "nmtui"])

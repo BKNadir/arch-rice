@@ -52,13 +52,13 @@ Column {
     function nodeName(n): string {
         const p = n.properties ?? {};
         const nick = p["node.nick"] || n.nickname || "";
-        const pretty = { "Speaker": I18n.t("Haut-parleurs"), "Headphones": I18n.t("Casque"), "Mic": I18n.t("Microphone") };
+        const pretty = { "Speaker": I18n.t("SPEAKERS"), "Headphones": I18n.t("HEADSET"), "Mic": I18n.t("MIC") };
         if (nick !== "") return pretty[nick] ?? nick;
-        return p["device.profile.description"] || n.description || n.name || I18n.t("Inconnu");
+        return p["device.profile.description"] || n.description || n.name || I18n.t("UNKNOWN");
     }
     function appName(n): string {
         const p = n.properties ?? {};
-        return p["application.name"] || p["media.name"] || n.name || I18n.t("Application");
+        return p["application.name"] || p["media.name"] || n.name || I18n.t("APP");
     }
     function volIcon(n): string {
         const v = n?.audio?.volume ?? 0;
@@ -113,10 +113,10 @@ Column {
         font.capitalization: Font.AllUppercase
     }
 
-    PanelHeader { icon: "󰕾"; title: I18n.t("Son"); controlPage: "son"; embedded: root.embedded }
+    PanelHeader { icon: "󰕾"; title: I18n.t("SOUND"); controlPage: "son"; embedded: root.embedded }
 
     // ---- Sortie ----
-    SectionTitle { text: I18n.t("Sortie") }
+    SectionTitle { text: I18n.t("OUTPUT") }
     VolumeLine { node: root.sink; icon: root.volIcon(root.sink) }
 
     Repeater {
@@ -133,7 +133,7 @@ Column {
     }
 
     // ---- Entrée ----
-    SectionTitle { text: I18n.t("Microphone"); visible: root.source !== null }
+    SectionTitle { text: I18n.t("MIC"); visible: root.source !== null }
     VolumeLine {
         visible: root.source !== null
         node: root.source
@@ -154,7 +154,7 @@ Column {
     }
 
     // ---- Applications ----
-    SectionTitle { text: I18n.t("Applications"); visible: root.streams.length > 0 }
+    SectionTitle { text: I18n.t("APPS"); visible: root.streams.length > 0 }
 
     Repeater {
         model: root.streams

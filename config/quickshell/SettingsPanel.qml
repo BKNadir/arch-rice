@@ -140,17 +140,17 @@ Column {
     }
 
     // --- En-tête -----------------------------------------------------------
-    PanelHeader { visible: root.fixedTab === ""; icon: "󰒓"; title: I18n.t("Réglages") }
+    PanelHeader { visible: root.fixedTab === ""; icon: "󰒓"; title: I18n.t("SETTINGS") }
 
     // --- Catégories ----------------------------------------------------------
     // La catégorie Tablette n'apparaît que si le PC a un accéléromètre ou un écran repliable / clavier détachable
     readonly property var allTabs: [
-        { id: "apparence",  icon: "󰏘", label: I18n.t("Thème"),      page: pageTheme },
-        { id: "animations", icon: "󰖌", label: I18n.t("Animations"), page: pageAnim },
-        { id: "fenetres",   icon: "󰖯", label: I18n.t("Fenêtres"),   page: pageWindows },
-        { id: "barre",      icon: "󰍜", label: I18n.t("Barre"),      page: pageBar },
+        { id: "apparence",  icon: "󰏘", label: I18n.t("THEME"),      page: pageTheme },
+        { id: "animations", icon: "󰖌", label: I18n.t("ANIMATIONS"), page: pageAnim },
+        { id: "fenetres",   icon: "󰖯", label: I18n.t("WIN"),   page: pageWindows },
+        { id: "barre",      icon: "󰍜", label: I18n.t("BAR"),      page: pageBar },
         { id: "oled",       icon: "󰹑", label: "OLED",       page: pageOled },
-        { id: "tablette",   icon: "󰓶", label: I18n.t("Tablette"),   page: pageTablet }
+        { id: "tablette",   icon: "󰓶", label: I18n.t("TABLET"),   page: pageTablet }
     ]
     readonly property var tabs: Tablet.supported ? allTabs : allTabs.filter(t => t.id !== "tablette")
     readonly property int tabIndex: Math.max(0, tabs.findIndex(t => t.id === (fixedTab !== "" ? fixedTab : ShellState.settingsTab)))
@@ -200,7 +200,7 @@ Column {
         Column {
             width: root.width
             spacing: 10
-            PageHint { text: I18n.t("Couleur d'accent, transparence et formes de l'interface.") }
+            PageHint { text: I18n.t("APPEARANCE_HINT") }
             // Couleur d'accent : pastilles ; la sélection est entourée d'un anneau qui glisse
             Item {
                 width: root.width
@@ -255,7 +255,7 @@ Column {
 
             SliderRow {
                 icon: "󰂵"
-                label: I18n.t("Opacité du verre")
+                label: I18n.t("GLASS_OPACITY")
                 enabled: !root.s.oled
                 opacity: enabled ? 1 : 0.4
                 value: (root.s.transparency - 0.3) / 0.65
@@ -265,7 +265,7 @@ Column {
 
             SliderRow {
                 icon: "󰢡"
-                label: I18n.t("Arrondis")
+                label: I18n.t("ROUNDNESS")
                 value: (root.s.radius - 8) / 24
                 valueText: root.s.radius + " px"
                 onMoved: v => root.s.radius = Math.round(8 + v * 24)
@@ -273,20 +273,20 @@ Column {
 
             SliderRow {
                 icon: "󰛖"
-                label: I18n.t("Taille du texte")
+                label: I18n.t("TEXT_SIZE")
                 value: (root.s.textScale - 0.85) / 0.4
                 valueText: Math.round(root.s.textScale * 100) + "%"
                 onMoved: v => root.s.textScale = Math.round((0.85 + v * 0.4) * 20) / 20
             }
 
-            Section { text: I18n.t("Applications") }
+            Section { text: I18n.t("APPS") }
             Segmented {
                 width: root.width
                 readonly property var modes: ["auto", "light", "dark", "oled"]
                 options: [
-                    { icon: "󰁨", label: I18n.t("Auto") },
-                    { icon: "󰖙", label: I18n.t("Clair") },
-                    { icon: "󰖔", label: I18n.t("Sombre") },
+                    { icon: "󰁨", label: I18n.t("AUTO") },
+                    { icon: "󰖙", label: I18n.t("LIGHT") },
+                    { icon: "󰖔", label: I18n.t("DARK") },
                     { icon: "󰕰", label: "OLED" }
                 ]
                 currentIndex: Math.max(0, modes.indexOf(root.s.appThemeMode))
@@ -300,14 +300,14 @@ Column {
         Column {
             width: root.width
             spacing: 10
-            PageHint { text: I18n.t("Vitesse des animations et effet de verre derrière les surfaces.") }
+            PageHint { text: I18n.t("ANIMATIONS_HINT") }
             Segmented {
                 width: root.width
                 readonly property var modes: ["liquide", "rapide", "aucune"]
                 options: [
-                    { icon: "󰖌", label: I18n.t("Liquides") },
-                    { icon: "󱐋", label: I18n.t("Rapides") },
-                    { icon: "󰜺", label: I18n.t("Aucune") }
+                    { icon: "󰖌", label: I18n.t("LIQUID") },
+                    { icon: "󱐋", label: I18n.t("FAST") },
+                    { icon: "󰜺", label: I18n.t("NONE") }
                 ]
                 currentIndex: Math.max(0, modes.indexOf(root.s.animations))
                 onSelected: i => root.s.animations = modes[i]
@@ -315,8 +315,8 @@ Column {
 
             SwitchRow {
                 icon: "󰃟"
-                label: I18n.t("Effet verre (réfraction)")
-                hint: I18n.t("Flou avec réfraction derrière les surfaces")
+                label: I18n.t("GLASS_EFFECT")
+                hint: I18n.t("GLASS_EFFECT_HINT")
                 enabled: !root.s.oled
                 checked: root.s.glassBlur
                 onToggled: root.s.glassBlur = !root.s.glassBlur
@@ -329,24 +329,24 @@ Column {
         Column {
             width: root.width
             spacing: 10
-            PageHint { text: I18n.t("Comportement et espacement des fenêtres.") }
+            PageHint { text: I18n.t("WIN_BEHAVIOR_HINT") }
             SwitchRow {
                 icon: "󰖲"
-                label: I18n.t("Fenêtres élastiques")
-                hint: I18n.t("Les fenêtres ondulent quand on les déplace")
+                label: I18n.t("ELASTIC_WIN")
+                hint: I18n.t("ELASTIC_WIN_HINT")
                 checked: root.s.wobble
                 onToggled: root.s.wobble = !root.s.wobble
             }
             SliderRow {
                 icon: "󰕰"
-                label: I18n.t("Espacement des fenêtres")
+                label: I18n.t("WIN_GAPS")
                 value: root.s.gaps / 24
                 valueText: root.s.gaps + " px"
                 onMoved: v => root.s.gaps = Math.round(v * 24)
             }
             SwitchRow {
                 icon: "󰌵"
-                label: I18n.t("Assombrir les fenêtres inactives")
+                label: I18n.t("DIM_INACTIVE_WIN")
                 checked: root.s.dimInactive
                 onToggled: root.s.dimInactive = !root.s.dimInactive
             }
@@ -358,22 +358,22 @@ Column {
         Column {
             width: root.width
             spacing: 10
-            PageHint { text: I18n.t("Informations affichées dans la barre du haut.") }
+            PageHint { text: I18n.t("BAR_HINT") }
             SwitchRow {
                 icon: "󰎈"
-                label: I18n.t("Morceau en cours")
+                label: I18n.t("NOW_PLAYING")
                 checked: root.s.showMedia
                 onToggled: root.s.showMedia = !root.s.showMedia
             }
             SwitchRow {
                 icon: "󰥔"
-                label: I18n.t("Secondes dans l'horloge")
+                label: I18n.t("CLOCK_SECONDS")
                 checked: root.s.clockSeconds
                 onToggled: root.s.clockSeconds = !root.s.clockSeconds
             }
             SwitchRow {
                 icon: "󰁹"
-                label: I18n.t("Pourcentage de batterie")
+                label: I18n.t("BATTERY_PERCENT")
                 checked: root.s.batteryPercent
                 onToggled: root.s.batteryPercent = !root.s.batteryPercent
             }
@@ -386,25 +386,25 @@ Column {
         Column {
             width: root.width
             spacing: 10
-            PageHint { text: I18n.t("Options pour les écrans OLED : noir pur et protection contre le marquage.") }
+            PageHint { text: I18n.t("OLED_HINT") }
             SwitchRow {
                 icon: "󰹑"
-                label: I18n.t("Mode OLED")
-                hint: I18n.t("Noir pur, sans transparence (économise l'énergie)")
+                label: I18n.t("OLED_MODE")
+                hint: I18n.t("OLED_MODE_HINT")
                 checked: root.s.oled
                 onToggled: root.s.oled = !root.s.oled
             }
             SwitchRow {
                 icon: "󰆾"
-                label: I18n.t("Décalage anti-marquage")
-                hint: I18n.t("Déplace la barre de quelques pixels régulièrement")
+                label: I18n.t("ANTI_BURN_IN")
+                hint: I18n.t("ANTI_BURN_IN_HINT")
                 enabled: root.s.oled
                 checked: root.s.pixelShift
                 onToggled: root.s.pixelShift = !root.s.pixelShift
             }
             SwitchRow {
                 icon: "󰸉"
-                label: I18n.t("Fond d'écran noir")
+                label: I18n.t("WALLPAPER_BLACK")
                 enabled: root.s.oled
                 checked: root.s.blackWallpaper
                 onToggled: root.s.blackWallpaper = !root.s.blackWallpaper
@@ -420,45 +420,45 @@ Column {
 
             PageHint {
                 text: Tablet.switchStatus === "ok"
-                      ? (Tablet.folded ? I18n.t("Écran replié détecté : mode tablette.") : I18n.t("Écran déplié : mode PC."))
+                      ? (Tablet.folded ? I18n.t("CALIB_FOLDED_TABLET_MODE") : I18n.t("CALIB_UNFOLDED_PC_MODE"))
                       : Tablet.switchStatus === "noaccess"
-                      ? I18n.t("Détection de l'écran replié en attente de la règle système (voir README).")
-                      : I18n.t("Détection automatique de l'écran replié indisponible.")
+                      ? I18n.t("ERR_FOLD_RULE_PENDING")
+                      : I18n.t("ERR_FOLD_DETECT_UNAVAILABLE")
             }
 
-            Section { text: I18n.t("Mode") }
+            Section { text: I18n.t("MODE") }
             Segmented {
                 width: root.width
                 readonly property var modes: ["auto", "tablette", "pc"]
                 options: [
-                    { icon: "󰁨", label: I18n.t("Auto") },
-                    { icon: "󰓶", label: I18n.t("Tablette") },
+                    { icon: "󰁨", label: I18n.t("AUTO") },
+                    { icon: "󰓶", label: I18n.t("TABLET") },
                     { icon: "󰌢", label: "PC" }
                 ]
                 currentIndex: Math.max(0, modes.indexOf(root.s.tabletMode))
                 onSelected: i => root.s.tabletMode = modes[i]
             }
 
-            Section { text: I18n.t("Rotation automatique") }
+            Section { text: I18n.t("AUTO_ROTATION") }
             Segmented {
                 width: root.width
                 readonly property var modes: ["tablette", "toujours", "jamais"]
                 options: [
-                    { icon: "󰓶", label: I18n.t("En tablette") },
-                    { icon: "󰑵", label: I18n.t("Toujours") },
-                    { icon: "󰑸", label: I18n.t("Jamais") }
+                    { icon: "󰓶", label: I18n.t("IN_TABLET_MODE") },
+                    { icon: "󰑵", label: I18n.t("ALWAYS") },
+                    { icon: "󰑸", label: I18n.t("NEVER") }
                 ]
                 currentIndex: Math.max(0, modes.indexOf(root.s.autoRotate))
                 onSelected: i => root.s.autoRotate = modes[i]
             }
             PageHint {
                 visible: !Tablet.hasAccel
-                text: I18n.t("Aucun accéléromètre détecté : la rotation automatique est indisponible.")
+                text: I18n.t("ERR_NO_ACCELEROMETER_ROTATION")
             }
             SwitchRow {
                 icon: "󰕰"
-                label: I18n.t("Garder la disposition des fenêtres")
-                hint: I18n.t("En tournant l'écran : côte à côte en paysage, l'une au-dessus de l'autre en portrait")
+                label: I18n.t("KEEP_WIN_LAYOUT")
+                hint: I18n.t("KEEP_WIN_LAYOUT_HINT")
                 checked: root.s.tabletKeepLayout
                 onToggled: root.s.tabletKeepLayout = !root.s.tabletKeepLayout
             }
@@ -498,14 +498,14 @@ Column {
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Text {
-                            text: I18n.t("Étalonner la rotation")
+                            text: I18n.t("CALIB_ROTATION")
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize
                             font.weight: Font.Medium
                         }
                         Text {
-                            text: Tablet.calibrated ? I18n.t("Étalonnée · capteur ") + Tablet.accelName : I18n.t("Non étalonnée · capteur ") + Tablet.accelName
+                            text: Tablet.calibrated ? I18n.t("CALIBRATED_SENSOR_PREFIX") + Tablet.accelName : I18n.t("NOT_CALIBRATED_SENSOR_PREFIX") + Tablet.accelName
                             color: Theme.fgDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 3
@@ -514,25 +514,25 @@ Column {
                 }
             }
 
-            Section { text: I18n.t("Comportement") }
+            Section { text: I18n.t("BEHAVIOR") }
             SwitchRow {
                 icon: "󰆽"
-                label: I18n.t("Interface agrandie pour le tactile")
-                hint: I18n.t("Barre, menus et textes plus grands en mode tablette")
+                label: I18n.t("UI_BIGGER_TOUCH")
+                hint: I18n.t("TABLET_BIGGER_UI_HINT")
                 checked: root.s.tabletUi
                 onToggled: root.s.tabletUi = !root.s.tabletUi
             }
             SwitchRow {
                 icon: "󰌌"
-                label: I18n.t("Clavier tactile automatique")
-                hint: I18n.t("S'ouvre avec le lanceur et l'écran de verrouillage")
+                label: I18n.t("KBD_ONSCREEN_AUTO")
+                hint: I18n.t("KBD_AUTO_OPEN_HINT")
                 checked: root.s.oskAuto
                 onToggled: root.s.oskAuto = !root.s.oskAuto
             }
             SwitchRow {
                 icon: "󰟸"
-                label: I18n.t("Couper clavier et pavé tactile")
-                hint: I18n.t("Quand l'écran est replié, pour éviter les appuis involontaires")
+                label: I18n.t("DISABLE_KBD_TOUCHPAD")
+                hint: I18n.t("DISABLE_KBD_TOUCHPAD_HINT")
                 checked: root.s.tabletDisableInputs
                 onToggled: root.s.tabletDisableInputs = !root.s.tabletDisableInputs
             }
@@ -562,7 +562,7 @@ Column {
         }
         Text {
             anchors.centerIn: parent
-            text: "󰒓  " + I18n.t("Tous les réglages du PC")
+            text: "󰒓  " + I18n.t("ALL_PC_SETTINGS")
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 1
@@ -578,8 +578,8 @@ Column {
 
         Repeater {
             model: [
-                { icon: "󰸉", label: I18n.t("Fond d'écran"), run: () => WallpaperState.random() },
-                { icon: "󰑓", label: I18n.t("Réinitialiser"), run: () => Settings.reset() }
+                { icon: "󰸉", label: I18n.t("WALLPAPER"), run: () => WallpaperState.random() },
+                { icon: "󰑓", label: I18n.t("RESET"), run: () => Settings.reset() }
             ]
             delegate: MouseArea {
                 id: act

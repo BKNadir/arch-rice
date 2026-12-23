@@ -19,26 +19,26 @@ Column {
     CcCard {
         width: root.w
         visible: root.hasTouchpad
-        title: I18n.t("Pavé tactile")
+        title: I18n.t("TOUCHPAD")
         CcRow {
             icon: "󰟸"
-            label: I18n.t("Toucher pour cliquer")
+            label: I18n.t("TAP_TO_CLICK")
             Toggle { checked: root.s.touchpadTap; onToggled: root.s.touchpadTap = !root.s.touchpadTap }
         }
         CcRow {
             icon: "󰦺"
-            label: I18n.t("Défilement naturel")
-            hint: I18n.t("Le contenu suit les doigts, comme sur un téléphone.")
+            label: I18n.t("NATURAL_SCROLL")
+            hint: I18n.t("NATURAL_SCROLL_HINT")
             Toggle { checked: root.s.naturalScroll; onToggled: root.s.naturalScroll = !root.s.naturalScroll }
         }
         CcRow {
             icon: "󰌌"
-            label: I18n.t("Désactiver pendant la frappe")
+            label: I18n.t("DISABLE_WHILE_TYPING")
             Toggle { checked: root.s.touchpadDwt; onToggled: root.s.touchpadDwt = !root.s.touchpadDwt }
         }
         CcRow {
             icon: "󰓅"
-            label: I18n.t("Vitesse du pointeur")
+            label: I18n.t("POINTER_SPEED")
             separator: false
             Slider { width: 260; height: 28; value: (root.s.touchpadSpeed + 1) / 2; onMoved: v => root.s.touchpadSpeed = Math.round((v * 2 - 1) * 20) / 20 }
         }
@@ -46,22 +46,22 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Souris")
-        hint: root.otherMice.length > 0 ? I18n.t("Connectée : %1", [root.otherMice.map(m => m.name).join(", ")]) : I18n.t("Aucune souris externe connectée.")
+        title: I18n.t("MOUSE")
+        hint: root.otherMice.length > 0 ? I18n.t("CONNECTED_X", [root.otherMice.map(m => m.name).join(", ")]) : I18n.t("NO_EXTERNAL_MOUSE")
         CcRow {
             icon: "󰓅"
-            label: I18n.t("Vitesse du pointeur")
+            label: I18n.t("POINTER_SPEED")
             Slider { width: 260; height: 28; value: (root.s.mouseSpeed + 1) / 2; onMoved: v => root.s.mouseSpeed = Math.round((v * 2 - 1) * 20) / 20 }
         }
         CcRow {
             icon: "󰁜"
-            label: I18n.t("Accélération du pointeur")
-            hint: I18n.t("Désactivée : le pointeur se déplace toujours de la même distance (jeux, dessin).")
+            label: I18n.t("POINTER_ACCEL")
+            hint: I18n.t("POINTER_ACCEL_OFF_HINT")
             Toggle { checked: root.s.mouseAccel === "adaptive"; onToggled: root.s.mouseAccel = root.s.mouseAccel === "adaptive" ? "flat" : "adaptive" }
         }
         CcRow {
             icon: "󰦺"
-            label: I18n.t("Défilement naturel")
+            label: I18n.t("NATURAL_SCROLL")
             separator: false
             Toggle { checked: root.s.mouseNatural; onToggled: root.s.mouseNatural = !root.s.mouseNatural }
         }

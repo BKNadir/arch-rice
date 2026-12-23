@@ -10,21 +10,21 @@ Column {
 
     CcCard {
         width: Math.min(parent.width, 760)
-        title: I18n.t("Matériel détecté")
+        title: I18n.t("HARDWARE_DETECTED")
         CcRow {
             icon: "󰓶"
-            label: I18n.t("Écran repliable / clavier détachable")
-            value: Tablet.hasSwitch ? (Tablet.folded ? I18n.t("Replié") : I18n.t("Déplié")) : I18n.t("Absent")
+            label: I18n.t("FOLDABLE_OR_DETACHABLE")
+            value: Tablet.hasSwitch ? (Tablet.folded ? I18n.t("FOLDED") : I18n.t("UNFOLDED")) : I18n.t("AWAY")
         }
         CcRow {
             icon: "󰑫"
-            label: I18n.t("Accéléromètre")
-            value: Tablet.hasAccel ? Tablet.accelName : I18n.t("Absent")
+            label: I18n.t("ACCELEROMETER")
+            value: Tablet.hasAccel ? Tablet.accelName : I18n.t("AWAY")
         }
         CcRow {
             icon: "󰑵"
-            label: I18n.t("Rotation étalonnée")
-            value: Tablet.calibrated ? I18n.t("Oui") : I18n.t("Non")
+            label: I18n.t("ROTATION_CALIBRATED")
+            value: Tablet.calibrated ? I18n.t("YES") : I18n.t("NO")
             separator: false
         }
     }

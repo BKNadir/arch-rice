@@ -8,8 +8,8 @@ Row {
 
     Repeater {
         model: [
-            { here: false, icon: "󰄜", name: I18n.t("Téléphone ou son casque") },
-            { here: true, icon: "󰌢", name: I18n.t("Ce PC") }
+            { here: false, icon: "󰄜", name: I18n.t("AUDIO_ON_PHONE") },
+            { here: true, icon: "󰌢", name: I18n.t("AUDIO_ON_PC") }
         ]
         delegate: MouseArea {
             id: chip

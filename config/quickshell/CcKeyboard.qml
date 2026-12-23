@@ -35,7 +35,7 @@ Column {
         }
     }
     property var allVariants: []
-    readonly property var layoutVariants: [{ value: "", label: I18n.t("Par défaut") }]
+    readonly property var layoutVariants: [{ value: "", label: I18n.t("DEFAULT") }]
         .concat(allVariants.filter(v => v.layout === s.kbLayout))
     readonly property string layoutName: layouts.find(l => l.value === s.kbLayout)?.label ?? s.kbLayout
     readonly property string variantName: layoutVariants.find(v => v.value === s.kbVariant)?.label ?? s.kbVariant
@@ -46,29 +46,29 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Disposition")
+        title: I18n.t("LAYOUT")
         CcRow {
             icon: "󰌌"
-            label: I18n.t("Disposition du clavier")
+            label: I18n.t("KBD_LAYOUT")
             value: root.layoutName
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Disposition du clavier"), root.layouts, root.s.kbLayout,
+            onClicked: ShellState.askPick(I18n.t("KBD_LAYOUT"), root.layouts, root.s.kbLayout,
                                           v => { root.s.kbLayout = v; root.s.kbVariant = ""; })
         }
         CcRow {
             icon: "󰘳"
-            label: I18n.t("Variante")
-            value: root.variantName || I18n.t("Par défaut")
+            label: I18n.t("VARIANT")
+            value: root.variantName || I18n.t("DEFAULT")
             clickable: root.layoutVariants.length > 1
-            onClicked: ShellState.askPick(I18n.t("Variante"), root.layoutVariants, root.s.kbVariant, v => root.s.kbVariant = v)
+            onClicked: ShellState.askPick(I18n.t("VARIANT"), root.layoutVariants, root.s.kbVariant, v => root.s.kbVariant = v)
         }
         CcRow {
             icon: "󱊷"
-            label: I18n.t("Appliquer aussi à la console et à l'écran de connexion")
-            hint: I18n.t("Console actuelle : %1", [root.consoleMap || "—"])
+            label: I18n.t("KBD_APPLY_CONSOLE_LOGIN")
+            hint: I18n.t("CONSOLE_CURRENT_X", [root.consoleMap || "—"])
             separator: false
             CcButton {
-                text: I18n.t("Appliquer")
+                text: I18n.t("APPLY")
                 onClicked: setConsole.run(["localectl", "set-x11-keymap", root.s.kbLayout, "", root.s.kbVariant])
             }
         }
@@ -76,10 +76,10 @@ Column {
 
     CcCard {
         width: root.w
-        title: I18n.t("Frappe")
+        title: I18n.t("TYPING")
         CcRow {
             icon: "󰑖"
-            label: I18n.t("Délai avant répétition")
+            label: I18n.t("REPEAT_DELAY")
             value: root.s.repeatDelay + " ms"
             Slider {
                 width: 260; height: 28
@@ -89,8 +89,8 @@ Column {
         }
         CcRow {
             icon: "󰓅"
-            label: I18n.t("Vitesse de répétition")
-            value: I18n.t("%1 / s", [root.s.repeatRate])
+            label: I18n.t("REPEAT_SPEED")
+            value: I18n.t("X_PER_SEC", [root.s.repeatRate])
             Slider {
                 width: 260; height: 28
                 value: (root.s.repeatRate - 5) / 55
@@ -99,23 +99,23 @@ Column {
         }
         CcRow {
             icon: "󰎠"
-            label: I18n.t("Verr. Num. activé au démarrage")
+            label: I18n.t("NUMLOCK_AT_STARTUP")
             Toggle { checked: root.s.numlock; onToggled: root.s.numlock = !root.s.numlock }
         }
         CcRow {
             icon: "󰏪"
-            label: I18n.t("Essayer")
+            label: I18n.t("TRY")
             separator: false
-            CcField { width: 300; placeholder: I18n.t("Tape ici pour tester") }
+            CcField { width: 300; placeholder: I18n.t("TYPE_HERE_TO_TEST") }
         }
     }
 
     CcCard {
         id: oskCard
         width: root.w
-        title: I18n.t("Clavier tactile")
+        title: I18n.t("KBD_ONSCREEN")
         readonly property var oskLayouts: [
-            { value: "auto", label: I18n.t("Automatique (langue du système)"), hint: I18n.t("Langue de l'interface") },
+            { value: "auto", label: I18n.t("AUTO_SYSTEM_LANG"), hint: I18n.t("UI_LANG") },
             { value: "be", label: "AZERTY", hint: "Belgique" },
             { value: "azerty", label: "AZERTY", hint: "France" },
             { value: "qwerty", label: "QWERTY", hint: "English" },
@@ -129,16 +129,16 @@ Column {
         readonly property string oskLayoutName: oskLayouts.find(l => l.value === root.s.oskLayout)?.label ?? root.s.oskLayout
         CcRow {
             icon: "󰌌"
-            label: I18n.t("Disposition du clavier")
+            label: I18n.t("KBD_LAYOUT")
             value: oskCard.oskLayoutName
             clickable: true
-            onClicked: ShellState.askPick(I18n.t("Disposition du clavier"), oskCard.oskLayouts, root.s.oskLayout,
+            onClicked: ShellState.askPick(I18n.t("KBD_LAYOUT"), oskCard.oskLayouts, root.s.oskLayout,
                                           v => root.s.oskLayout = v)
         }
         CcRow {
             icon: "󰌌"
-            label: I18n.t("Ouvrir automatiquement en mode tablette")
-            hint: I18n.t("Avec le lanceur et les champs de mot de passe.")
+            label: I18n.t("KBD_AUTO_OPEN_TABLET")
+            hint: I18n.t("NUMLOCK_HINT")
             separator: false
             Toggle { checked: root.s.oskAuto; onToggled: root.s.oskAuto = !root.s.oskAuto }
         }

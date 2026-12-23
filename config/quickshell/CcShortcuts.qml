@@ -23,9 +23,9 @@ Column {
     property string captureError: ""
 
     readonly property var keyNames: ({
-        "RETURN": "Entrée", "Return": "Entrée", "PRINT": "Impr", "Print": "Impr", "SPACE": "Espace", "space": "Espace",
-        "Escape": "Échap", "left": "←", "right": "→", "up": "↑", "down": "↓",
-        "mouse:272": "Clic gauche", "mouse:273": "Clic droit", "mouse_down": "Molette ↓", "mouse_up": "Molette ↑",
+        "RETURN": "KEY_ENTER", "Return": "KEY_ENTER", "PRINT": "KEY_PRINT", "Print": "KEY_PRINT", "SPACE": "KEY_SPACE", "space": "KEY_SPACE",
+        "Escape": "KEY_ESC", "left": "←", "right": "→", "up": "↑", "down": "↓",
+        "mouse:272": "KEY_CLICK_LEFT", "mouse:273": "KEY_CLICK_RIGHT", "mouse_down": "KEY_WHEEL_DOWN", "mouse_up": "KEY_WHEEL_UP",
         "ampersand": "&", "eacute": "é", "quotedbl": "\"", "apostrophe": "'", "parenleft": "(",
         "section": "§", "egrave": "è", "exclam": "!", "ccedilla": "ç", "agrave": "à"
     })
@@ -34,22 +34,22 @@ Column {
     function labelOf(a): string {
         if (a.desc && a.desc !== "") {
             const p = I18n.parts(a.desc);
-            if (a.id === "capture.area.print") return I18n.t("Zone de l'écran (Impr.)");
+            if (a.id === "capture.area.print") return I18n.t("CAPTURE_AREA_PRINT");
             return p.text;
         }
         let m = /^ws\.focus\.(\d+)$/.exec(a.id);
-        if (m) return I18n.t("Aller au workspace %1", [m[1]]);
+        if (m) return I18n.t("WS_GO_TO_X", [m[1]]);
         m = /^ws\.move\.(\d+)$/.exec(a.id);
-        if (m) return I18n.t("Envoyer la fenêtre au workspace %1", [m[1]]);
+        if (m) return I18n.t("WS_SEND_WIN_TO_X", [m[1]]);
         m = /^win\.focus\.(left|right|up|down)$/.exec(a.id);
-        if (m) return I18n.t("Changer de fenêtre") + " " + root.arrows[m[1]];
+        if (m) return I18n.t("WIN_SWITCH") + " " + root.arrows[m[1]];
         m = /^win\.resize\.(left|right|up|down)$/.exec(a.id);
-        if (m) return I18n.t("Redimensionner") + " " + root.arrows[m[1]];
+        if (m) return I18n.t("RESIZE") + " " + root.arrows[m[1]];
         return I18n.t(a.label);
     }
 
     function prettyKey(k: string): string {
-        if (!k || k === "") return I18n.t("Non assigné");
+        if (!k || k === "") return I18n.t("UNASSIGNED");
         const parts = k.split(/\s*\+\s*/);
         return parts.map(part => {
             const up = part.toUpperCase();
@@ -270,7 +270,7 @@ Column {
         const conflict = root.actions.find(a => a.id !== root.capturing.id && a.key !== ""
             && a.key.toUpperCase() === combo.toUpperCase());
         if (conflict) {
-            root.captureError = I18n.t("Déjà utilisé par : %1", [root.labelOf(conflict)]);
+            root.captureError = I18n.t("USED_ALREADY_BY_X", [root.labelOf(conflict)]);
             return;
         }
         root.assign(combo);
@@ -282,17 +282,17 @@ Column {
         spacing: 8
         CcButton {
             icon: "󰌌"
-            text: I18n.t("Afficher la fenêtre d'aide (Super + H)")
+            text: I18n.t("SHOW_HELP_WINDOW")
             onClicked: { ShellState.controlOpen = false; ShellState.toggleHelp(); }
         }
         CcButton {
             icon: "󰈮"
-            text: I18n.t("Modifier hyprland.lua")
+            text: I18n.t("EDIT_HYPRLAND_LUA")
             onClicked: Quickshell.execDetached(["kitty", "-e", "nvim", Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"])
         }
         CcButton {
             icon: "󰑓"
-            text: I18n.t("Réinitialiser les raccourcis")
+            text: I18n.t("SHORTCUTS_RESET")
             onClicked: root.resetAll()
         }
     }
@@ -304,19 +304,19 @@ Column {
         CcRow {
             icon: root.captureError !== "" ? "󰅖" : "󰌌"
             label: root.capturing
-                ? I18n.t("Appuie sur la combinaison pour « %1 »", [root.labelOf(root.capturing)])
+                ? I18n.t("SHORTCUT_PRESS_FOR_X", [root.labelOf(root.capturing)])
                 : ""
             hint: root.captureError !== "" ? root.captureError
-                : I18n.t("Échap pour annuler · les raccourcis globaux sont suspendus pendant la capture.")
+                : I18n.t("SHORTCUT_CAPTURE_HINT")
             separator: false
             Row {
                 spacing: 8
                 CcButton {
-                    text: I18n.t("Désactiver")
+                    text: I18n.t("DISABLE")
                     onClicked: root.clearBinding()
                 }
                 CcButton {
-                    text: I18n.t("Annuler")
+                    text: I18n.t("CANCEL")
                     onClicked: root.endCapture()
                 }
             }
@@ -340,7 +340,7 @@ Column {
                     readonly property bool overridden: root.overrides[modelData.id] !== undefined
                     label: root.labelOf(modelData)
                     hint: overridden
-                        ? I18n.t("Par défaut : %1", [root.prettyKey(modelData.default)])
+                        ? I18n.t("DEFAULT_X", [root.prettyKey(modelData.default)])
                         : ""
                     separator: index < cat.modelData.rows.length - 1
                     MouseArea {
@@ -377,8 +377,8 @@ Column {
         visible: root.actions.length === 0
         CcRow {
             icon: "󰅖"
-            label: I18n.t("Aucun raccourci chargé")
-            hint: I18n.t("Recharge Hyprland (Super + Shift + R) pour générer la liste des actions.")
+            label: I18n.t("NO_SHORTCUT_LOADED")
+            hint: I18n.t("SHORTCUTS_RELOAD_HINT")
             separator: false
         }
     }

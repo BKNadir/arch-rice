@@ -9,41 +9,41 @@ FloatingWindow {
     id: win
 
     readonly property bool open: ShellState.controlOpen
-    title: I18n.t("Réglages")
+    title: I18n.t("SETTINGS")
     implicitWidth: 1240
     implicitHeight: 800
     color: "transparent"
 
     // Pages : groupe, identifiant, icône, libellé, mots-clés pour la recherche, fichier
     readonly property var allPages: [
-        { group: "Connexions", id: "reseau", icon: "󰖩", label: "Réseau et Internet", file: "CcNetwork", kw: "wifi wi-fi vpn tailscale zerotier openvpn wireguard ikev2 ipsec l2tp sstp pptp anyconnect headscale ip dns passerelle ethernet mode avion mac proxy internet connexion" },
-        { group: "Connexions", id: "bluetooth", icon: "󰂯", label: "Bluetooth", file: "CcBluetooth", kw: "appareils souris clavier casque écouteurs appairer agent visibilité" },
-        { group: "Connexions", id: "telephone", icon: "󰏲", label: "My Phone", file: "CcPhone", kw: "téléphone lier délier appairer microsoft compte code qr sms photos partage de connexion android" },
-        { group: "Connexions", id: "imprimantes", icon: "󰐪", label: "Imprimantes", file: "CcPrinters", kw: "imprimante cups scanner impression" },
-        { group: "Personnalisation", id: "apparence", icon: "󰏘", label: "Apparence", file: "CcAppearance", kw: "thème couleur accent verre transparence arrondis texte taille police icônes curseur gtk qt sombre" },
-        { group: "Personnalisation", id: "fond", icon: "󰸉", label: "Fond d'écran", file: "CcWallpaper", kw: "fond d'écran image wallpaper galerie aléatoire" },
-        { group: "Personnalisation", id: "animations", icon: "󰖌", label: "Animations", file: "CcAnimations", kw: "animations liquide rapide effets flou élastique wobble" },
-        { group: "Personnalisation", id: "fenetres", icon: "󰖯", label: "Fenêtres", file: "CcWindows", kw: "fenêtres espacement marges bordures assombrir inactives" },
-        { group: "Personnalisation", id: "barre", icon: "󰍜", label: "Barre", file: "CcBar", kw: "barre horloge secondes batterie pourcentage lecteur média zone de notification tray icônes glisser cacher" },
-        { group: "Personnalisation", id: "oled", icon: "󰹑", label: "Écran OLED", file: "CcOled", kw: "oled noir marquage pixel décalage" },
-        { group: "Personnalisation", id: "notifications", icon: "󰂚", label: "Notifications", file: "CcNotifications", kw: "notifications ne pas déranger historique silence" },
-        { group: "Matériel", id: "son", icon: "󰕾", label: "Son", file: "CcSound", kw: "son volume sortie entrée micro microphone haut-parleurs casque application hdmi" },
-        { group: "Matériel", id: "ecran", icon: "󰍹", label: "Écran", file: "CcDisplay", kw: "écran luminosité résolution échelle mise à l'échelle fréquence rotation éclairage nocturne lumière bleue moniteur" },
-        { group: "Matériel", id: "energie", icon: "󰁹", label: "Énergie et batterie", file: "CcPower", kw: "batterie énergie profil performance économie veille mise en veille éteindre redémarrer santé autonomie inactivité" },
-        { group: "Matériel", id: "clavier", icon: "󰌌", label: "Clavier", file: "CcKeyboard", kw: "clavier disposition azerty qwerty répétition délai verr num pavé numérique console" },
-        { group: "Matériel", id: "souris", icon: "󰍽", label: "Souris et pavé tactile", file: "CcMouse", kw: "souris pavé tactile touchpad vitesse accélération défilement naturel tapoter clic" },
-        { group: "Matériel", id: "tablette", icon: "󰓶", label: "Tablette et tactile", file: "CcTablet", kw: "tablette tactile rotation accéléromètre étalonnage clavier tactile stylet", needsTablet: true },
-        { group: "Système", id: "applications", icon: "󰀻", label: "Applications", file: "CcApps", kw: "applications par défaut navigateur mail courriel lecteur vidéo musique images démarrage autostart" },
-        { group: "Système", id: "region", icon: "󰗊", label: "Région et langue", file: "CcRegion", kw: "langue langage région formats date nombres monnaie locale traduction" },
-        { group: "Système", id: "date", icon: "󰥔", label: "Date et heure", file: "CcDateTime", kw: "date heure fuseau horaire ntp synchronisation 24 heures horloge" },
-        { group: "Système", id: "comptes", icon: "󰀄", label: "Utilisateurs", file: "CcUsers", kw: "utilisateur compte mot de passe groupes shell nom avatar sécurité trousseau keyring clé identifiant renommer" },
-        { group: "Système", id: "securite", icon: "󰒃", label: "Sécurité et confidentialité", file: "CcPrivacy", kw: "sécurité confidentialité verrouillage pare-feu presse-papiers historique fichiers récents caméra micro" },
-        { group: "Système", id: "stockage", icon: "󰋊", label: "Stockage", file: "CcStorage", kw: "stockage disque partitions espace cache corbeille nettoyage pacman" },
-        { group: "Système", id: "majs", icon: "󰚰", label: "Mises à jour", file: "CcUpdates", kw: "mises à jour paquets pacman aur yay flatpak micrologiciel firmware" },
-        { group: "Système", id: "accessibilite", icon: "󰖽", label: "Accessibilité", file: "CcAccessibility", kw: "accessibilité taille texte curseur animations réduire contraste clavier tactile" },
-        { group: "Système", id: "raccourcis", icon: "󰌓", label: "Raccourcis", file: "CcShortcuts", kw: "raccourcis touches clavier super assigner personnaliser aide" },
-        { group: "Système", id: "custom", icon: "󰢱", label: "Custom (Lua)", file: "CcCustom", kw: "custom lua scripts personnalisés features dossier pc spécifique" },
-        { group: "Système", id: "systeme", icon: "󰋼", label: "Système et à propos", file: "CcAbout", kw: "système à propos nom d'hôte hostname processeur mémoire carte graphique noyau version modèle" }
+        { group: "CONNECTIONS", id: "reseau", icon: "󰖩", label: "NET_INTERNET", file: "CcNetwork", kw: "KW_NET" },
+        { group: "CONNECTIONS", id: "bluetooth", icon: "󰂯", label: "BLUETOOTH", file: "CcBluetooth", kw: "KW_BLUETOOTH" },
+        { group: "CONNECTIONS", id: "telephone", icon: "󰏲", label: "MY_PHONE", file: "CcPhone", kw: "KW_PHONE" },
+        { group: "CONNECTIONS", id: "imprimantes", icon: "󰐪", label: "PRINTERS", file: "CcPrinters", kw: "KW_PRINTERS" },
+        { group: "CUSTOMIZATION", id: "apparence", icon: "󰏘", label: "APPEARANCE", file: "CcAppearance", kw: "KW_APPEARANCE" },
+        { group: "CUSTOMIZATION", id: "fond", icon: "󰸉", label: "WALLPAPER", file: "CcWallpaper", kw: "KW_WALLPAPER" },
+        { group: "CUSTOMIZATION", id: "animations", icon: "󰖌", label: "ANIMATIONS", file: "CcAnimations", kw: "KW_ANIMATIONS" },
+        { group: "CUSTOMIZATION", id: "fenetres", icon: "󰖯", label: "WIN", file: "CcWindows", kw: "KW_WIN" },
+        { group: "CUSTOMIZATION", id: "barre", icon: "󰍜", label: "BAR", file: "CcBar", kw: "KW_BAR" },
+        { group: "CUSTOMIZATION", id: "oled", icon: "󰹑", label: "OLED_SCREEN", file: "CcOled", kw: "KW_OLED" },
+        { group: "CUSTOMIZATION", id: "notifications", icon: "󰂚", label: "NOTIFS", file: "CcNotifications", kw: "KW_NOTIFICATIONS" },
+        { group: "HARDWARE", id: "son", icon: "󰕾", label: "SOUND", file: "CcSound", kw: "KW_SOUND" },
+        { group: "HARDWARE", id: "ecran", icon: "󰍹", label: "SCREEN", file: "CcDisplay", kw: "KW_SCREEN" },
+        { group: "HARDWARE", id: "energie", icon: "󰁹", label: "POWER_BATTERY", file: "CcPower", kw: "KW_POWER" },
+        { group: "HARDWARE", id: "clavier", icon: "󰌌", label: "KBD", file: "CcKeyboard", kw: "KW_KBD" },
+        { group: "HARDWARE", id: "souris", icon: "󰍽", label: "MOUSE_TOUCHPAD", file: "CcMouse", kw: "KW_MOUSE" },
+        { group: "HARDWARE", id: "tablette", icon: "󰓶", label: "TABLET_TOUCH", file: "CcTablet", kw: "KW_TABLET", needsTablet: true },
+        { group: "SYSTEM", id: "applications", icon: "󰀻", label: "APPS", file: "CcApps", kw: "KW_APPS" },
+        { group: "SYSTEM", id: "region", icon: "󰗊", label: "REGION_LANG", file: "CcRegion", kw: "KW_REGION" },
+        { group: "SYSTEM", id: "date", icon: "󰥔", label: "DATE_TIME", file: "CcDateTime", kw: "KW_DATE" },
+        { group: "SYSTEM", id: "comptes", icon: "󰀄", label: "USERS", file: "CcUsers", kw: "KW_USERS" },
+        { group: "SYSTEM", id: "securite", icon: "󰒃", label: "SECURITY_PRIVACY", file: "CcPrivacy", kw: "KW_SECURITY" },
+        { group: "SYSTEM", id: "stockage", icon: "󰋊", label: "STORAGE", file: "CcStorage", kw: "KW_STORAGE" },
+        { group: "SYSTEM", id: "majs", icon: "󰚰", label: "UPDATES", file: "CcUpdates", kw: "KW_UPDATES" },
+        { group: "SYSTEM", id: "accessibilite", icon: "󰖽", label: "ACCESSIBILITY", file: "CcAccessibility", kw: "KW_ACCESSIBILITY" },
+        { group: "SYSTEM", id: "raccourcis", icon: "󰌓", label: "SHORTCUTS", file: "CcShortcuts", kw: "KW_SHORTCUTS" },
+        { group: "SYSTEM", id: "custom", icon: "󰢱", label: "CUSTOM_LUA", file: "CcCustom", kw: "KW_CUSTOM" },
+        { group: "SYSTEM", id: "systeme", icon: "󰋼", label: "SYSTEM_ABOUT", file: "CcAbout", kw: "KW_SYSTEM" }
     ]
     readonly property var pages: allPages.filter(p => !p.needsTablet || Tablet.supported)
     readonly property var page: pages.find(p => p.id === ShellState.controlPage) ?? pages[0]
@@ -130,7 +130,7 @@ FloatingWindow {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Réglages")
+                    text: I18n.t("SETTINGS")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 3
@@ -144,7 +144,7 @@ FloatingWindow {
                 anchors.topMargin: 16
                 x: 18
                 width: parent.width - 36
-                placeholder: "󰍉  " + I18n.t("Rechercher un réglage")
+                placeholder: "󰍉  " + I18n.t("SEARCH_SETTING")
                 input.onTextChanged: win.query = input.text
                 onAccepted: if (win.results.length > 0) ShellState.controlPage = win.results[0].id
                 input.Keys.onEscapePressed: { if (input.text !== "") input.text = ""; else win.close(); }
@@ -226,7 +226,7 @@ FloatingWindow {
                     width: nav.width
                     topPadding: 20
                     horizontalAlignment: Text.AlignHCenter
-                    text: I18n.t("Aucun réglage trouvé")
+                    text: I18n.t("NO_SETTING_FOUND")
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1

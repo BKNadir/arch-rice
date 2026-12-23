@@ -175,10 +175,10 @@ Item {
     readonly property var layers: buildLayers()
 
     readonly property var functionRow: [
-        { k: "Escape", label: I18n.t("Échap"), w: 1.2 },
-        { k: "Tab", label: I18n.t("Tab ⇥"), w: 1.2 },
-        { act: "ctrl", label: I18n.t("Ctrl"), w: 1.1 },
-        { act: "alt", label: I18n.t("Alt"), w: 1.1 },
+        { k: "Escape", label: I18n.t("KEY_ESC"), w: 1.2 },
+        { k: "Tab", label: I18n.t("KEY_TAB_ARROW"), w: 1.2 },
+        { act: "ctrl", label: I18n.t("KEY_CTRL"), w: 1.1 },
+        { act: "alt", label: I18n.t("KEY_ALT"), w: 1.1 },
         { act: "meta", label: "Super", w: 1.2 },
         { act: "altgr", label: "AltGr", w: 1.2 },
         { k: "Left", label: "←", rep: true },

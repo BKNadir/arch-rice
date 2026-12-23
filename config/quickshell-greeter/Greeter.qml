@@ -48,11 +48,11 @@ FocusScope {
             return;
         }
         if (root.password === "") {
-            root.fail(I18n.t("Saisis ton mot de passe"));
+            root.fail(I18n.t("PWD_ENTER"));
             return;
         }
         if (!root.session) {
-            root.fail(I18n.t("Aucune session trouvée"));
+            root.fail(I18n.t("ERR_NO_SESSION"));
             return;
         }
         root.statusText = "";
@@ -65,7 +65,7 @@ FocusScope {
     }
 
     function fail(message: string): void {
-        root.statusText = message !== "" ? message : I18n.t("Mot de passe incorrect");
+        root.statusText = message !== "" ? message : I18n.t("ERR_PWD_WRONG");
         root.busy = false;
         root.password = "";
         if (root.welcoming) {
@@ -107,7 +107,7 @@ FocusScope {
             "QS_GREETER_SESSION_NAME=" + (s.name || ""),
             "QS_GREETER_USER=" + root.username.trim(),
             "QS_GREETER_WELCOME=1",
-            "QS_GREETER_WELCOME_TEXT=" + I18n.t("Bienvenue"),
+            "QS_GREETER_WELCOME_TEXT=" + I18n.t("WELCOME"),
             "QS_GREETER_ACCENT=" + Settings.data.accent
         ];
     }
@@ -169,17 +169,17 @@ FocusScope {
             }
         }
         function onAuthFailure(message) {
-            root.fail(message && message.length > 0 ? message : I18n.t("Mot de passe incorrect"));
+            root.fail(message && message.length > 0 ? message : I18n.t("ERR_PWD_WRONG"));
         }
         function onReadyToLaunch() {
             if (!root.session) {
-                root.fail(I18n.t("Aucune session trouvée"));
+                root.fail(I18n.t("ERR_NO_SESSION"));
                 return;
             }
             root.startWelcome();
         }
         function onError(error) {
-            root.fail(error && error.length > 0 ? error : I18n.t("Échec de la connexion"));
+            root.fail(error && error.length > 0 ? error : I18n.t("ERR_SIGN_IN"));
         }
         function onUserChanged() {
             if (Greetd.user && Greetd.user !== "") root.username = Greetd.user;
@@ -250,13 +250,13 @@ FocusScope {
     }
 
     function powerLabel(action: string): string {
-        return action === "suspend" ? I18n.t("Veille") : action === "reboot" ? I18n.t("Redémarrer") : I18n.t("Éteindre");
+        return action === "suspend" ? I18n.t("SUSPEND") : action === "reboot" ? I18n.t("RESTART") : I18n.t("POWER_OFF");
     }
 
     Connections {
         target: GreeterInfo
         function onSimulated(action) {
-            root.showToast(root.powerLabel(action) + " — " + I18n.t("Action simulée (mode démo)"));
+            root.showToast(root.powerLabel(action) + " — " + I18n.t("DEMO_ACTION"));
         }
     }
 
@@ -542,7 +542,7 @@ FocusScope {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: I18n.t("Aperçu · mode démo")
+                    text: I18n.t("DEMO_PREVIEW")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1
@@ -663,7 +663,7 @@ FocusScope {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clock.date, Settings.data.clock24h ? "HH:mm" : I18n.t("h:mm AP"))
+            text: Qt.formatDateTime(clock.date, Settings.data.clock24h ? "HH:mm" : I18n.t("TIME_FORMAT_AP"))
             color: Theme.fg
             font.family: Theme.font
             font.pixelSize: Math.round((root.height < 700 ? 72 : 86) * Theme.ts)
@@ -742,7 +742,7 @@ FocusScope {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: !root.editingUser
-                    text: root.username !== "" ? root.username : I18n.t("Utilisateur")
+                    text: root.username !== "" ? root.username : I18n.t("USER_NAME")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Math.round(22 * Theme.ts)
@@ -776,7 +776,7 @@ FocusScope {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: I18n.t("Autre compte")
+                            text: I18n.t("OTHER_ACCOUNT")
                             color: userToggle.containsMouse ? Theme.accent : Theme.fgDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 2
@@ -820,7 +820,7 @@ FocusScope {
                     Text {
                         anchors.centerIn: parent
                         visible: userField.text === ""
-                        text: I18n.t("Nom d'utilisateur")
+                        text: I18n.t("USERNAME")
                         color: Theme.fgDim
                         font: userField.font
                     }
@@ -875,7 +875,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: field.text === ""
-                    text: root.busy ? I18n.t("Vérification…") : I18n.t("Mot de passe")
+                    text: root.busy ? I18n.t("CHECKING") : I18n.t("PWD")
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Math.round(16 * Theme.ts)
@@ -926,7 +926,7 @@ FocusScope {
                         Text {
                             id: eyeTip
                             anchors.centerIn: parent
-                            text: root.showPassword ? I18n.t("Masquer le mot de passe") : I18n.t("Afficher le mot de passe")
+                            text: root.showPassword ? I18n.t("PWD_HIDE") : I18n.t("PWD_SHOW")
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 2
@@ -1012,7 +1012,7 @@ FocusScope {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: Sessions.loading ? I18n.t("Session") : (root.session?.name ?? I18n.t("Aucune session trouvée"))
+                            text: Sessions.loading ? I18n.t("SESSION") : (root.session?.name ?? I18n.t("ERR_NO_SESSION"))
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Math.round((Theme.fontSize + 2) * Theme.ts)
@@ -1022,7 +1022,7 @@ FocusScope {
                             width: parent.width
                             elide: Text.ElideRight
                             text: {
-                                if (!root.session) return root.demo ? I18n.t("Mode démo : aucune session ne sera lancée") : "";
+                                if (!root.session) return root.demo ? I18n.t("DEMO_NO_SESSION_HINT") : "";
                                 const kind = root.session.session_type === "x11" ? "X11" : "Wayland";
                                 return root.session.comment !== "" ? kind + " · " + root.session.comment : kind;
                             }
@@ -1092,7 +1092,7 @@ FocusScope {
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.busy ? I18n.t("Connexion…") : I18n.t("Se connecter")
+                        text: root.busy ? I18n.t("SIGNING_IN") : I18n.t("SIGN_IN")
                         color: Theme.accentInk
                         font.family: Theme.font
                         font.pixelSize: Math.round((Theme.fontSize + 2) * Theme.ts)
@@ -1131,10 +1131,10 @@ FocusScope {
 
         Repeater {
             model: [
-                { action: "osk", icon: "󰌌", label: I18n.t("Clavier tactile") },
-                { action: "suspend", icon: "󰒲", label: I18n.t("Veille") },
-                { action: "reboot", icon: "󰜉", label: I18n.t("Redémarrer") },
-                { action: "poweroff", icon: "󰐥", label: I18n.t("Éteindre") }
+                { action: "osk", icon: "󰌌", label: I18n.t("KBD_ONSCREEN") },
+                { action: "suspend", icon: "󰒲", label: I18n.t("SUSPEND") },
+                { action: "reboot", icon: "󰜉", label: I18n.t("RESTART") },
+                { action: "poweroff", icon: "󰐥", label: I18n.t("POWER_OFF") }
             ]
 
             delegate: MouseArea {
@@ -1275,7 +1275,7 @@ FocusScope {
                 spacing: 2
 
                 Text {
-                    text: I18n.t("Choisir une session")
+                    text: I18n.t("SESSION_CHOOSE")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 3
@@ -1283,8 +1283,8 @@ FocusScope {
                 }
                 Text {
                     text: Sessions.list.length === 1
-                        ? I18n.t("%1 session", [1])
-                        : I18n.t("%1 sessions", [Sessions.list.length])
+                        ? I18n.t("X_SESSION", [1])
+                        : I18n.t("X_SESSIONS", [Sessions.list.length])
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 2
@@ -1408,7 +1408,7 @@ FocusScope {
             Text {
                 anchors.centerIn: parent
                 visible: !Sessions.loading && Sessions.list.length === 0
-                text: I18n.t("Aucune session trouvée")
+                text: I18n.t("ERR_NO_SESSION")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 1
@@ -1452,7 +1452,7 @@ FocusScope {
                 id: langTitle
                 x: 18
                 y: 14
-                text: I18n.t("Langue")
+                text: I18n.t("LANG")
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize + 2
@@ -1587,7 +1587,7 @@ FocusScope {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: root.demo ? I18n.t("Mode démo : aucune session ne sera lancée") : ""
+                    text: root.demo ? I18n.t("DEMO_NO_SESSION_HINT") : ""
                     visible: root.demo
                     color: Theme.fgDim
                     font.family: Theme.font
@@ -1616,7 +1616,7 @@ FocusScope {
                         }
                         Text {
                             anchors.centerIn: parent
-                            text: I18n.t("Annuler")
+                            text: I18n.t("CANCEL")
                             color: Theme.fg
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize + 1
@@ -1644,7 +1644,7 @@ FocusScope {
                         }
                         Text {
                             anchors.centerIn: parent
-                            text: I18n.t("Confirmer")
+                            text: I18n.t("CONFIRM")
                             color: Theme.accentInk
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize + 1
@@ -1711,7 +1711,7 @@ FocusScope {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: I18n.t("Connexion simulée")
+                    text: I18n.t("DEMO_SIGN_IN")
                     color: Theme.fg
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 6
@@ -1733,7 +1733,7 @@ FocusScope {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     visible: root.demo
-                    text: I18n.t("Mode démo : aucune session ne sera lancée")
+                    text: I18n.t("DEMO_NO_SESSION_HINT")
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize
@@ -1756,7 +1756,7 @@ FocusScope {
                         spacing: 6
 
                         Text {
-                            text: I18n.t("Commande envoyée à greetd")
+                            text: I18n.t("DEMO_SENT_TO_GREETD")
                             color: Theme.fgDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSize - 2
@@ -1798,7 +1798,7 @@ FocusScope {
                     }
                     Text {
                         anchors.centerIn: parent
-                        text: I18n.t("Retour")
+                        text: I18n.t("BACK")
                         color: Theme.fg
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize + 1
@@ -1832,7 +1832,7 @@ FocusScope {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: I18n.t("Bienvenue")
+                text: I18n.t("WELCOME")
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: Math.round(64 * Theme.ts)

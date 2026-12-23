@@ -65,14 +65,14 @@ Item {
             CcField {
                 id: search
                 width: parent.width
-                placeholder: I18n.t("Rechercher…")
+                placeholder: I18n.t("SEARCH_PLACEHOLDER")
                 onAccepted: root.choose(list.currentIndex >= 0 ? root.items[list.currentIndex] : root.items[0])
                 input.Keys.onEscapePressed: root.close()
                 input.Keys.onDownPressed: list.currentIndex = Math.min(root.items.length - 1, list.currentIndex + 1)
                 input.Keys.onUpPressed: list.currentIndex = Math.max(0, list.currentIndex - 1)
             }
             Text {
-                text: I18n.t("%1 résultats", [root.items.length])
+                text: I18n.t("X_RESULTS", [root.items.length])
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 2

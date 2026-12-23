@@ -12,7 +12,7 @@ Item {
     CcField {
         id: search
         width: parent.width
-        placeholder: I18n.t("Chercher une application")
+        placeholder: I18n.t("SEARCH_PHONE_APP")
         onAccepted: if (root.found.length > 0) Phone.openScreen(root.found[0].package)
     }
     GridView {

@@ -42,9 +42,9 @@ GridView {
                 iconColor: Theme.bad
                 active: true
                 onClicked: ShellState.confirm = {
-                    title: I18n.t("Supprimer cette photo du téléphone ?"),
+                    title: I18n.t("PHOTO_DELETE_ASK"),
                     text: photo.modelData.name ?? "",
-                    button: I18n.t("Supprimer"),
+                    button: I18n.t("DELETE"),
                     action: () => Phone.run("photos.delete", photo.modelData.id)
                 }
             }
@@ -57,8 +57,8 @@ GridView {
                     const id = photo.modelData.id;
                     root.fetching = id;
                     Phone.run("photos.save", id, reason => {
-                        if (reason === "") Phone.tellFile(I18n.t("Version réduite enregistrée"), photo?.modelData?.name ?? "", Phone.folder + "/" + (photo?.modelData?.name ?? ""));
-                        else Phone.tell(I18n.t("Photo non enregistrée"), Phone.explain(reason));
+                        if (reason === "") Phone.tellFile(I18n.t("PHOTO_REDUCED_SAVED"), photo?.modelData?.name ?? "", Phone.folder + "/" + (photo?.modelData?.name ?? ""));
+                        else Phone.tell(I18n.t("ERR_PHOTO_NOT_SAVED"), Phone.explain(reason));
                         if (!root) return;
                         root.fetching = -1;
                         if (reason === "") root.saved = id;
