@@ -278,7 +278,8 @@ Column {
 
 
     // ---- En-tête -----------------------------------------------------------
-    Row {
+    Flow {
+        width: root.w
         spacing: 8
         CcButton {
             icon: "󰌌"

@@ -273,7 +273,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     password: true
                     revealable: true
-                    placeholder: I18n.t("KEYRING_KEY")
+                    placeholder: I18n.t("PWD")
                     onAccepted: t => root.saveKey(t)
                 }
                 CcButton {

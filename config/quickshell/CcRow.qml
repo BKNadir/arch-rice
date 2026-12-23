@@ -56,6 +56,7 @@ Item {
         Text {
             width: parent.width
             text: root.label
+            horizontalAlignment: Text.AlignLeft   // explicit: Latin names would not follow a mirrored layout
             elide: Text.ElideRight
             color: Theme.fg
             font.family: Theme.font
@@ -65,8 +66,9 @@ Item {
             visible: root.hint !== ""
             width: parent.width
             text: root.hint
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.WordWrap
-            maximumLineCount: 3
+            maximumLineCount: 5
             elide: Text.ElideRight
             color: Theme.fgDim
             font.family: Theme.font

@@ -116,7 +116,8 @@ FloatingWindow {
 
             Row {
                 id: brand
-                x: 22
+                anchors.left: parent.left
+                anchors.leftMargin: 22
                 y: 22
                 spacing: 10
                 Rectangle {
@@ -214,6 +215,7 @@ FloatingWindow {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: I18n.t(item.modelData.label)
+                        horizontalAlignment: Text.AlignLeft   // explicit: Latin names would not follow a mirrored layout
                         elide: Text.ElideRight
                         color: Theme.fg
                         font.family: Theme.font
@@ -244,7 +246,9 @@ FloatingWindow {
 
             Row {
                 id: titleRow
-                x: 28
+                // Anchored, not placed by x: the mirrored languages need it on the other side
+                anchors.left: parent.left
+                anchors.leftMargin: 28
                 y: 24
                 spacing: 12
                 Text {
