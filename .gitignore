@@ -14,3 +14,4 @@ config/hypr/qs-window-state.json
 
 # Local shell additions
 home/.zshrc.local
+__pycache__/

@@ -363,7 +363,7 @@ function qs_close_or_background()
     if f then f:close() end
     if playing then
         hl.dispatch(hl.dsp.window.move({ workspace = "special:musique", follow = false }))
-        hl.exec_cmd("notify-send -a Musique -i audio-x-generic 'Lecture en arrière-plan' 'Super + M pour réafficher le lecteur'")
+        hl.exec_cmd([[notify-send -a "$(qs ipc call i18n text MUSIC)" -i audio-x-generic "$(qs ipc call i18n text PLAYING_IN_BACKGROUND)" "$(qs ipc call i18n text PLAYER_SHOW_AGAIN_HINT)"]])
     else
         hl.dispatch(hl.dsp.window.close())
     end

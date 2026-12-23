@@ -49,6 +49,11 @@ ShellRoot {
         function toggle(name: string): void { ShellState.togglePanel(name); }
     }
 
+    // Interface texts for scripts: qs ipc call i18n text KEY
+    IpcHandler {
+        target: "i18n"
+        function text(key: string): string { return I18n.t(key); }
+    }
     IpcHandler {
         target: "launcher"
         function toggle(): void { ShellState.toggleLauncher("apps"); }

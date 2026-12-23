@@ -43,6 +43,20 @@ def log(*a):
     print("bt-agent:", *a, flush=True)
 
 
+def tr(key, *args):
+    """Text of a key in the interface's language (Quickshell holds the dictionaries)."""
+    try:
+        text = subprocess.run(["qs", "ipc", "call", "i18n", "text", key],
+                              capture_output=True, text=True, timeout=2, check=True).stdout.strip() or key
+    except (OSError, subprocess.SubprocessError):
+        text = key
+    if text == key and args:
+        text += " " + " ".join("%1 %2".split()[:len(args)])
+    for i, a in enumerate(args, 1):
+        text = text.replace(f"%{i}", str(a))
+    return text
+
+
 def notify(title, body):
     subprocess.Popen(["notify-send", "-a", "Bluetooth", "-i", "bluetooth", title, body])
 
@@ -82,7 +96,7 @@ def on_call(_conn, _sender, _path, _iface, method, params, inv):
         inv.return_value(None)
     elif method == "RequestConfirmation":
         dev, passkey = args
-        notify(f"Appairage : {name_of(dev)}", f"Code : {passkey:06d}")
+        notify(tr("BT_PAIRING_X", name_of(dev)), tr("CODE_X", f"{passkey:06d}"))
         trust(dev)
         inv.return_value(None)
     elif method == "RequestAuthorization":
@@ -90,11 +104,11 @@ def on_call(_conn, _sender, _path, _iface, method, params, inv):
         inv.return_value(None)
     elif method == "DisplayPasskey":
         dev, passkey, _entered = args
-        notify(f"Appairage : {name_of(dev)}", f"Tape {passkey:06d} sur le clavier puis Entrée")
+        notify(tr("BT_PAIRING_X", name_of(dev)), tr("BT_TYPE_CODE_X", f"{passkey:06d}"))
         inv.return_value(None)
     elif method == "DisplayPinCode":
         dev, pin = args
-        notify(f"Appairage : {name_of(dev)}", f"Tape {pin} sur le clavier puis Entrée")
+        notify(tr("BT_PAIRING_X", name_of(dev)), tr("BT_TYPE_CODE_X", pin))
         inv.return_value(None)
     elif method == "AuthorizeService":
         if device_props(args[0]).get("Paired"):
