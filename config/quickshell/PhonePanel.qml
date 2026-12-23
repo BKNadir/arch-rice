@@ -139,13 +139,13 @@ Column {
     }
 
     PanelRow {
-        // 1 is on, 2 is off; anything else is unknown, or not offered.
-        visible: root.home && Phone.linked && [1, 2].includes(root.status?.doNotDisturb)
+        // 1 is off, 2 and more are on (all, alarms only, priority only); below is unknown.
+        visible: root.home && Phone.linked && (root.status?.doNotDisturb ?? 0) >= 1
         icon: "󰍶"
         title: I18n.t("Ne pas déranger (téléphone)")
         subtitle: active ? I18n.t("Activé") : I18n.t("Désactivé")
-        active: root.status?.doNotDisturb === 1
-        onClicked: Phone.run("status.doNotDisturb", active ? 2 : 1)
+        active: (root.status?.doNotDisturb ?? 0) > 1
+        onClicked: Phone.run("status.doNotDisturb", active ? 1 : 2)
     }
 
     PanelRow {
