@@ -20,7 +20,7 @@ use crate::features::Features;
 use crate::hub::Hub;
 use crate::relay::{guid, hex};
 use crate::values::Set;
-use drop::{Drop as Dropped, Files, Next};
+use drop::{Drop as Dropped, Files};
 use sound::Sound;
 use window::{Handle, News};
 
@@ -195,7 +195,7 @@ impl Show {
 
     fn drop_files(&mut self, files: Files) -> Outcome {
         let told = files.told.clone();
-        let session = self.seats.iter().find(|(_, seat)| seat.package == WHOLE_SCREEN).map(|(session, _)| session.clone());
+        let session = self.seats.iter().find(|(_, seat)| seat.package == files.app).map(|(session, _)| session.clone());
         let ready = session.filter(|session| [Kind::Messages, Kind::Streams, Kind::Input, Kind::Picture].iter().all(|kind| self.channel(session, *kind).is_some()));
         let Some(session) = ready else {
             let _ = told.send(drop::Told::NotYet);
@@ -218,9 +218,8 @@ impl Show {
             self.dropped = None;
             return Ok(());
         }
-        let Some(next) = dropped.due() else { return Ok(()) };
+        let Some((target, body)) = dropped.due() else { return Ok(()) };
         let session = dropped.session.clone();
-        let Next::Say(target, body) = next else { return self.tell(&session, News::Home) };
         self.tell(&session, News::Middle)?;
         self.say(self.channel(&session, Kind::Messages), target, &body)
     }

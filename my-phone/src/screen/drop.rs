@@ -32,15 +32,10 @@ pub enum Told {
     Done(Result<(), String>),
 }
 
-/// What to do next for a drop.
-pub enum Next {
-    /// Over an app the files would go to it: at home the phone keeps them.
-    Home,
-    Say(&'static str, Json),
-}
-
 /// The files to drop, and who follows them.
 pub struct Files {
+    /// The app whose window gets them. One that takes no files: the phone then keeps them itself.
+    pub app: String,
     pub paths: Vec<PathBuf>,
     pub told: Sender<Told>,
 }
@@ -86,17 +81,16 @@ impl Drop {
         Ok(Self { id: guid(), session, items, waiting, told: files.told, begun: now, steps: 0, heard: now, running: 0 })
     }
 
-    /// The next step, once its time has come: home, the files, then their drop.
-    pub fn due(&mut self) -> Option<Next> {
-        if self.steps == 3 || self.begun.elapsed() < HOLD {
+    /// The next thing to tell the phone, once its time has come: the files, then their drop.
+    pub fn due(&mut self) -> Option<(&'static str, Json)> {
+        if self.steps == 2 || self.begun.elapsed() < HOLD {
             return None;
         }
         self.steps += 1;
         (self.begun, self.heard) = (Instant::now(), Instant::now());
         Some(match self.steps {
-            1 => Next::Home,
-            2 => Next::Say("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items })),
-            _ => Next::Say("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })),
+            1 => ("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items })),
+            _ => ("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })),
         })
     }
 
@@ -152,18 +146,15 @@ mod tests {
         let path = std::env::temp_dir().join(format!("my-phone-test-{}-drop.txt", std::process::id()));
         std::fs::write(&path, "hello").unwrap();
         let (told, _heard) = std::sync::mpsc::channel();
-        let mut drop = Drop::new("s".into(), Files { paths: vec![path.clone()], told }).unwrap();
+        let mut drop = Drop::new("s".into(), Files { app: String::new(), paths: vec![path.clone()], told }).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert!(drop.due().is_none());
         drop.begun -= HOLD;
-        assert!(matches!(drop.due(), Some(Next::Home)));
-        drop.begun -= HOLD;
-        let Some(Next::Say(target, body)) = drop.due() else { panic!("no files") };
+        let (target, body) = drop.due().unwrap();
         assert_eq!((target, &body["clipItems"][0]["fileSize"]), ("/drag/startPc", &json!(5)));
         assert!(drop.due().is_none());
         drop.begun -= HOLD;
-        let Some(Next::Say("/drag/dropPc", end)) = drop.due() else { panic!("no drop") };
-        assert_eq!(end["correlationId"], body["correlationId"]);
+        assert_eq!(drop.due().unwrap().1["correlationId"], body["correlationId"]);
         drop.begun -= HOLD;
         assert!(drop.due().is_none());
     }

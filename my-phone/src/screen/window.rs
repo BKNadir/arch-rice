@@ -49,8 +49,6 @@ pub enum News {
     Input(Vec<u8>),
     /// A message about the window and what it says.
     Said(String, Json),
-    /// Leaves the app on the phone's screen.
-    Home,
     /// Puts the phone's pointer in the middle.
     Middle,
     Close,
@@ -428,12 +426,6 @@ impl Desk {
                 }
             }
             News::Said(target, body) => self.said(&target, &body),
-            News::Home => {
-                for held in [true, false] {
-                    self.input.hands.key(button::HOME, held);
-                    self.send_changes();
-                }
-            }
             News::Middle => {
                 if let Some((width, height)) = self.held().or(self.input.size).or(self.picture_size()) {
                     self.input.hands.point(width as i32 / 2, height as i32 / 2);

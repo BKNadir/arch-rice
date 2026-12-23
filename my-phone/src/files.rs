@@ -298,7 +298,7 @@ impl Features {
             return Err("no file to send".into());
         }
         let shown = Shown::new(&self.hub, true, &files);
-        let result = self.push(files, &sources, &shown);
+        let result = self.drop_files(paths, &shown);
         shown.finish(&result);
         result.map(|_| ())
     }
@@ -306,23 +306,23 @@ impl Features {
     /// Sends files through the line of the phone's screen, which is opened for them when it is not.
     fn drop_files(&self, paths: &[PathBuf], shown: &Shown) -> Outcome<Vec<PathBuf>> {
         let state = || self.hub.get("screen")["state"].as_str().unwrap_or_default().to_owned();
+        let app = self.app_names().into_keys().find(|package| package.ends_with(".calculator"));
+        let app = app.ok_or("the phone has no app to receive files in")?;
         let borrowed = ["open", "accept", "connecting"].contains(&state().as_str());
-        if !borrowed {
-            self.open_screen("")?;
-        }
-        let result = self.drop_when_open(paths, shown, state);
+        self.open_screen(&app)?;
+        let result = self.drop_when_open(&app, paths, shown, state);
         if !borrowed {
             self.close_screen();
         }
         result.map(|()| paths.to_vec())
     }
 
-    fn drop_when_open(&self, paths: &[PathBuf], shown: &Shown, state: impl Fn() -> String) -> Outcome {
+    fn drop_when_open(&self, app: &str, paths: &[PathBuf], shown: &Shown, state: impl Fn() -> String) -> Outcome {
         let until = Instant::now() + OPENING;
         loop {
             self.lines.check()?;
             let (told, news) = std::sync::mpsc::channel();
-            if !self.drop_on_screen(Files { paths: paths.to_vec(), told }) {
+            if !self.drop_on_screen(Files { app: app.to_owned(), paths: paths.to_vec(), told }) {
                 return Err("the phone's screen was closed".into());
             }
             loop {
