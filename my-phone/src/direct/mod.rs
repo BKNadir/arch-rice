@@ -155,6 +155,8 @@ struct Meeting<'a> {
     phone: &'a str,
     own: &'a str,
     inbox: Receiver<proto::Message>,
+    /// The same on every message of one agreement: the phone leaves out, without a word, those of another.
+    trail: proto::Message,
 }
 
 /// The trace every request must carry.
@@ -197,14 +199,14 @@ impl Meeting<'_> {
     }
 
     fn agree(&self) -> Outcome<(SocketAddr, [u8; 16], [u8; 14])> {
-        self.send(true, 1, &proto::Message::default().text(2, self.phone).message(4, &trail()).number(5, EVERY_WAY))?;
+        self.send(true, 1, &proto::Message::default().text(2, self.phone).message(4, &self.trail).number(5, EVERY_WAY))?;
         let status = self.wait(2, |answer| Ok(Some(answer.get_number(3))))?;
         if status != 1 {
             return Err(format!("the phone does not open a direct line (status {status})").into());
         }
         let id = guid();
         let offer = json!({ "connectioninformation": {}, "connectionid": id, "connectiontype": 0, "multipleconnections": true });
-        self.send(false, 8, &proto::Message::default().text(1, &offer.to_string()).message(2, &trail()))?;
+        self.send(false, 8, &proto::Message::default().text(1, &offer.to_string()).message(2, &self.trail))?;
         let answer = self.wait(8, |answer| {
             let answer: Json = serde_json::from_str(&answer.get_text(1).unwrap_or_default())?;
             Ok((answer["connectionid"] == id.as_str()).then(|| answer["connectioninformation"].clone()))
@@ -268,9 +270,9 @@ impl Direct {
     /// Opens the line. `inbox` gets what the phone says about it through the relay.
     pub fn open(link: &Link, phone: &str, own: &str, inbox: Receiver<proto::Message>) -> Outcome<Arc<Self>> {
         link.reach()?;
-        let meeting = Meeting { link, phone, own, inbox };
+        let meeting = Meeting { link, phone, own, inbox, trail: trail() };
         let line = Self::start(meeting.agree()?, false).inspect_err(|_| {
-            let sorry = proto::Message::default().text(1, "ConnectionOpenError").message(2, &trail());
+            let sorry = proto::Message::default().text(1, "ConnectionOpenError").message(2, &meeting.trail);
             let _ = meeting.send(false, 9, &sorry);
         });
         let (direct, ready) = line?;

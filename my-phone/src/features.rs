@@ -193,7 +193,7 @@ impl Features {
                     self.hub.set("linked", json!(present));
                     if present {
                         if let Ok(companion) = self.companion() {
-                            companion.link.hurry();
+                            companion.link.renew();
                         }
                         // Not here: the phone's requests must be answered while it waits.
                         let this = self.clone();

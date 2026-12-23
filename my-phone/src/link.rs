@@ -425,6 +425,20 @@ impl Link {
         }
     }
 
+    /// Meets the phone afresh: it has just come back by another way, and the hub does not always tell
+    /// every link that it had left.
+    pub fn renew(&self) {
+        let was_present = {
+            let mut state = self.state();
+            state.awake = true;
+            std::mem::take(&mut state.present)
+        };
+        self.changed.notify_all();
+        if was_present {
+            let _ = self.events.send(Event::Present(false));
+        }
+    }
+
     /// Calls the phone now if it is away: it was just heard by another way.
     pub fn hurry(&self) {
         let mut state = self.state();
