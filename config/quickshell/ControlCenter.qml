@@ -292,21 +292,54 @@ FloatingWindow {
                 anchors.right: parent.right
                 anchors.leftMargin: 28
                 anchors.rightMargin: 28
-                contentHeight: loader.height + 28
+                contentHeight: pageWrap.height + 28
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                Loader {
-                    id: loader
+                Item {
+                    id: pageWrap
                     width: flick.width
-                    asynchronous: false
-                    source: win.open || card.opacity > 0.01 ? Qt.resolvedUrl(win.page.file + ".qml") : ""
-                    onLoaded: { flick.contentY = 0; item.opacity = 0; item.y = 10; appear.restart(); }
+                    height: loader.height
+                    property real flipAngle: 0
+                    property real slide: 0
+                    transform: [Translate { y: pageWrap.slide }, Rotation {
+                        origin.x: pageWrap.width / 2
+                        // Pivot inside the visible area: long pages would otherwise be skewed by the perspective
+                        origin.y: Math.min(pageWrap.height, flick.height) / 2
+                        axis { x: 0; y: 1; z: 0 }
+                        angle: pageWrap.flipAngle
+                    }]
+
+                    Loader {
+                        id: loader
+                        width: parent.width
+                        asynchronous: false
+                        source: win.open || card.opacity > 0.01 ? Qt.resolvedUrl(win.page.file + ".qml") : ""
+                        onLoaded: {
+                            flick.contentY = 0;
+                            pageWrap.opacity = 0;
+                            pageWrap.slide = 10;
+                            pageWrap.flipAngle = -90;
+                            appear.restart();
+                            flipAnim.restart();
+                        }
+                    }
                 }
+                // Animates the wrapper, never loader.item: it is destroyed on every page change,
+                // and a spring still holding the old item crashes the shell
                 ParallelAnimation {
                     id: appear
-                    NumberAnimation { target: loader.item; property: "opacity"; to: 1; duration: Theme.med; easing.type: Easing.OutCubic }
-                    SpringAnimation { target: loader.item; property: "y"; to: 0; spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk); epsilon: 0.3 }
+                    NumberAnimation { target: pageWrap; property: "opacity"; to: 1; duration: Theme.med; easing.type: Easing.OutCubic }
+                    SpringAnimation { target: pageWrap; property: "slide"; to: 0; spring: 4 * Theme.sk; damping: Math.min(1, 0.3 * Theme.dk); epsilon: 0.3 }
+                }
+                NumberAnimation {
+                    id: flipAnim
+                    target: pageWrap
+                    property: "flipAngle"
+                    from: -90
+                    to: 0
+                    duration: Math.round(Theme.slow * 0.9)
+                    easing.type: Easing.OutCubic
                 }
             }
         }

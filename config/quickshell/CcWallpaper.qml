@@ -7,14 +7,23 @@ Column {
     width: parent ? parent.width : 800
     spacing: 16
     readonly property real w: Math.min(width, 900)
-    property var files: []
+    // Shared with the picker: already known at startup, so the gallery is complete on the first frame
+    readonly property var files: WallpaperState.files
 
-    function scan(): void {
-        list.run(["sh", "-c", "find \"$HOME/Pictures/wallpaper\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | sort"]);
+    Cmd { id: copy; onDone: WallpaperState.scan() }
+
+    // Qt decodes the most recently requested image first: request them in small batches, top to
+    // bottom, so the visible tiles are ready right away instead of last
+    property int requested: 12
+    Timer {
+        interval: 120
+        repeat: true
+        running: root.requested < root.files.length
+        onTriggered: root.requested += 12
     }
-    Cmd { id: list; onDone: out => root.files = out.split("\n").filter(f => f.length > 0) }
-    Cmd { id: copy; onDone: root.scan() }
-    Component.onCompleted: scan()
+
+    // Look for new images (and refresh the thumbnail cache) once the page animation is over
+    Timer { interval: 800; running: true; onTriggered: WallpaperState.scan() }
 
     Row {
         spacing: 8
@@ -47,6 +56,7 @@ Column {
             model: root.files
             delegate: MouseArea {
                 id: tile
+                required property int index
                 required property string modelData
                 readonly property bool current: modelData === WallpaperState.path
                 width: grid.cellW
@@ -63,8 +73,12 @@ Column {
                     color: Theme.surface
                     clip: true
                     Image {
+                        // Cached thumbnail; the original is only decoded when it has no thumbnail yet
+                        property bool useOriginal: false
                         anchors.fill: parent
-                        source: "file://" + tile.modelData
+                        source: tile.index >= root.requested ? ""
+                            : "file://" + (useOriginal ? tile.modelData : WallpaperState.thumb(tile.modelData))
+                        onStatusChanged: if (status === Image.Error && !useOriginal) useOriginal = true
                         sourceSize.width: 360
                         asynchronous: true
                         cache: true

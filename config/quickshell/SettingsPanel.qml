@@ -179,6 +179,8 @@ Column {
             width: parent.width
             sourceComponent: root.tabs[root.tabIndex].page
             onLoaded: {
+                // In the control center the page already has the common animation
+                if (root.fixedTab !== "") return;
                 const dir = root.tabIndex >= root.previousIndex ? 1 : -1;
                 item.opacity = 0;
                 item.x = dir * 36;
