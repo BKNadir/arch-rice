@@ -16,13 +16,18 @@ use crate::relay::guid;
 /// The most the phone takes at once, and the largest file.
 const MOST: usize = 100;
 const LARGEST: u64 = 500 << 20;
-/// The phone needs a moment between hearing of the files and their drop.
-const HOLD: Duration = Duration::from_millis(600);
+/// The phone needs a moment to go home, and another between hearing of the files and their drop.
+const HOLD: Duration = Duration::from_millis(900);
 /// How long the phone may stay silent.
 const SILENCE: Duration = Duration::from_secs(20);
 
+/// How long the phone may take to say that a file is on its disk.
+const CONFIRMATION: Duration = Duration::from_secs(30);
+
 /// What becomes of a drop.
 pub enum Told {
+    /// The screen is not open yet: to be tried again.
+    NotYet,
     Sent(u64),
     Done(Result<(), String>),
 }
@@ -47,8 +52,9 @@ pub struct Drop {
     /// Those the phone did not ask for yet.
     waiting: HashMap<String, PathBuf>,
     told: Sender<Told>,
+    /// When the last step was taken, and how many were.
     begun: Instant,
-    pub dropped: bool,
+    steps: u8,
     heard: Instant,
     /// Files being sent; each tells when it is over.
     running: usize,
@@ -70,21 +76,20 @@ impl Drop {
             return Err("the phone takes 100 files at a time".into());
         }
         let now = Instant::now();
-        Ok(Self { id: guid(), session, items, waiting, told: files.told, begun: now, dropped: false, heard: now, running: 0 })
+        Ok(Self { id: guid(), session, items, waiting, told: files.told, begun: now, steps: 0, heard: now, running: 0 })
     }
 
-    pub fn start(&self) -> (&'static str, Json) {
-        ("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items }))
-    }
-
-    /// The drop itself, once its time has come.
+    /// The next thing to tell the phone, once its time has come: the files, then their drop.
     pub fn due(&mut self) -> Option<(&'static str, Json)> {
-        if self.dropped || self.begun.elapsed() < HOLD {
+        if self.steps == 2 || self.begun.elapsed() < HOLD {
             return None;
         }
-        self.dropped = true;
-        self.heard = Instant::now();
-        Some(("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })))
+        self.steps += 1;
+        (self.begun, self.heard) = (Instant::now(), Instant::now());
+        Some(match self.steps {
+            1 => ("/drag/startPc", json!({ "Scope": "/drag/startPc", "correlationId": self.id, "clipItems": self.items })),
+            _ => ("/drag/dropPc", json!({ "Scope": "/drag/dropPc", "correlationId": self.id })),
+        })
     }
 
     /// The phone asks for a file: it leaves on its own thread, `over` is called at its end.
@@ -99,7 +104,8 @@ impl Drop {
                 streams.send(&item, size, &mut file, |sent| {
                     let _ = told.send(Told::Sent(sent - last));
                     last = sent;
-                })
+                })?;
+                streams.arrived(&item, CONFIRMATION)
             });
             over(result.err().map(|e: Box<dyn std::error::Error + Send + Sync>| e.to_string()));
         });
@@ -140,11 +146,14 @@ mod tests {
         let (told, _heard) = std::sync::mpsc::channel();
         let mut drop = Drop::new("s".into(), Files { paths: vec![path.clone()], told }).unwrap();
         std::fs::remove_file(&path).unwrap();
-        let (target, body) = drop.start();
+        assert!(drop.due().is_none());
+        drop.begun -= HOLD;
+        let (target, body) = drop.due().unwrap();
         assert_eq!((target, &body["clipItems"][0]["fileSize"]), ("/drag/startPc", &json!(5)));
         assert!(drop.due().is_none());
         drop.begun -= HOLD;
         assert_eq!(drop.due().unwrap().1["correlationId"], body["correlationId"]);
+        drop.begun -= HOLD;
         assert!(drop.due().is_none());
     }
 }

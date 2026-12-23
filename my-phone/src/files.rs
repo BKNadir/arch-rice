@@ -1,11 +1,11 @@
 //! Files sent to the phone and received from it, over the direct line.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -16,24 +16,23 @@ use crate::direct::{Direct, Group, Item, Kind, end, trace};
 use crate::features::Features;
 use crate::hub::Hub;
 use crate::link::Message;
-use crate::screen::drop::{Files, Told};
 use crate::proto::{self, Field};
 use crate::relay::{guid, hex};
+use crate::screen::drop::{Files, Told};
 
-const TO_PHONE: &str = "fileShare_FDF73A34-0C30-4CC0-8165-87FC30DB1E35";
 const FROM_PHONE: &str = "fileShare_2B0F3A34-0C30-4CC0-8165-87FC30DB1E35";
 /// The phone asks this computer to fetch its files.
 pub const OFFER: &str = "/fileshare_android2cdeh_phase1";
 /// Where both sides say how the transfer goes.
 const PROGRESS: &str = "/fileTransfer/platform";
 const NAMED_STREAMS: u64 = 1;
-const FILES_PERMISSION: u64 = 2;
 
 /// What a file is up to.
 const NOT_STARTED: u64 = 1;
-const RUNNING: u64 = 2;
 const COMPLETED: u64 = 3;
 
+/// How long the phone's screen may take to open, its owner included.
+const OPENING: Duration = Duration::from_secs(100);
 /// How long a transfer may stay without a word from the phone.
 const SILENCE: Duration = Duration::from_secs(120);
 
@@ -241,147 +240,65 @@ impl Features {
         Ok(line)
     }
 
-    /// Whether the phone lets this computer handle its files; asks its user when `ask` is set.
-    fn may_share_files(&self, ask: bool) -> Outcome<bool> {
-        let wanted = proto::Message::default().numbers(1, &[FILES_PERMISSION]);
-        let answer = self.resource(3, "/permissions", if ask { 4 } else { 1 }, &wanted)?;
-        let granted = answer.all(3).any(|field| match field {
-            Field::Number(value) => *value == FILES_PERMISSION,
-            // Each fits in a byte.
-            Field::Bytes(values) | Field::Fixed(values) => values.contains(&(FILES_PERMISSION as u8)),
-        });
-        trace(|| format!("files permission: status {}, granted {granted}", answer.get_number(1)));
-        Ok(granted)
-    }
-
     pub fn send_files(&self, paths: &[PathBuf]) -> Outcome {
         let _turn = self.lines.turn()?;
         let mut files = Vec::new();
-        let mut sources = HashMap::new();
         for path in paths {
             let about = std::fs::metadata(path)?;
             if !about.is_file() {
                 return Err("only files can be sent, not folders".into());
             }
             let name = path.file_name().ok_or("the file has no name")?.to_string_lossy().into_owned();
-            let entry = Entry { id: guid(), name, size: about.len(), state: NOT_STARTED };
-            sources.insert(entry.id.clone(), path.clone());
-            files.push(entry);
+            files.push(Entry { id: guid(), name, size: about.len(), state: NOT_STARTED });
         }
         if files.is_empty() {
             return Err("no file to send".into());
         }
         let shown = Shown::new(&self.hub, true, &files);
-        let result = match self.drop_files(paths, &shown) {
-            Some(result) => result,
-            None => self.push(files, &sources, &shown),
-        };
+        let result = self.drop_files(paths, &shown);
         shown.finish(&result);
         result.map(|_| ())
     }
 
-    /// Sends files through the line of the phone's screen; nothing when it is not open.
-    fn drop_files(&self, paths: &[PathBuf], shown: &Shown) -> Option<Outcome<Vec<PathBuf>>> {
-        let (told, news) = std::sync::mpsc::channel();
-        if !self.drop_on_screen(Files { paths: paths.to_vec(), told }) {
-            return None;
+    /// Sends files through the line of the phone's screen, which is opened for them when it is not.
+    fn drop_files(&self, paths: &[PathBuf], shown: &Shown) -> Outcome<Vec<PathBuf>> {
+        let state = || self.hub.get("screen")["state"].as_str().unwrap_or_default().to_owned();
+        let borrowed = ["open", "accept", "connecting"].contains(&state().as_str());
+        if !borrowed {
+            self.open_screen("")?;
         }
-        for told in news {
-            match told {
-                Told::Sent(bytes) => shown.add(bytes),
-                Told::Done(result) => return Some(result.map(|()| paths.to_vec()).map_err(Into::into)),
-            }
+        let result = self.drop_when_open(paths, shown, state);
+        if !borrowed {
+            self.close_screen();
         }
-        Some(Err("the phone's screen was closed".into()))
+        result.map(|()| paths.to_vec())
     }
 
-    fn push(&self, mut files: Vec<Entry>, sources: &HashMap<String, PathBuf>, shown: &Shown) -> Outcome<Vec<PathBuf>> {
-        if !self.may_share_files(false)? && !self.may_share_files(true)? {
-            return Err("allow access to files on the phone, then try again".into());
-        }
-        let direct = self.direct()?;
-        self.lines.check()?;
-        let mut group = direct.group(NAMED_STREAMS, "NamedStreams", TO_PHONE, &[Kind::Messages, Kind::Streams], &[])?;
-        let progress = format!("{}{PROGRESS}", group.target());
-        let list = Word { transfer: guid(), what: "FileTransferToPhone".into(), files: files.clone() };
-        group.send(&progress, &list.encode(&self.name, 0, true))?;
-        let streams = group.sender()?;
-        std::thread::scope(|threads| {
-            let mut pushed = HashSet::new();
-            let mut announced = std::collections::VecDeque::new();
-            let (failures, failed) = std::sync::mpsc::channel::<String>();
-            let mut heard = Instant::now();
-            let mut before = 0;
+    fn drop_when_open(&self, paths: &[PathBuf], shown: &Shown, state: impl Fn() -> String) -> Outcome {
+        let until = Instant::now() + OPENING;
+        loop {
+            self.lines.check()?;
+            let (told, news) = std::sync::mpsc::channel();
+            if !self.drop_on_screen(Files { paths: paths.to_vec(), told }) {
+                return Err("the phone's screen was closed".into());
+            }
             loop {
-                self.lines.check()?;
-                if let Ok(reason) = failed.try_recv() {
-                    return Err(reason.into());
-                }
-                let done = shown.done.load(Ordering::Relaxed);
-                if done != before {
-                    (before, heard) = (done, Instant::now());
-                }
-                if heard.elapsed() > SILENCE {
-                    return Err("the phone went silent".into());
-                }
-                let Some(item) = group.next(Duration::from_millis(200)) else { continue };
-                heard = Instant::now();
-                match item {
-                    Item::Closed => return Err("the direct line broke".into()),
-                    Item::Message(target, body) if target == progress => {
-                        let word = Word::decode(&body)?;
-                        trace(|| format!("transfer: {} {:?}", word.what, word.files.iter().map(|file| file.state).collect::<Vec<_>>()));
-                        for file in &mut files {
-                            if let Some(told) = word.files.iter().find(|told| told.id == file.id) {
-                                file.state = told.state;
-                            }
-                        }
-                        match word.what.as_str() {
-                            "FileTransferToPhoneFile" => {
-                                let wanted: Vec<Entry> =
-                                    files.iter().filter(|file| file.state == RUNNING && pushed.insert(file.id.clone())).cloned().collect();
-                                if !wanted.is_empty() {
-                                    group.send(&format!("/{TO_PHONE}/Manifest"), &manifest(&wanted, true))?;
-                                    announced.push_back(wanted);
-                                }
-                            }
-                            "FileTransferToPhoneCompleted" => {
-                                let arrived = files.iter().filter(|file| file.state == COMPLETED).count();
-                                if arrived < files.len() {
-                                    return Err(format!("only {arrived} of {} files arrived", files.len()).into());
-                                }
-                                return Ok(sources.values().cloned().collect());
-                            }
-                            "FileTransferToPhoneRejected" => return Err("the phone is busy with another transfer".into()),
-                            _ => return Err("the phone stopped the transfer".into()),
-                        }
-                    }
-                    Item::Message(target, body) if target.ends_with("/ManifestAck") => {
-                        if proto::Message::decode(&body)?.get_number(1) != 1 {
-                            return Err("the phone refused the files".into());
-                        }
-                        let Some(wanted) = announced.pop_front() else { continue };
-                        let (streams, failures) = (streams.clone(), failures.clone());
-                        threads.spawn(move || {
-                            for file in wanted {
-                                let mut last = 0;
-                                let result = File::open(&sources[&file.id]).map_err(Into::into).and_then(|mut source| {
-                                    streams.send(&file.id, file.size, &mut source, |sent| {
-                                        shown.add(sent - last);
-                                        last = sent;
-                                    })
-                                });
-                                if let Err(e) = result {
-                                    let _ = failures.send(e.to_string());
-                                    return;
-                                }
-                            }
-                        });
-                    }
-                    _ => {}
+                match news.recv_timeout(Duration::from_millis(300)) {
+                    Ok(Told::Sent(bytes)) => shown.add(bytes),
+                    Ok(Told::Done(result)) => return result.map_err(Into::into),
+                    Ok(Told::NotYet) => break,
+                    Err(RecvTimeoutError::Timeout) => self.lines.check()?,
+                    Err(RecvTimeoutError::Disconnected) => return Err("the phone's screen was closed".into()),
                 }
             }
-        })
+            if ["failed", "closed"].contains(&state().as_str()) {
+                return Err(self.hub.get("screen")["error"].as_str().unwrap_or("the phone's screen was closed").into());
+            }
+            if Instant::now() > until {
+                return Err("nobody accepted on the phone".into());
+            }
+            std::thread::sleep(Duration::from_millis(400));
+        }
     }
 
     /// Answers the phone's offer of files, and fetches them.
@@ -504,7 +421,7 @@ mod tests {
 
     #[test]
     fn a_word_survives_the_trip() {
-        let file = Entry { id: "a".into(), name: "é.txt".into(), size: 5, state: RUNNING };
+        let file = Entry { id: "a".into(), name: "é.txt".into(), size: 5, state: COMPLETED };
         let word = Word { transfer: "t".into(), what: "FileTransferToPc".into(), files: vec![file.clone(), file] };
         assert_eq!(Word::decode(&word.encode("me", 0, true)).unwrap(), word);
     }

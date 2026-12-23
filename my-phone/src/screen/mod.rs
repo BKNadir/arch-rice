@@ -197,13 +197,14 @@ impl Show {
         let told = files.told.clone();
         let session = self.seats.iter().find(|(_, seat)| seat.package == WHOLE_SCREEN).map(|(session, _)| session.clone());
         let ready = session.filter(|session| [Kind::Messages, Kind::Streams].iter().all(|kind| self.channel(session, *kind).is_some()));
-        let begun = ready.ok_or_else(|| "the phone's screen is not open".into()).and_then(|session| Dropped::new(session, files));
-        match begun {
+        let Some(session) = ready else {
+            let _ = told.send(drop::Told::NotYet);
+            return Ok(());
+        };
+        match Dropped::new(session, files) {
             Ok(dropped) => {
-                // The files are dropped in the middle of the screen.
-                self.tell(&dropped.session.clone(), News::Middle)?;
-                let (target, body) = dropped.start();
-                self.say(self.channel(&dropped.session, Kind::Messages), target, &body)?;
+                // Over an app the files would go to it: at home the phone keeps them.
+                self.tell(&dropped.session.clone(), News::Home)?;
                 self.dropped = Some(dropped);
             }
             Err(e) => drop(told.send(drop::Told::Done(Err(e.to_string())))),

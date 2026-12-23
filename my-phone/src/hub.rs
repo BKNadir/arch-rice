@@ -23,6 +23,10 @@ impl Hub {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub fn get(&self, topic: &str) -> Value {
+        self.inner().topics.get(topic).cloned().unwrap_or_default()
+    }
+
     /// Replaces a topic, and tells the followers when it changed.
     pub fn set(&self, topic: &str, value: Value) {
         let mut inner = self.inner();
