@@ -31,12 +31,6 @@ Column {
         title: I18n.t("Applications")
         hint: I18n.t("Appliqué aux applications GTK et Qt (Fichiers, Firefox, VLC…). Certaines applications doivent être relancées.")
         CcRow {
-            icon: "󰔎"
-            label: I18n.t("Style sombre")
-            hint: I18n.t("Demande aux applications d'utiliser leur thème sombre.")
-            Toggle { checked: root.s.appsDark; onToggled: root.s.appsDark = !root.s.appsDark }
-        }
-        CcRow {
             icon: "󰀻"
             label: I18n.t("Thème d'icônes")
             value: root.s.iconTheme

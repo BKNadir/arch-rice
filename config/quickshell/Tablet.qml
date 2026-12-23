@@ -105,10 +105,25 @@ Singleton {
         onTriggered: root.apply()
     }
 
+    property bool appliedPortrait: false
     function apply(): void {
         const lua = "{ transform = " + transform + ", inputs_off = " + inputsOff + " }";
         stateFile.setText("-- Généré par Quickshell (Tablet.qml). Ne pas modifier à la main.\nreturn " + lua + "\n");
-        Quickshell.execDetached(["hyprctl", "eval", "qs_tablet(" + lua + ")"]);
+        const evalLua = "qs_tablet(" + lua + ")";
+        const rotate = portrait !== appliedPortrait;
+        appliedPortrait = portrait;
+        // « Garder la disposition » : on autorise le recalcul du sens des divisions
+        // uniquement pendant la rotation, puis on rétablit preserve_split pour que
+        // les fenêtres restent stables lors des redimensionnements normaux.
+        if (rotate && Settings.data.tabletKeepLayout && !calibrating) {
+            Quickshell.execDetached(["sh", "-c",
+                "hyprctl eval 'hl.config({dwindle={preserve_split=false}})' >/dev/null; " +
+                "hyprctl eval '" + evalLua + "' >/dev/null; " +
+                "sleep 0.35; " +
+                "hyprctl eval 'hl.config({dwindle={preserve_split=true}})' >/dev/null"]);
+        } else {
+            Quickshell.execDetached(["hyprctl", "eval", evalLua]);
+        }
     }
 
     FileView {

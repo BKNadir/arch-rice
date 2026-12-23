@@ -28,7 +28,16 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onAdapterUpdated: { writeAdapter(); hyprExport.restart(); GreeterSync.schedule(); }
+        onAdapterUpdated: {
+            writeAdapter();
+            hyprExport.restart();
+            GreeterSync.schedule();
+            if (lastAppThemeMode === "") lastAppThemeMode = adapter.appThemeMode;
+            else if (lastAppThemeMode !== adapter.appThemeMode) {
+                lastAppThemeMode = adapter.appThemeMode;
+                refreshPhonelink.running = true;
+            }
+        }
         onLoadFailed: writeAdapter()
 
         JsonAdapter {
@@ -64,6 +73,7 @@ Singleton {
             property string autoRotate: "tablette" // tablette | toujours | jamais
             property bool tabletUi: true           // interface agrandie pour le tactile en mode tablette
             property bool tabletDisableInputs: true // clavier et pavé tactile coupés quand l'écran est replié
+            property bool tabletKeepLayout: true   // rotation : côte à côte → l'un au-dessus de l'autre
             property bool oskAuto: true            // clavier tactile automatique (lanceur, mots de passe)
             property string oskLayout: "auto"      // clavier tactile : auto | be | azerty | qwerty | qwertz | ru | uk | el | he | ar
             property string rotationCalib: ""      // positions étalonnées (JSON [{x, y, t}]), vide = défaut
@@ -117,7 +127,8 @@ Singleton {
             property int cursorSize: 24
             property string iconTheme: "Papirus"
             property string cursorTheme: "Bibata-Modern-Ice"
-            property bool appsDark: true           // applications GTK / Qt en sombre
+            property bool appsDark: true           // applications GTK / Qt en sombre (compatibilité)
+            property string appThemeMode: "auto"   // auto | light | dark | oled (applications / Phone Link)
         }
     }
 
@@ -158,9 +169,14 @@ Singleton {
             hyprFile.setText(lua);
             reloadHypr.running = true;
             applyTheme.running = false;
+            const appMode = adapter.appThemeMode;
+            const appDark = appMode === "light" ? false
+                : (appMode === "dark" || appMode === "oled") ? true
+                : (adapter.oled || adapter.appsDark);
             applyTheme.command = [Quickshell.env("HOME") + "/.local/bin/qs-apply-theme", adapter.iconTheme,
-                                  adapter.cursorTheme, String(adapter.cursorSize), adapter.appsDark ? "dark" : "light",
-                                  a[0], a[1], String(adapter.transparency), adapter.oled ? "1" : "0"];
+                                  adapter.cursorTheme, String(adapter.cursorSize), appDark ? "dark" : "light",
+                                  a[0], a[1], String(adapter.transparency),
+                                  (adapter.oled || appMode === "oled") ? "1" : "0"];
             applyTheme.running = true;
         }
     }
@@ -172,7 +188,12 @@ Singleton {
         blockLoading: false
     }
 
+    property string lastAppThemeMode: ""
     Process { id: applyTheme }
+    Process {
+        id: refreshPhonelink
+        command: [Quickshell.env("HOME") + "/.local/bin/qs-phonelink", "--refresh-theme"]
+    }
 
     Process {
         id: reloadHypr
@@ -214,6 +235,7 @@ Singleton {
         adapter.clockSeconds = false;
         adapter.batteryPercent = true;
         adapter.oled = false;
+        adapter.appThemeMode = "auto";
         adapter.pixelShift = true;
         adapter.blackWallpaper = false;
         adapter.dimInactive = false;
@@ -221,6 +243,7 @@ Singleton {
         adapter.autoRotate = "tablette";
         adapter.tabletUi = true;
         adapter.tabletDisableInputs = true;
+        adapter.tabletKeepLayout = true;
         adapter.oskAuto = true;
         adapter.clock24h = true;
         adapter.batteryChargeLimit = 100;

@@ -153,6 +153,7 @@ PanelWindow {
             newSlot.animate = false;
             newSlot.outgoing = false;
             newSlot.y = sideContent.height + 24;
+            newSlot.angle = -90;
             newLoader.sourceComponent = sideComponentFor(key);
 
             const hadOld = animate && oldLoader.item !== null && oldSlot.y > -oldSlot.height + 1;
@@ -160,15 +161,19 @@ PanelWindow {
                 oldSlot.outgoing = true;
                 oldSlot.animate = true;
                 oldSlot.y = -oldSlot.height;
+                oldSlot.angle = 90;
                 oldTimer.restart();
                 newSlot.outgoing = false;
                 newSlot.animate = true;
                 newSlot.y = 0;
+                newSlot.angle = 0;
             } else {
                 oldSlot.animate = false;
                 oldSlot.y = 0;
+                oldSlot.angle = 0;
                 oldLoader.sourceComponent = null;
                 newSlot.y = 0;
+                newSlot.angle = 0;
             }
         }
 
@@ -201,10 +206,24 @@ PanelWindow {
                     height: sideLoaderA.item ? sideLoaderA.item.implicitHeight : 0
                     visible: sideLoaderA.item !== null
                     y: 0
+                    property real angle: 0
                     property bool animate: false
                     property bool outgoing: false
+                    transform: Rotation {
+                        origin.x: sideSlotA.width / 2
+                        origin.y: sideSlotA.height / 2
+                        axis { x: 0; y: 1; z: 0 }
+                        angle: sideSlotA.angle
+                    }
 
                     Behavior on y {
+                        enabled: sideSlotA.animate
+                        NumberAnimation {
+                            duration: sideSlotA.outgoing ? sideCard.slideOutMs : sideCard.slideInMs
+                            easing.type: sideSlotA.outgoing ? Easing.InCubic : Easing.OutCubic
+                        }
+                    }
+                    Behavior on angle {
                         enabled: sideSlotA.animate
                         NumberAnimation {
                             duration: sideSlotA.outgoing ? sideCard.slideOutMs : sideCard.slideInMs
@@ -228,10 +247,24 @@ PanelWindow {
                     height: sideLoaderB.item ? sideLoaderB.item.implicitHeight : 0
                     visible: sideLoaderB.item !== null
                     y: 0
+                    property real angle: 0
                     property bool animate: false
                     property bool outgoing: false
+                    transform: Rotation {
+                        origin.x: sideSlotB.width / 2
+                        origin.y: sideSlotB.height / 2
+                        axis { x: 0; y: 1; z: 0 }
+                        angle: sideSlotB.angle
+                    }
 
                     Behavior on y {
+                        enabled: sideSlotB.animate
+                        NumberAnimation {
+                            duration: sideSlotB.outgoing ? sideCard.slideOutMs : sideCard.slideInMs
+                            easing.type: sideSlotB.outgoing ? Easing.InCubic : Easing.OutCubic
+                        }
+                    }
+                    Behavior on angle {
                         enabled: sideSlotB.animate
                         NumberAnimation {
                             duration: sideSlotB.outgoing ? sideCard.slideOutMs : sideCard.slideInMs

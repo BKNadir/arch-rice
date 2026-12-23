@@ -278,6 +278,20 @@ Column {
                 valueText: Math.round(root.s.textScale * 100) + "%"
                 onMoved: v => root.s.textScale = Math.round((0.85 + v * 0.4) * 20) / 20
             }
+
+            Section { text: I18n.t("Applications") }
+            Segmented {
+                width: root.width
+                readonly property var modes: ["auto", "light", "dark", "oled"]
+                options: [
+                    { icon: "󰁨", label: I18n.t("Auto") },
+                    { icon: "󰖙", label: I18n.t("Clair") },
+                    { icon: "󰖔", label: I18n.t("Sombre") },
+                    { icon: "󰕰", label: "OLED" }
+                ]
+                currentIndex: Math.max(0, modes.indexOf(root.s.appThemeMode))
+                onSelected: i => root.s.appThemeMode = modes[i]
+            }
         }
     }
 
@@ -440,6 +454,13 @@ Column {
             PageHint {
                 visible: !Tablet.hasAccel
                 text: I18n.t("Aucun accéléromètre détecté : la rotation automatique est indisponible.")
+            }
+            SwitchRow {
+                icon: "󰕰"
+                label: I18n.t("Garder la disposition des fenêtres")
+                hint: I18n.t("En tournant l'écran : côte à côte en paysage, l'une au-dessus de l'autre en portrait")
+                checked: root.s.tabletKeepLayout
+                onToggled: root.s.tabletKeepLayout = !root.s.tabletKeepLayout
             }
 
             // Assistant d'étalonnage : apprend la position du capteur et le bon sens de rotation

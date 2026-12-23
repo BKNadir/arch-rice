@@ -38,6 +38,7 @@ ShellRoot {
     Help {}
     WallpaperPicker {}
     FileManager {}
+    PhoneLinkCalls {}
     Osk {}
     OskHandle {}
     ControlCenter {}

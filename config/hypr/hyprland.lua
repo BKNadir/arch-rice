@@ -233,7 +233,6 @@ hl.window_rule({
     center = true,
     size = "1240 800",
 })
-
 -- Écran et applis du téléphone (My Phone) : flottants, à la taille que la fenêtre demande
 hl.window_rule({
     name = "my-phone-window",
