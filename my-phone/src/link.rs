@@ -461,6 +461,11 @@ impl Link {
         Ok(())
     }
 
+    /// The phone's id on the relay.
+    pub fn phone(&self) -> &str {
+        &self.client.identity.phone
+    }
+
     /// Sends a request and waits for its reply.
     pub fn request(&self, mut message: Message, patience: Duration) -> Outcome<Message> {
         self.reach()?;

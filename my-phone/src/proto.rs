@@ -147,6 +147,19 @@ impl Message {
         }
     }
 
+    /// Which fields are there and how long, for the trace.
+    pub fn shape(&self) -> String {
+        let fields = self.0.iter().map(|(id, field)| match field {
+            Field::Number(value) => format!("{id}={value}"),
+            Field::Bytes(bytes) => match Self::decode(bytes) {
+                Ok(inner) if !bytes.is_empty() && !inner.0.is_empty() => format!("{id}{{{}}}", inner.shape()),
+                _ => format!("{id}:{} bytes", bytes.len()),
+            },
+            Field::Fixed(_) => format!("{id}:fixed"),
+        });
+        fields.collect::<Vec<_>>().join(" ")
+    }
+
     /// Every value of a repeated field, in order.
     pub fn all(&self, id: u32) -> impl Iterator<Item = &Field> {
         self.0.iter().filter(move |(field, _)| *field == id).map(|(_, value)| value)

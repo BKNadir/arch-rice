@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::Outcome;
 use crate::banners::{self, Banners};
 use crate::clipboard::{self, Clipboard, Content};
+use crate::files::{self, Lines};
 use crate::hub::Hub;
 use crate::link::{Event, Link, Message, trace};
 use crate::proto;
@@ -25,6 +26,8 @@ use crate::values::{Item, Set};
 const CONTENT: &str = "/legacy/phonecontent";
 const RESOURCES: &str = "/DeviceResourceManager";
 const NEWS: &str = "/Context/Publish";
+/// What is said about a direct line goes to the speaker's id below this.
+const CONTEXT: &str = "/Context/Message/";
 /// What a piece of news is about.
 const STATUS_NEWS: u64 = 8;
 const CLIPBOARD_NEWS: u64 = 9;
@@ -62,12 +65,13 @@ struct State {
 }
 
 pub struct Features {
-    link: Arc<Link>,
-    hub: Arc<Hub>,
-    name: String,
+    pub link: Arc<Link>,
+    pub hub: Arc<Hub>,
+    pub name: String,
     installation: String,
     cache: PathBuf,
-    device: String,
+    pub device: String,
+    pub lines: Lines,
     settings: Settings,
     clipboard: Clipboard,
     banners: Banners,
@@ -146,6 +150,7 @@ impl Features {
             link,
             hub,
             device: device.to_owned(),
+            lines: Lines::default(),
             settings,
             clipboard: Clipboard::default(),
             banners: Banners::new()?,
@@ -222,7 +227,7 @@ impl Features {
     }
 
     /// Asks one of the phone's resources, by its number or its path; returns its answer.
-    fn resource(&self, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
+    pub fn resource(&self, kind: u64, path: &str, action: u64, payload: &proto::Message) -> Outcome<proto::Message> {
         self.link.reach()?;
         let body = proto::Message::default().number(1, kind).number(2, action).message(3, payload).text(4, path);
         let headers = [("_route", RESOURCES), ("ms-content-type", "application/x-binary")];
@@ -363,10 +368,13 @@ impl Features {
     }
 
     /// Answers a request for one of this computer's resources.
-    fn own_resource(&self, message: &Message) -> Outcome {
+    fn own_resource(self: &Arc<Self>, message: &Message) -> Outcome {
         let request = proto::Message::decode(&message.body)?;
         let path = request.get_text(4).unwrap_or_default();
         trace(|| format!("< wants {path}"));
+        if path.starts_with(files::OFFER) {
+            return self.offered(message, &request);
+        }
         if path.split('?').next() != Some(CLIPBOARD) {
             return self.link.refuse(message);
         }
@@ -403,6 +411,12 @@ impl Features {
             match message.header("_route") {
                 Some(NEWS) => return self.news(message),
                 Some(RESOURCES) => return self.own_resource(message),
+                Some(route) if route.starts_with(CONTEXT) => {
+                    let news = proto::Message::decode(&message.body)?;
+                    self.link.respond(message, &[("ms-content-type", "text/json")], br#"{"processStatus":"Success"}"#.to_vec())?;
+                    self.lines.told(news);
+                    return Ok(());
+                }
                 _ => {}
             }
         }
@@ -651,6 +665,14 @@ impl Features {
                 let path = self.photo(id)?;
                 std::process::Command::new("xdg-open").arg(path).spawn()?;
             }
+            "files.send" => {
+                let paths: Vec<PathBuf> = match value {
+                    Json::String(path) => vec![path.into()],
+                    paths => paths.as_array().into_iter().flatten().filter_map(|path| path.as_str().map(Into::into)).collect(),
+                };
+                self.send_files(&paths)?;
+            }
+            "files.cancel" => self.lines.cancel(),
             "settings.set" => {
                 let name = given("name")?;
                 self.settings.set(name, value["on"].as_bool().ok_or("the value is missing")?)?;

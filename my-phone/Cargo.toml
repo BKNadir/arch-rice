@@ -7,6 +7,7 @@ description = "My Phone: the phone daemon of the DE"
 
 [dependencies]
 aes = "0.8"
+aes-gcm = "0.10"
 base64 = "0.22"
 cbc = { version = "0.1", features = ["alloc"] }
 hmac = "0.12"
