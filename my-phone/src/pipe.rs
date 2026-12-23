@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, UdpSocket};
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -20,6 +20,8 @@ use crate::proto::{put_varint, take_varint};
 
 const PING: Duration = Duration::from_secs(15);
 const SILENCE: Duration = Duration::from_secs(30);
+/// How often the way to the network is looked at.
+const LOOK: Duration = Duration::from_secs(3);
 const HANDSHAKE_END: u8 = 0x1e;
 /// More than any photo or file part the phone sends at once.
 const LARGEST: usize = 512 * 1024 * 1024;
@@ -80,6 +82,17 @@ fn would_block(error: &Error) -> bool {
     matches!(error, Error::Io(e) if e.kind() == ErrorKind::WouldBlock)
 }
 
+/// What a connection says when it ends because the computer's way to the network is another one now.
+pub const MOVED: &str = "the network changed";
+
+/// Whether a connection to the same place would leave by another address today: another Wi-Fi, a VPN going up or down.
+fn moved(stream: &TcpStream) -> Outcome<bool> {
+    let (own, peer) = (stream.local_addr()?, stream.peer_addr()?);
+    let probe = UdpSocket::bind(if own.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })?;
+    // Nothing is sent; without any network there is nowhere to move to yet.
+    Ok(probe.connect(peer).is_ok() && probe.local_addr()?.ip() != own.ip())
+}
+
 impl Pipe {
     pub fn open(address: &str, headers: &[(&'static str, String)]) -> Outcome<Self> {
         let mut request = address.into_client_request()?;
@@ -127,6 +140,7 @@ impl Pipe {
     pub fn run(mut self, mut receive: impl FnMut(Value) -> Outcome) -> Outcome {
         let mut heard = Instant::now();
         let mut pinged = Instant::now();
+        let mut looked = Instant::now();
         loop {
             while let Some(frame) = unpack(&mut self.input)? {
                 receive(frame)?;
@@ -134,6 +148,12 @@ impl Pipe {
             if pinged.elapsed() >= PING {
                 pinged = Instant::now();
                 self.sender.send(&Value::Array(vec![6.into()]))?;
+            }
+            if looked.elapsed() >= LOOK {
+                looked = Instant::now();
+                if moved(tcp(self.socket.get_ref())?)? {
+                    return Err(MOVED.into());
+                }
             }
             if heard.elapsed() >= SILENCE {
                 return Err("the hub went silent".into());
@@ -199,5 +219,12 @@ mod tests {
         input.push(bytes[bytes.len() - 1]);
         assert_eq!(unpack(&mut input).unwrap(), Some(second));
         assert!(input.is_empty());
+    }
+
+    #[test]
+    fn a_connection_whose_way_is_the_same_has_not_moved() {
+        let there = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let here = TcpStream::connect(there.local_addr().unwrap()).unwrap();
+        assert!(!moved(&here).unwrap());
     }
 }

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use rmpv::Value;
 
 use crate::Outcome;
-use crate::pipe::{Pipe, Sender};
+use crate::pipe::{MOVED, Pipe, Sender};
 use crate::relay::{Client, guid, hex};
 
 const PLATFORM: u64 = 1;
@@ -194,8 +194,10 @@ impl Link {
         let mut pause = RETRY_FIRST;
         loop {
             let started = Instant::now();
+            let mut moved = false;
             if let Err(e) = self.connection() {
                 eprintln!("my-phone: relay: {e}");
+                moved = e.to_string() == MOVED;
             }
             let was_present = {
                 let mut state = self.state();
@@ -209,8 +211,8 @@ impl Link {
             if was_present {
                 let _ = self.events.send(Event::Present(false));
             }
-            pause = if started.elapsed() > RETRY_LAST { RETRY_FIRST } else { (pause * 2).min(RETRY_LAST) };
-            std::thread::sleep(pause);
+            pause = if started.elapsed() > STAY { RETRY_FIRST } else { (pause * 2).min(RETRY_LAST) };
+            std::thread::sleep(if moved { Duration::from_secs(1) } else { pause });
         }
     }
 
@@ -298,7 +300,10 @@ impl Link {
                 self.joined();
             }
             "OnPartnerDisconnected" if self.from_phone(argument(0)) => {
-                if std::mem::take(&mut self.state().present) {
+                let was_present = std::mem::take(&mut self.state().present);
+                // Who calls the phone back sleeps until told.
+                self.changed.notify_all();
+                if was_present {
                     let _ = self.events.send(Event::Present(false));
                 }
             }
