@@ -18,6 +18,7 @@ FloatingWindow {
     readonly property var allPages: [
         { group: "Connexions", id: "reseau", icon: "󰖩", label: "Réseau et Internet", file: "CcNetwork", kw: "wifi wi-fi vpn ip dns passerelle ethernet mode avion mac proxy internet connexion" },
         { group: "Connexions", id: "bluetooth", icon: "󰂯", label: "Bluetooth", file: "CcBluetooth", kw: "appareils souris clavier casque écouteurs appairer agent visibilité" },
+        { group: "Connexions", id: "telephone", icon: "󰏲", label: "My Phone", file: "CcPhone", kw: "téléphone lier délier appairer microsoft compte code qr sms photos partage de connexion android" },
         { group: "Connexions", id: "imprimantes", icon: "󰐪", label: "Imprimantes", file: "CcPrinters", kw: "imprimante cups scanner impression" },
         { group: "Personnalisation", id: "apparence", icon: "󰏘", label: "Apparence", file: "CcAppearance", kw: "thème couleur accent verre transparence arrondis texte taille police icônes curseur gtk qt sombre" },
         { group: "Personnalisation", id: "fond", icon: "󰸉", label: "Fond d'écran", file: "CcWallpaper", kw: "fond d'écran image wallpaper galerie aléatoire" },

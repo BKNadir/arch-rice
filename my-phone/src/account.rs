@@ -12,7 +12,7 @@ use roxmltree::{Document, Node};
 use sha2::{Digest, Sha256};
 
 use crate::xml::{Element, element};
-use crate::{Outcome, keyring};
+use crate::{Outcome, browser, keyring};
 
 const ENDPOINT: &str = "https://login.live.com/RST2.srf";
 /// The account service only answers clients it knows.
@@ -22,7 +22,8 @@ const CANONICAL: &str = "http://www.w3.org/2001/10/xml-exc-c14n#";
 const DERIVATION: &str = "urn:liveid:SP800108_CTR_HMAC_SHA256_DOUBLEDERIVED";
 const REQUEST_LIFETIME: u64 = 300;
 
-pub struct Account {
+/// A sign-in bound to a registered device.
+pub struct Bound {
     name: String,
     /// The user's sign-in, an encrypted XML element only the service can read.
     token: String,
@@ -149,18 +150,42 @@ fn issued(reply: &str, secret: &[u8], address: &str) -> Outcome<String> {
     })
 }
 
+/// How this computer is signed in to the account.
+pub enum Account {
+    Bound(Bound),
+    /// The sign-in made in the browser: a lasting token that is exchanged, and renewed, at each use.
+    Browser(String),
+}
+
 impl Account {
     pub fn load() -> Outcome<Self> {
         let saved = keyring::load("account")?.ok_or("no Microsoft account is signed in")?;
         let text = |name: &str| saved[name].as_str().map(str::to_owned).ok_or("the saved account is incomplete");
-        Ok(Self {
+        if let Ok(token) = text("refreshToken") {
+            return Ok(Self::Browser(token));
+        }
+        Ok(Self::Bound(Bound {
             name: text("name")?,
             token: text("token")?,
             device_token: text("deviceToken")?,
             device_proof: BASE64_STANDARD.decode(text("deviceProof")?)?,
-        })
+        }))
     }
 
+    /// A token for `scope`, asked for by the application `client`.
+    pub fn token(&self, scope: &str, client: &str) -> Outcome<String> {
+        match self {
+            Self::Bound(account) => account.token(scope, client),
+            Self::Browser(token) => {
+                let tokens = browser::renew(token, scope, client)?;
+                keyring::save("account", &tokens.saved())?;
+                Ok(tokens.access)
+            }
+        }
+    }
+}
+
+impl Bound {
     fn request(&self, client: &str, address: &str, nonce: &[u8], now: u64) -> Outcome<String> {
         let id = |name, id: &str| element(name).with("wsu:Id", id);
         let wanted = element("wst:RequestSecurityToken")
@@ -228,8 +253,7 @@ impl Account {
         Ok(element("s:Envelope").child(header).child(element("s:Body").child(wanted)).write())
     }
 
-    /// A token for `scope`, asked for by the application `client`.
-    pub fn token(&self, scope: &str, client: &str) -> Outcome<String> {
+    fn token(&self, scope: &str, client: &str) -> Outcome<String> {
         let address = format!("scope={scope}&api-version=2.0&clientid={client}");
         let mut nonce = [0; 32];
         rand::rngs::OsRng.fill_bytes(&mut nonce);

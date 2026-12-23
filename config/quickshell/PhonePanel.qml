@@ -71,6 +71,14 @@ Column {
     }
 
     PanelRow {
+        visible: root.home && Phone.unlinked
+        icon: "󰐲"
+        title: I18n.t("Lier un téléphone")
+        subtitle: I18n.t("Dans les réglages : compte Microsoft et code QR")
+        onClicked: ShellState.openControl("telephone")
+    }
+
+    PanelRow {
         visible: root.home && Phone.phone !== null
         icon: "󰄜"
         title: Phone.phone?.name ?? ""
@@ -170,7 +178,7 @@ Column {
     }
 
     Text {
-        visible: root.home && Phone.online && !Phone.linked
+        visible: root.home && Phone.online && !Phone.linked && !Phone.unlinked
         width: parent.width
         leftPadding: 12
         rightPadding: 12

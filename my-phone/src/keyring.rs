@@ -51,3 +51,18 @@ pub fn save(name: &str, value: &Value) -> Outcome {
         .call_method("CreateItem", &(properties, secret, true))?;
     Ok(())
 }
+
+/// Removes the entry `name`, if there is one.
+pub fn forget(name: &str) -> Outcome {
+    let bus = Connection::session()?;
+    let service = Proxy::new(&bus, SECRETS, ROOT, "org.freedesktop.Secret.Service")?;
+    let (found, locked): (Vec<OwnedObjectPath>, Vec<OwnedObjectPath>) =
+        service.call("SearchItems", &(attributes(name),))?;
+    if found.is_empty() && !locked.is_empty() {
+        return Err("the keyring is locked".into());
+    }
+    for item in found {
+        Proxy::new(&bus, SECRETS, item, "org.freedesktop.Secret.Item")?.call_method("Delete", &())?;
+    }
+    Ok(())
+}

@@ -39,17 +39,17 @@ pub fn sign(identity: &Identity, scope: &str, data: &Value) -> String {
     seal(&identity.key, &claims)
 }
 
-/// Proves to the relay, which sent `nonce`, that this computer holds its sign-in key.
-pub fn prove(identity: &Identity, nonce: &str) -> String {
+/// Proves to the relay, which sent `nonce`, that `device` holds its sign-in key.
+pub fn prove(device: &str, key: &SigningKey, certificate: &str, nonce: &str) -> String {
     let now = now();
     let claims = json!({
-        "iss": identity.device,
+        "iss": device,
         "Nonce": nonce,
-        "Certificate": identity.sign_in_certificate,
+        "Certificate": certificate,
         "nbf": now - HALF_DAY,
         "exp": now + HALF_DAY,
     });
-    seal(&identity.sign_in_key, &claims)
+    seal(key, &claims)
 }
 
 fn seal(key: &SigningKey, claims: &Value) -> String {

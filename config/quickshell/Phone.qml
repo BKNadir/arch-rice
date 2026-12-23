@@ -19,6 +19,9 @@ Singleton {
     // Messages, notifications, photos… come through the internet, unlike the rest.
     readonly property bool linked: topics.linked ?? false
     readonly property var settings: topics.settings ?? ({})
+    // Linking this computer to the phone: none, linked, or the step in progress.
+    readonly property var setup: topics.setup ?? ({})
+    readonly property bool unlinked: setup.state !== undefined && setup.state !== "linked"
     property bool ringing: false
     property string tab: "home"     // the panel's: home, messages, notifications, people, photos, apps
     onLinkedChanged: if (!linked) ringing = false
@@ -54,6 +57,14 @@ Singleton {
 
     // The daemon speaks English; its usual refusals are shown in the interface's language.
     readonly property var reasons: [
+        ["sign-in was declined", "La connexion a été refusée sur la page Microsoft"],
+        ["sign-in code has expired", "Le code Microsoft a expiré : recommencez"],
+        ["Microsoft sign-in has expired", "La connexion Microsoft a expiré : refaites la liaison dans les réglages"],
+        ["Microsoft account refused", "Microsoft a refusé la connexion"],
+        ["another Microsoft account", "Le téléphone utilise un autre compte Microsoft"],
+        ["code to scan has expired", "Le code QR a expiré : recommencez"],
+        ["linking has already started", "La liaison est déjà en cours"],
+        ["the relay refused", "Le service de Microsoft a refusé la demande"],
         ["nobody accepted", "Personne n'a accepté sur le téléphone"],
         ["agree on a direct line", "Le téléphone n'a pas ouvert de connexion directe"],
         ["direct line", "La connexion directe avec le téléphone est coupée"],

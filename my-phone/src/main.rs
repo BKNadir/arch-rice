@@ -8,6 +8,7 @@
 mod account;
 mod banners;
 mod bluez;
+mod browser;
 mod calls;
 mod client;
 mod clipboard;
@@ -25,6 +26,7 @@ mod relay;
 mod rfcomm;
 mod screen;
 mod settings;
+mod setup;
 mod socket;
 mod tables;
 mod token;
@@ -97,6 +99,7 @@ fn daemon() -> Outcome {
     std::thread::spawn(move || watcher.watch_hotspot());
     let features = relay_link(&hub).inspect_err(|e| eprintln!("my-phone: no link through the relay: {e}")).ok();
     let commands = phone.clone();
+    let setup = Arc::new(setup::Setup::new(hub.clone()));
     let calls = Arc::new(calls::Calls::new(hub.clone())?);
     let follower = calls.clone();
     std::thread::spawn(move || follower.follow());
@@ -105,6 +108,9 @@ fn daemon() -> Outcome {
             // The Bluetooth part knows these; the rest goes through the relay.
             if ["media.", "hotspot."].iter().any(|group| name.starts_with(group)) || ["phone.connect", "phone.disconnect"].contains(&name) {
                 return commands.command(name, value);
+            }
+            if name.starts_with("setup.") {
+                return setup.command(name);
             }
             if name.starts_with("call.") {
                 return calls.command(name, value);

@@ -11,14 +11,36 @@ use crate::identity::Identity;
 use crate::token;
 
 const BASE: &str = "https://dcg.microsoft.com/";
-const SCOPE: &str = "service::msatoken.dcg.microsoft.com::MBI_SSL";
-const CLIENT: &str = "8CF55838-E496-42C5-829B-F8D6945288F3";
+pub const SCOPE: &str = "service::msatoken.dcg.microsoft.com::MBI_SSL";
+pub const CLIENT: &str = "8CF55838-E496-42C5-829B-F8D6945288F3";
+/// What this computer says it runs.
+pub const VERSION: &str = "1.26102.185.0";
+pub const SYSTEM_VERSION: &str = "10.0.26100";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-/// What a request says about this computer; the relay only serves the clients it knows.
+/// The relay's services, as this computer calls them; they only serve the clients they know.
+pub struct Service {
+    logical_device: String,
+    session: String,
+}
+
+/// Who a request comes from.
+#[derive(Clone, Copy)]
+pub enum Access<'a> {
+    /// The account's owner.
+    Owner(&'a str),
+    /// The account's owner, proving who they are to the sign-in service.
+    OwnerProof(&'a str),
+    /// The account's owner on this computer, which holds the relay's own access.
+    Computer { owner: &'a str, relay: &'a str },
+    /// This computer, by the relay's own access.
+    Relay(&'a str),
+}
+
+/// The relay for a linked computer.
 pub struct Client {
     pub identity: Identity,
-    session: String,
+    service: Service,
 }
 
 pub fn hex(bytes: usize) -> String {
@@ -49,49 +71,62 @@ fn escape(text: &str) -> String {
         .collect()
 }
 
-impl Client {
-    pub fn new(identity: Identity) -> Self {
-        Self { identity, session: guid() }
+impl Service {
+    pub fn new(logical_device: String) -> Self {
+        Self { logical_device, session: guid() }
     }
 
-    pub fn headers(&self) -> Vec<(&'static str, String)> {
+    fn headers(&self) -> Vec<(&'static str, String)> {
         let span = hex(8);
         let state = format!("yppHttpParent={span}");
         vec![
-            ("DCG-LogicalDeviceId", self.identity.logical_device.clone()),
-            ("DCG-AppVersion", "1.26102.185.0".into()),
+            ("DCG-LogicalDeviceId", self.logical_device.clone()),
+            ("DCG-AppVersion", VERSION.into()),
             ("DCG-AppId", "Microsoft.YourPhone_8wekyb3d8bbwe".into()),
             ("DCG-SessionId", self.session.clone()),
             ("DCG-RingName", "Public".into()),
             ("DCG-OS", "Windows".into()),
-            ("DCG-OSVersion", "10.0.26100".into()),
+            ("DCG-OSVersion", SYSTEM_VERSION.into()),
             ("traceparent", format!("00-{}-{span}-00", hex(16))),
             ("tracestate", state.clone()),
             ("DCG-TraceState", state),
         ]
     }
 
-    /// Sends a request as the account's owner, or with the relay's own access when `relay` is set.
-    fn post(&self, path: &str, access: &str, relay: bool, body: &Value) -> Outcome<Value> {
-        let mut request = ureq::post(format!("{BASE}{path}"))
-            .config()
-            .http_status_as_error(false)
-            .timeout_global(Some(TIMEOUT))
-            .build()
-            .header("AuthorizationPortal", "MSM")
-            .header("Authorization", format!("Bearer {access}"));
-        if !relay {
-            request = request
-                .header("Authorization-Type", "MSA")
-                .header("UserIdentityType", "MSA")
-                .header("UserIdentityToken", access);
-        }
+    /// Calls the service at `path`; `Null` when it has nothing to say.
+    pub fn call(&self, method: &str, path: &str, access: Access, body: Option<&Value>) -> Outcome<Value> {
+        let mut request = ureq::http::Request::builder()
+            .method(method)
+            .uri(format!("{BASE}{path}"))
+            .header("AuthorizationPortal", "MSM");
         for (name, value) in self.headers() {
             request = request.header(name, value);
         }
-        let mut reply = request.send_json(body)?;
+        let bearer = match access {
+            Access::Owner(owner) | Access::OwnerProof(owner) | Access::Computer { owner, .. } => {
+                request = request.header("Authorization-Type", "MSA");
+                owner
+            }
+            Access::Relay(relay) => relay,
+        };
+        request = request.header("Authorization", format!("Bearer {bearer}"));
+        match access {
+            Access::OwnerProof(owner) => {
+                request = request.header("UserIdentityType", "MSA").header("UserIdentityToken", owner);
+            }
+            Access::Computer { relay, .. } => request = request.header("Dcg-Token", relay),
+            Access::Owner(_) | Access::Relay(_) => {}
+        }
+        let text = body.map(Value::to_string).unwrap_or_default();
+        if body.is_some() {
+            request = request.header("Content-Type", "application/json");
+        }
+        let agent: ureq::Agent =
+            ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(TIMEOUT)).build().into();
+        let mut reply = if method == "GET" { agent.run(request.body(())?)? } else { agent.run(request.body(text)?)? };
         let text = reply.body_mut().read_to_string()?;
         if !reply.status().is_success() {
+            let path = path.split('?').next().unwrap_or(path);
             let text: String = text.chars().take(200).collect();
             return Err(format!("the relay refused {path}: {} {text}", reply.status()).into());
         }
@@ -99,6 +134,22 @@ impl Client {
             return Ok(Value::Null);
         }
         Ok(serde_json::from_str(&text)?)
+    }
+
+    /// Signs this computer in to the relay; `prove` signs the relay's one-time text.
+    pub fn enter(&self, owner: &str, action: &str, device: &str, prove: impl Fn(&str) -> String) -> Outcome<String> {
+        let owner = Access::OwnerProof(owner);
+        let answer = self.call("POST", "Auth/GenerateNonce?api-version=1.1.0", owner, Some(&json!({ "deviceId": device })))?;
+        let proof = prove(answer["nonce"].as_str().ok_or("the relay sent no nonce")?);
+        let path = format!("Auth/{action}?api-version=1.1.0");
+        let answer = self.call("POST", &path, owner, Some(&json!({ "certificateJWT": proof })))?;
+        Ok(answer["accessToken"].as_str().ok_or("the relay sent no access")?.to_owned())
+    }
+}
+
+impl Client {
+    pub fn new(identity: Identity) -> Self {
+        Self { service: Service::new(identity.logical_device.clone()), identity }
     }
 
     /// Asks the relay to wake the phone, so that it joins the hub of `region`.
@@ -119,7 +170,7 @@ impl Client {
             "collapseKey": "YPPWake",
             "data": data,
         });
-        self.post("Dispatcher/Wake?api-version=1.5.0", access, true, &body).map(|_| ())
+        self.service.call("POST", "Dispatcher/Wake?api-version=1.5.0", Access::Relay(access), Some(&body)).map(|_| ())
     }
 
     /// Asks the hub for a connection; returns its WebSocket address and the access to open it with.
@@ -160,7 +211,7 @@ impl Client {
     }
 
     pub fn hub_headers(&self) -> Vec<(&'static str, String)> {
-        let mut headers = self.headers();
+        let mut headers = self.service.headers();
         headers.push(("DCG-PartnerId", self.identity.phone.clone()));
         headers.push(("DCG-HeartBeatFrequency", "15".into()));
         headers
@@ -168,12 +219,11 @@ impl Client {
 
     /// Signs in to the relay; returns its access token.
     pub fn sign_in(&self) -> Outcome<String> {
-        let account = Account::load()?.token(SCOPE, CLIENT)?;
-        let answer = self.post("Auth/GenerateNonce?api-version=1.1.0", &account, false, &json!({ "deviceId": self.identity.device }))?;
-        let nonce = answer["nonce"].as_str().ok_or("the relay sent no nonce")?;
-        let proof = token::prove(&self.identity, nonce);
-        let answer = self.post("Auth/SignIn?api-version=1.1.0", &account, false, &json!({ "certificateJWT": proof }))?;
-        Ok(answer["accessToken"].as_str().ok_or("the relay sent no access")?.to_owned())
+        let owner = Account::load()?.token(SCOPE, CLIENT)?;
+        let own = &self.identity;
+        self.service.enter(&owner, "SignIn", &own.device, |nonce| {
+            token::prove(&own.device, &own.sign_in_key, &own.sign_in_certificate, nonce)
+        })
     }
 }
 
