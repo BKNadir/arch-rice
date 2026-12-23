@@ -19,6 +19,7 @@ use crate::hub::Hub;
 use crate::link::{Event, Link, Message, trace};
 use crate::proto;
 use crate::relay::{guid, hex};
+use crate::screen::Screen;
 use crate::settings::Settings;
 use crate::tables::Tables;
 use crate::values::{Item, Set};
@@ -72,6 +73,7 @@ pub struct Features {
     cache: PathBuf,
     pub device: String,
     pub lines: Lines,
+    pub screen: Screen,
     settings: Settings,
     clipboard: Clipboard,
     banners: Banners,
@@ -151,6 +153,7 @@ impl Features {
             hub,
             device: device.to_owned(),
             lines: Lines::default(),
+            screen: Screen::default(),
             settings,
             clipboard: Clipboard::default(),
             banners: Banners::new()?,
@@ -618,6 +621,12 @@ impl Features {
         }
     }
 
+    /// The apps' names, by package.
+    pub fn app_names(&self) -> HashMap<String, String> {
+        let state = self.state();
+        state.tables.rows("apps").map(|(_, row)| (text(row, "appPackageNames").to_owned(), text(row, "appNames").to_owned())).collect()
+    }
+
     pub fn command(&self, name: &str, value: &Json) -> Outcome {
         let given = |field: &str| value[field].as_str().ok_or_else(|| format!("{field} is missing"));
         match name {
@@ -672,7 +681,9 @@ impl Features {
                 };
                 self.send_files(&paths)?;
             }
-            "screen.try" => self.try_screen()?,
+            "screen.open" => self.open_screen(value.as_str().unwrap_or_default())?,
+            "screen.close" => self.close_screen(),
+            "screen.keyboard" => self.phone_keyboard()?,
             "files.cancel" => self.lines.cancel(),
             "settings.set" => {
                 let name = given("name")?;

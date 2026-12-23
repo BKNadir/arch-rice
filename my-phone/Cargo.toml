@@ -15,7 +15,7 @@ p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
 rand = "0.8"
 rmpv = "1"
 roxmltree = "0.20"
-rustix = { version = "1", features = ["event"] }
+rustix = { version = "1", features = ["event", "fs"] }
 flate2 = "1"
 rsa = { version = "0.9", features = ["sha2"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -24,9 +24,14 @@ tungstenite = { version = "0.27", features = ["rustls-tls-webpki-roots"] }
 ureq = { version = "3", features = ["json"] }
 x509-cert = "0.2"
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+wayland-client = "0.31"
+memmap2 = "0.9.12"
+libloading = "0.9.1"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 
 [lints.rust]
-unsafe_code = "forbid"
+# Only the decoders and the shared memory of the window need it.
+unsafe_code = "deny"
 
 # RSA key generation is unbearably slow without it.
 [profile.dev.package."*"]

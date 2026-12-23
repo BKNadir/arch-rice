@@ -468,6 +468,14 @@ impl Direct {
         self.state().channels.get(&channel).map(|channel| channel.properties.clone()).unwrap_or_default()
     }
 
+    pub fn kind(&self, channel: u32) -> Option<Kind> {
+        self.state().channels.get(&channel).map(|channel| channel.kind)
+    }
+
+    pub fn close(&self, channel: u32) {
+        self.line.close(channel);
+    }
+
     /// Sends on a channel this module does not read.
     pub fn send_raw(&self, channel: u32, step: u8, content: Vec<u8>) -> Outcome {
         self.line.send_step(channel, step, content)

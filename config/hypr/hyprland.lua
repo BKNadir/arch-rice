@@ -234,6 +234,13 @@ hl.window_rule({
     size = "1240 800",
 })
 
+-- Écran et applis du téléphone (My Phone) : flottants, à la taille que la fenêtre demande
+hl.window_rule({
+    name = "my-phone-window",
+    match = { class = "^my-phone$" },
+    float = true,
+    center = true,
+})
 -- ---------------------------------------------------------------------
 --  Raccourcis
 --  Chaque raccourci décrit porte « Catégorie|Texte » (et en option « |Touches affichées »).
