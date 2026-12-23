@@ -1,5 +1,5 @@
 {
-    "accent": "bleu",
+    "accent": "vert",
     "animations": "liquide",
     "appThemeMode": "auto",
     "appsDark": true,
@@ -34,7 +34,7 @@
     "notifySound": true,
     "notifySoundFile": "chime",
     "numlock": true,
-    "oled": true,
+    "oled": false,
     "oskAuto": true,
     "oskLayout": "auto",
     "pixelShift": true,

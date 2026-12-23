@@ -1,13 +1,13 @@
 -- Généré par Quickshell (panneau Réglages). Ne pas modifier à la main.
 return {
-    accent = "8ab4ff",
-    accent2 = "c4a7ff",
-    glass = false,
+    accent = "8fe3b0",
+    accent2 = "7fd6e8",
+    glass = true,
     wobble = true,
     gaps = 8,
     rounding = 14,
     animations = "liquide",
-    oled = true,
+    oled = false,
     dim_inactive = false,
     kb_layout = "be",
     kb_variant = "",
