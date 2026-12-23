@@ -1,4 +1,3 @@
 bibata-cursor-theme-bin
 grimblast-git
 oh-my-posh-bin
-nautilus-open-any-terminal

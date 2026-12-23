@@ -47,6 +47,8 @@ install_links() {
     for f in "$DOT"/applications/*.desktop; do
         link "$f" "$HOME/.local/share/applications/$(basename "$f")"
     done
+    # Folders open in the DE's file manager
+    xdg-mime default arch-rice-folder.desktop inode/directory || true
 }
 
 install_packages() {

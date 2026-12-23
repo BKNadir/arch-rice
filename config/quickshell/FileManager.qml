@@ -112,54 +112,12 @@ FloatingWindow {
         }
         return uri;
     }
-    function humanSize(b: real): string {
-        if (!b || b < 0) return "—";
-        const u = ["UNIT_B", "UNIT_KB", "UNIT_MB", "UNIT_GB", "UNIT_TB"];
-        let i = 0, n = b;
-        while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-        return (i === 0 ? Math.round(n) : n.toFixed(1)) + " " + I18n.t(u[i]);
-    }
-    function formatDate(ts: real): string {
-        if (!ts) return "—";
-        const d = new Date(ts * 1000);
-        const p = n => (n < 10 ? "0" : "") + n;
-        return p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
-    }
     function focusRoot(): void { card.forceActiveFocus(); }
     function showToast(msg: string, bad: bool): void {
         toast = msg; toastBad = bad; toastTimer.restart();
     }
     Timer { id: toastTimer; interval: 2800; onTriggered: win.toast = "" }
 
-    function iconFor(e): string {
-        if (!e) return "󰈔";
-        if (e.isSymlink) return "󰌷";
-        if (e.isDir) return "󰉋";
-        const m = e.mime ?? "", n = (e.name ?? "").toLowerCase();
-        if (m.startsWith("image/")) return "󰋩";
-        if (m.startsWith("video/")) return "󰕧";
-        if (m.startsWith("audio/")) return "󰝚";
-        if (m === "application/pdf") return "󰈦";
-        if (/\.(zip|tar|gz|xz|zst|7z|rar|bz2|tgz)$/.test(n)) return "󰗄";
-        if (/\.(sh|bash|zsh|run|exe|appimage)$/.test(n)) return "󰆍";
-        if (/\.(lua|js|ts|py|rs|c|cpp|h|hpp|java|kt|go|json|xml|yaml|yml|toml|conf|ini|css|html|qml)$/.test(n)) return "󰅩";
-        if (m.startsWith("text/")) return "󰈙";
-        return "󰈔";
-    }
-    function colorFor(e): color {
-        if (!e) return Theme.fgDim;
-        if (e.isDir) return Theme.accent;
-        if (e.isSymlink) return Theme.accent2;
-        const m = e.mime ?? "", n = (e.name ?? "").toLowerCase();
-        if (m.startsWith("image/")) return "#7fdcf0";
-        if (m.startsWith("video/")) return "#c4a7ff";
-        if (m.startsWith("audio/")) return Theme.good;
-        if (m === "application/pdf") return Theme.bad;
-        if (/\.(zip|tar|gz|xz|zst|7z|rar|bz2|tgz)$/.test(n)) return Theme.warn;
-        if (/\.(sh|bash|zsh|run|exe|appimage)$/.test(n)) return Theme.good;
-        if (/\.(lua|js|ts|py|rs|c|cpp|h|hpp|java|kt|go|json|xml|yaml|yml|toml|conf|ini|css|html|qml)$/.test(n)) return Theme.warn;
-        return Theme.fgDim;
-    }
 
     // ---- Onglets ------------------------------------------------------------
     function snapshotTab(): void {
@@ -704,7 +662,7 @@ FloatingWindow {
                     pane.entries = res.entries || [];
                     pane.fsSize = res.fsSize || 0;
                     pane.fsFree = res.fsFree || 0;
-                    pane.locField.text = pane.manager ? pane.manager.formatLocation(pane.uri) : pane.uri;
+                    locField.text = pane.manager ? pane.manager.formatLocation(pane.uri) : pane.uri;
                     // garde seulement les sélections encore présentes
                     const alive = new Set(pane.entries.map(e => e.uri));
                     pane.selectedUris = pane.selectedUris.filter(u => alive.has(u));
@@ -833,8 +791,8 @@ FloatingWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22
-                        text: pane.manager.iconFor(entryRow.modelData)
-                        color: pane.manager.colorFor(entryRow.modelData)
+                        text: FileInfo.iconFor(entryRow.modelData)
+                        color: FileInfo.colorFor(entryRow.modelData)
                         font.family: Theme.iconFont
                         font.pixelSize: 17
                         horizontalAlignment: Text.AlignHCenter
@@ -853,7 +811,7 @@ FloatingWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 78
                         horizontalAlignment: Text.AlignRight
-                        text: entryRow.modelData.isDir ? "" : pane.manager.humanSize(entryRow.modelData.size)
+                        text: entryRow.modelData.isDir ? "" : FileInfo.humanSize(entryRow.modelData.size)
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 2
@@ -863,7 +821,7 @@ FloatingWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 126
                         horizontalAlignment: Text.AlignRight
-                        text: pane.manager.formatDate(entryRow.modelData.mtime)
+                        text: FileInfo.formatDate(entryRow.modelData.mtime)
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 3
@@ -925,7 +883,7 @@ FloatingWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 text: pane.loading ? I18n.t("LOADING")
                     : (pane.shown.length + " " + (pane.shown.length === 1 ? I18n.t("ITEM_LOWER") : I18n.t("ITEMS_LOWER")))
-                      + (pane.selectedUris.length > 0 ? " · " + pane.selectedUris.length + " " + I18n.t("SELECTED_LOWER") + (pane.selSize > 0 ? " (" + pane.manager.humanSize(pane.selSize) + ")" : "") : "")
+                      + (pane.selectedUris.length > 0 ? " · " + pane.selectedUris.length + " " + I18n.t("SELECTED_LOWER") + (pane.selSize > 0 ? " (" + FileInfo.humanSize(pane.selSize) + ")" : "") : "")
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3
@@ -933,7 +891,7 @@ FloatingWindow {
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: pane.fsSize > 0 ? I18n.t("X_FREE_OF_Y", [pane.manager.humanSize(pane.fsFree), pane.manager.humanSize(pane.fsSize)]) : ""
+                text: pane.fsSize > 0 ? I18n.t("X_FREE_OF_Y", [FileInfo.humanSize(pane.fsFree), FileInfo.humanSize(pane.fsSize)]) : ""
                 color: Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontSize - 3

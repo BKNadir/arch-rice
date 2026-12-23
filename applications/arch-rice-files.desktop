@@ -13,4 +13,3 @@ Exec=qs ipc call files toggle
 Icon=system-file-manager
 Categories=System;FileManager;
 Keywords=files;fichiers;fichier;explorer;gestionnaire;smb;nfs;
-MimeType=inode/directory;

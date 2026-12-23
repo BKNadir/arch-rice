@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Files (folder)
+Exec=qs ipc call files openPath %u
+Icon=system-file-manager
+NoDisplay=true
+MimeType=inode/directory;

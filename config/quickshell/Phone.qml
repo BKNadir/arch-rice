@@ -179,8 +179,11 @@ Singleton {
     }
 
     function pickFiles(): void {
-        ShellState.panel = "";
-        picker.running = true;
+        ShellState.askFiles(I18n.t("PHONE_SEND_TO"), I18n.t("FILES_SEND"), files => {
+            root.tab = "home";
+            ShellState.panel = "phone";
+            root.run("files.send", files);
+        });
     }
 
     function toggleRinging(): void {
@@ -219,17 +222,6 @@ Singleton {
         }
     }
 
-    Process {
-        id: picker
-        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + I18n.t("PHONE_SEND_TO")]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const files = text.split("\n").filter(file => file !== "");
-                if (files.length > 0) { root.tab = "home"; ShellState.panel = "phone"; root.run("files.send", files); }
-            }
-        }
-    }
-
     Socket {
         id: socket
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/my-phone.sock"
@@ -251,12 +243,13 @@ Singleton {
     }
     Timer { id: retry; interval: 700; onTriggered: if (!socket.connected) socket.connected = true }
 
-    // qs ipc call phone hotspot | status | open <tab> | sound <here>
+    // qs ipc call phone hotspot | status | open <tab> | sound <here> | send
     IpcHandler {
         target: "phone"
         function hotspot(): void { root.toggleHotspot(); }
         function sound(here: bool): void { root.moveSound(here); }
         function open(tab: string): void { root.tab = tab; ShellState.panel = "phone"; }
+        function send(): void { root.pickFiles(); }
         function status(): string { return JSON.stringify({ online: root.online, connected: root.connected, hotspot: root.hotspot }); }
     }
 }

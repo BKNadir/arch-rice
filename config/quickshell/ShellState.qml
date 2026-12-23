@@ -48,6 +48,13 @@ Singleton {
         pick = { title: title, items: items, current: current, onPick: onPick };
     }
 
+    // Quick file picker: { title, button, onPick(paths) }
+    property var filePick: null
+    function askFiles(title: string, button: string, onPick: var): void {
+        closeAll();
+        filePick = { title: title, button: button, onPick: onPick };
+    }
+
     // Petite fenêtre de confirmation dans les menus : { title, text, button, action }
     property var confirm: null
     function askConfirm(title: string, text: string, button: string, action: var, onCancel: var): void {
@@ -61,6 +68,7 @@ Singleton {
         helpOpen = false;
         wallpaperPickerOpen = false;
         fileManagerOpen = false;
+        filePick = null;
         panel = "";
     }
 

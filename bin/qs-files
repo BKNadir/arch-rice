@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backend du gestionnaire de fichiers Quickshell (GIO : local, SMB/NFS/SFTP/FTP/WebDAV…).
 Sortie JSON sur stdout. Commandes :
-  list <uri> [--hidden]              places
+  list <uri> [--hidden]              places        recent
   mount <uri> (options JSON sur stdin: user, password, domain, anonymous)
   unmount <uri>                      open <uri>
   mkdir <parent-uri> <name>          touch <parent-uri> <name>
@@ -142,6 +142,47 @@ def cmd_places():
     except Exception:
         pass
     return out({"ok": True, "places": places, "mounts": mounts})
+
+
+def cmd_recent(limit=80, depth=2):
+    """Newest files of the user's usual folders, hidden ones left out."""
+    kinds = (GLib.UserDirectory.DIRECTORY_DOWNLOAD, GLib.UserDirectory.DIRECTORY_PICTURES,
+             GLib.UserDirectory.DIRECTORY_VIDEOS, GLib.UserDirectory.DIRECTORY_DOCUMENTS,
+             GLib.UserDirectory.DIRECTORY_MUSIC, GLib.UserDirectory.DIRECTORY_DESKTOP)
+    home = GLib.get_home_dir()
+    roots = {os.path.realpath(p) for p in map(GLib.get_user_special_dir, kinds) if p}
+    roots.discard(os.path.realpath(home))   # an unset folder is the home itself
+    roots.add(os.path.join(home, "myphone"))
+    found = {}
+
+    def walk(folder, left):
+        try:
+            with os.scandir(folder) as items:
+                for item in items:
+                    if item.name.startswith("."):
+                        continue
+                    try:
+                        if item.is_dir(follow_symlinks=False):
+                            if left:
+                                walk(item.path, left - 1)
+                        elif item.is_file():
+                            found[item.path] = item.stat()
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    for root in roots:
+        walk(root, depth)
+    newest = sorted(found.items(), key=lambda x: x[1].st_mtime, reverse=True)[:limit]
+    return out({"ok": True, "entries": [{
+        "name": os.path.basename(path),
+        "displayName": GLib.filename_display_basename(path),
+        "uri": Gio.File.new_for_path(path).get_uri(),
+        "isDir": False, "isSymlink": False, "isHidden": False,
+        "size": stat.st_size, "mtime": stat.st_mtime,
+        "mime": Gio.content_type_guess(path, None)[0] or "",
+    } for path, stat in newest]})
 
 
 def call_mount(f, op, cb):
@@ -314,6 +355,8 @@ def main():
             return cmd_list(args[0] if args else "~", hidden)
         if cmd == "places":
             return cmd_places()
+        if cmd == "recent":
+            return cmd_recent()
         if cmd == "mount":
             return cmd_mount(args[0])
         if cmd == "unmount":
