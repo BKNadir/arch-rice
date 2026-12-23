@@ -16,7 +16,7 @@ use crate::banners::{self, Banners};
 use crate::clipboard::{self, Clipboard, Content};
 use crate::files::{self, Lines};
 use crate::hub::Hub;
-use crate::link::{Event, Link, Message, trace};
+use crate::link::{Event, Link, Message, trace, Why};
 use crate::proto;
 use crate::relay::{guid, hex};
 use crate::screen::Screen;
@@ -43,6 +43,8 @@ const CHANGED: u64 = 6;
 const CONTRACT: f64 = 3.99;
 const APP_VERSION: &str = "1.26102.185.0";
 const PATIENCE: Duration = Duration::from_secs(60);
+/// The phone says at once why it refuses to act on a notification, and often nothing when it did.
+const REFUSAL: Duration = Duration::from_secs(3);
 /// The most recent messages, calls and photos that are published.
 const THREAD: usize = 200;
 const CALLS: usize = 100;
@@ -208,9 +210,16 @@ impl Features {
 
     pub fn send(&self, route: &str, set: Set) -> Outcome<Set> {
         self.link.reach()?;
-        let message = Message::new(false, &[("_route", route)], self.signed(set).encode());
-        let reply = self.link.request(message, PATIENCE)?;
-        let values = read(&reply)?;
+        self.accepted(route, &self.link.request(self.message(route, set), PATIENCE)?)
+    }
+
+    fn message(&self, route: &str, set: Set) -> Message {
+        Message::new(false, &[("_route", route)], self.signed(set).encode())
+    }
+
+    /// What the reply holds, unless it is a refusal.
+    fn accepted(&self, route: &str, reply: &Message) -> Outcome<Set> {
+        let values = read(reply)?;
         trace(|| format!("< reply to {route}: {}", shape(&values)));
         let result = reply.header("result").and_then(|value| value.trim().parse().ok()).or(values.number("result"));
         match refusal(result.unwrap_or(-1)) {
@@ -219,14 +228,21 @@ impl Features {
         }
     }
 
+    /// Acts on the phone's notifications.
+    fn notify(&self, trigger: &'static str, set: Set) -> Outcome {
+        const ROUTE: &str = "/notifications";
+        self.link.reach()?;
+        let mut message = self.message(ROUTE, asked("notifications", false, set));
+        message.why = Some(Why { trigger, scenario: "Notifications" });
+        match self.link.offer(message, REFUSAL)? {
+            Some(reply) => self.accepted(ROUTE, &reply).map(|_| ()),
+            None => Ok(()),
+        }
+    }
+
     /// A feature's request.
     fn ask(&self, route: &str, content: &str, by_user: bool, set: Set) -> Outcome<Set> {
-        let mut request = Set::default().with("correlationVector", hex(8)).with("contentType", content);
-        for (name, value) in set.iter() {
-            request.put(name, value.clone());
-        }
-        let request = request.with("isuserinitiated", by_user).with("ignoreResponse", false).with("transportType", 0i32);
-        self.send(route, request)
+        self.send(route, asked(content, by_user, set))
     }
 
     /// Asks one of the phone's resources, by its number or its path; returns its answer.
@@ -561,11 +577,15 @@ impl Features {
     }
 
     /// Passes the buttons pressed on banners to the phone, for ever.
-    pub fn watch_banners(&self) {
+    pub fn watch_banners(self: &Arc<Self>) {
         let result = self.banners.listen(|key, index| {
-            if let Err(e) = self.command("notifications.act", &json!({ "key": key, "index": index })) {
-                eprintln!("my-phone: banner: {e}");
-            }
+            // On its own thread: the next press must not wait for the phone.
+            let (features, pressed) = (self.clone(), json!({ "key": key, "index": index }));
+            std::thread::spawn(move || {
+                if let Err(e) = features.command("notifications.act", &pressed) {
+                    eprintln!("my-phone: banner: {e}");
+                }
+            });
         });
         if let Err(e) = result {
             eprintln!("my-phone: banners: {e}");
@@ -632,22 +652,24 @@ impl Features {
         match name {
             "notifications.dismiss" => {
                 let key = value.as_str().ok_or("the notification is missing")?;
-                self.ask("/notifications", "notifications", false, Set::default().with("operation", DISMISS).with("key", key))?;
+                self.notify("NotificationsDismiss", Set::default().with("operation", DISMISS).with("key", key))?;
                 self.state().notifications.remove(key);
                 self.publish("notifications");
             }
             "notifications.clear" => {
                 let keys: Vec<String> = self.state().notifications.keys().cloned().collect();
                 let set = Set::default().with("operation", CLEAR).with("notificationKeysCount", keys.len() as i32).with("notificationKeys", keys);
-                self.ask("/notifications", "notifications", false, set)?;
+                self.notify("NotificationsClearAll", set)?;
             }
             "notifications.act" => {
+                let mut trigger = "NotificationsFeedAction";
                 let mut set = Set::default().with("operation", ACT).with("key", given("key")?);
                 set.put("actionIndex", i32::try_from(value["index"].as_i64().ok_or("index is missing")?)?);
                 if let Some(reply) = value["text"].as_str().filter(|text| !text.is_empty()) {
                     set.put("inlineReplyMessage", reply);
+                    trigger = "NotificationsFeedInlineReply";
                 }
-                self.ask("/notifications", "notifications", false, set)?;
+                self.notify(trigger, set)?;
             }
             "messages.open" => {
                 self.state().open = value.as_i64();
@@ -804,6 +826,15 @@ fn shape(set: &Set) -> String {
         })
         .collect();
     format!("{{{}}}", parts.join(", "))
+}
+
+/// A feature's request, with what every one of them says.
+fn asked(content: &str, by_user: bool, set: Set) -> Set {
+    let mut request = Set::default().with("correlationVector", hex(8)).with("contentType", content);
+    for (name, value) in set.iter() {
+        request.put(name, value.clone());
+    }
+    request.with("isuserinitiated", by_user).with("ignoreResponse", false).with("transportType", 0i32)
 }
 
 /// The state in a piece of news, under the names the other messages use.

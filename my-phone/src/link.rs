@@ -33,6 +33,16 @@ pub struct Message {
     pub platform: bool,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// What made this computer send it, told beside the message: the phone acts on some requests only
+    /// when it knows.
+    pub why: Option<Why>,
+}
+
+/// What the user did, what it is part of, in the phone's words.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Why {
+    pub trigger: &'static str,
+    pub scenario: &'static str,
 }
 
 impl Message {
@@ -42,7 +52,7 @@ impl Message {
 
     pub fn new(platform: bool, headers: &[(&str, &str)], body: Vec<u8>) -> Self {
         let headers = headers.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
-        Self { platform, headers, body }
+        Self { platform, headers, body, why: None }
     }
 
     fn encode(&self) -> Vec<u8> {
@@ -83,7 +93,7 @@ impl Message {
             headers.push((text()?, text()?));
         }
         let size = usize::try_from(i64::from_le_bytes(take(&mut rest, 8)?.try_into()?))?;
-        Ok(Self { platform, headers, body: take(&mut rest, size)?.to_vec() })
+        Ok(Self { platform, headers, body: take(&mut rest, size)?.to_vec(), why: None })
     }
 }
 
@@ -417,6 +427,14 @@ impl Link {
 
     fn send(&self, message: &Message) -> Outcome {
         let bytes = message.encode();
+        let why = message.why.map_or_else(Vec::new, |why| {
+            vec![
+                ("ypTriggerId", why.trigger),
+                ("ypScenarioId", why.scenario),
+                ("isuserinitiated", "False"),
+                ("isForeground", "True"),
+            ]
+        });
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         trace(|| format!("> message {:?} {} bytes", message.headers, message.body.len()));
         let id = {
@@ -435,7 +453,7 @@ impl Link {
                 state.acks.insert(sequence, sender);
                 sequence
             };
-            self.invoke("SendMessageAsync", vec![context(&[]), phone.into(), map(vec![
+            self.invoke("SendMessageAsync", vec![context(&why), phone.into(), map(vec![
                 ("Properties", map(vec![
                     ("Version", 1.0.into()),
                     ("Type", 2.into()),
@@ -467,7 +485,12 @@ impl Link {
     }
 
     /// Sends a request and waits for its reply.
-    pub fn request(&self, mut message: Message, patience: Duration) -> Outcome<Message> {
+    pub fn request(&self, message: Message, patience: Duration) -> Outcome<Message> {
+        self.offer(message, patience)?.ok_or_else(|| "the phone did not reply in time".into())
+    }
+
+    /// Sends a request the phone may leave without a reply: `None` when it took it and said nothing.
+    pub fn offer(&self, mut message: Message, patience: Duration) -> Outcome<Option<Message>> {
         self.reach()?;
         let id = guid();
         message.headers.insert(0, ("_requestId".into(), id.clone()));
@@ -475,9 +498,9 @@ impl Link {
         let (sender, reply) = mpsc::channel();
         self.state().replies.insert(id.clone(), sender);
         let result = self.send(&message).and_then(|()| {
-            let reply = reply.recv_timeout(patience).map_err(|_| "the phone did not reply in time")?;
+            let Ok(reply) = reply.recv_timeout(patience) else { return Ok(None) };
             match reply.header("_rejectedReason") {
-                None | Some("None") => Ok(reply),
+                None | Some("None") => Ok(Some(reply)),
                 Some(reason) => Err(format!("the phone refused the request: {reason}").into()),
             }
         });
