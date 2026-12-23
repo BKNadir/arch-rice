@@ -113,6 +113,8 @@ fn daemon() -> Outcome {
     let listener = socket::listen()?;
     let watcher = phone.clone();
     std::thread::spawn(move || watcher.watch_hotspot());
+    let caller = phone.clone();
+    std::thread::spawn(move || caller.connect_at_start());
     let features = relay_link(&hub).inspect_err(|e| eprintln!("my-phone: no link through the relay: {e}")).ok();
     let commands = phone.clone();
     let setup = Arc::new(setup::Setup::new(hub.clone()));

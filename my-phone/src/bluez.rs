@@ -2,6 +2,7 @@
 //! Bluetooth (PAN) when the phone allows it.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
@@ -33,12 +34,18 @@ type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
 /// How long the phone's network may take to show up, and then to let this computer in.
 const APPEAR: Duration = Duration::from_secs(30);
 const JOIN: Duration = Duration::from_secs(40);
+/// How often the phone is called when the daemon starts, and the wait in between.
+const ATTEMPTS: usize = 10;
+const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(25);
 
 pub struct Phone {
     bus: Connection,
     hub: Arc<Hub>,
     /// The joined hotspot's connection; locked while one is being joined or left.
     joined: Mutex<Option<String>>,
+    heard_here: AtomicBool,
+    /// The user has connected or disconnected something: the daemon no longer does it by itself.
+    chosen: AtomicBool,
 }
 
 fn text(properties: &Properties, name: &str) -> Option<String> {
@@ -75,10 +82,23 @@ fn player_of<'a>(objects: &'a Objects, phone: &OwnedObjectPath) -> Option<(&'a O
         .find_map(|(path, interfaces)| Some((path, interfaces.get(PLAYER)?)))
 }
 
-/// Whether the phone sends its music here: a way for it is then open.
-fn is_heard_here(objects: &Objects, phone: &OwnedObjectPath) -> bool {
+/// The state of the way the phone's music has to this computer, when there is one.
+fn way_here(objects: &Objects, phone: &OwnedObjectPath) -> Option<String> {
     let inside = format!("{phone}/");
-    objects.iter().any(|(path, interfaces)| path.as_str().starts_with(&inside) && interfaces.contains_key(TRANSPORT))
+    objects
+        .iter()
+        .filter(|(path, _)| path.as_str().starts_with(&inside))
+        .find_map(|(_, interfaces)| Some(text(interfaces.get(TRANSPORT)?, "State").unwrap_or_default()))
+}
+
+/// Whether the phone's music is heard here. An open way is not enough: the phone may prefer its own headset,
+/// and the way then stays idle while it plays. Nothing playing tells nothing new.
+fn is_heard_here(way: Option<&str>, playing: bool, before: bool) -> bool {
+    match way {
+        None => false,
+        Some("active" | "pending") => true,
+        Some(_) => !playing && before,
+    }
 }
 
 fn media(player: &Properties) -> Value {
@@ -101,7 +121,7 @@ fn media(player: &Properties) -> Value {
 impl Phone {
     pub fn connect(hub: Arc<Hub>) -> Outcome<Self> {
         hub.set("hotspot", json!({ "state": "off" }));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None) })
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -130,8 +150,12 @@ impl Phone {
         );
         let battery = interfaces.get(BATTERY).and_then(|b| b.get("Percentage")).and_then(|v| u8::try_from(v).ok());
         self.hub.set("battery", json!(battery));
-        self.hub.set("media", player_of(&objects, path).map_or(Value::Null, |(_, player)| media(player)));
-        self.hub.set("sound", json!({ "here": is_heard_here(&objects, path) }));
+        let media = player_of(&objects, path).map_or(Value::Null, |(_, player)| media(player));
+        let playing = media["playing"] == json!(true);
+        self.hub.set("media", media);
+        let here = is_heard_here(way_here(&objects, path).as_deref(), playing, self.heard_here.load(Ordering::Relaxed));
+        self.heard_here.store(here, Ordering::Relaxed);
+        self.hub.set("sound", json!({ "here": here }));
         let network = interfaces.get(NETWORK);
         self.hub.set(
             "network",
@@ -159,6 +183,27 @@ impl Phone {
             }
         }
         Err("the system bus is gone".into())
+    }
+
+    /// Connects the phone once the daemon starts, as a headset would do; the phone may be out of reach at first.
+    pub fn connect_at_start(&self) {
+        for _ in 0..ATTEMPTS {
+            if self.chosen.load(Ordering::Relaxed) {
+                return;
+            }
+            let connected = || -> Outcome<bool> {
+                let objects = self.objects()?;
+                let Some(phone) = pick(&objects) else { return Ok(false) };
+                if !flag(&objects[phone][DEVICE], "Connected") {
+                    Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?;
+                }
+                Ok(true)
+            };
+            if connected().unwrap_or(false) {
+                return;
+            }
+            std::thread::sleep(BETWEEN_ATTEMPTS);
+        }
     }
 
     fn hotspot_state(&self, state: &str, error: Option<String>) {
@@ -258,9 +303,18 @@ impl Phone {
             "hotspot.off" => return self.hotspot_off(),
             _ => {}
         }
+        self.chosen.store(true, Ordering::Relaxed);
         match name {
             // Without it the phone plays on its own headset or loudspeaker.
-            "sound.here" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("ConnectProfile", &(MUSIC_SERVICE,))?,
+            "sound.here" => {
+                let device = Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?;
+                // A way the phone does not use is opened again: that is when the phone chooses it.
+                if way_here(&objects, phone).is_some() {
+                    device.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?;
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+                device.call_method("ConnectProfile", &(MUSIC_SERVICE,))?
+            }
             "sound.away" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?,
             "phone.connect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Connect", &())?,
             "phone.disconnect" => Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?.call_method("Disconnect", &())?,
@@ -294,6 +348,14 @@ mod tests {
     }
 
     #[test]
+    fn music_kept_on_the_phones_headset_is_not_heard_here() {
+        assert!(!is_heard_here(Some("idle"), true, true));
+        assert!(is_heard_here(Some("active"), true, false));
+        assert!(is_heard_here(Some("idle"), false, true));
+        assert!(!is_heard_here(None, false, true));
+    }
+
+    #[test]
     fn the_connected_phone_is_picked_and_a_headset_never_is() {
         let headset = "0000111e-0000-1000-8000-00805f9b34fb";
         let mut objects = Objects::from([(at("/a"), device(true, headset))]);
@@ -305,12 +367,12 @@ mod tests {
     }
 
     #[test]
-    fn the_music_is_here_only_when_this_phone_sends_it() {
+    fn a_way_for_the_music_belongs_to_its_phone() {
         let way = || HashMap::from([(TRANSPORT.to_owned(), Properties::new())]);
         let mut objects = Objects::from([(at("/b/sep1/fd0"), way())]);
-        assert!(!is_heard_here(&objects, &at("/a")));
+        assert_eq!(way_here(&objects, &at("/a")), None);
         objects.insert(at("/a/sep1/fd0"), way());
-        assert!(is_heard_here(&objects, &at("/a")));
+        assert!(way_here(&objects, &at("/a")).is_some());
     }
 
     #[test]
