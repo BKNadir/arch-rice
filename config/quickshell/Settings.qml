@@ -35,6 +35,22 @@ Singleton {
         adapter.oledScreens = all;
     }
     // Blur and shadows are the compositor's, for every screen at once: off only when all are black.
+    // Switch for one screen, whatever the others do. The mode itself goes with the last black screen.
+    function switchOled(name: string): void {
+        const me = Displays.live.find(m => m.name === name);
+        if (!me) { adapter.oled = !adapter.oled; return; }
+        const on = !oledOn(name), all = Object.assign({}, adapter.oledScreens);
+        const others = Displays.live.filter(m => m !== me);
+        const black = others.some(m => oledOn(m.name));
+        if (on && !adapter.oled) others.forEach(m => all[m.id] = false);
+        all[me.id] = on;
+        if (!on && !black) delete all[me.id];      // so that turning the mode on again works here
+        adapter.oledScreens = all;
+        if (on !== adapter.oled && !black) adapter.oled = on;
+    }
+    readonly property var blackScreens: Displays.live.filter(m => !m.disabled && oledOn(m.name)).map(m => m.name)
+    readonly property string blackLua: "oled_screens = {" + blackScreens.map(n => JSON.stringify(n)).join(", ") + "}"
+    onBlackLuaChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf(blackLua) < 0) hyprExport.restart()
     readonly property bool allBlack: adapter.oled && Displays.live.every(m => m.disabled || oledOn(m.name))
     onAllBlackChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf("oled = " + allBlack) < 0) hyprExport.restart()
 
@@ -165,6 +181,7 @@ Singleton {
                 + "    rounding = " + Math.max(0, adapter.radius - 8) + ",\n"
                 + "    animations = \"" + adapter.animations + "\",\n"
                 + "    oled = " + root.allBlack + ",\n"
+                + "    " + root.blackLua + ",\n"
                 + "    dim_inactive = " + adapter.dimInactive + ",\n"
                 + "    kb_layout = " + JSON.stringify(adapter.kbLayout) + ",\n"
                 + "    kb_variant = " + JSON.stringify(adapter.kbVariant) + ",\n"
@@ -193,7 +210,8 @@ Singleton {
             applyTheme.command = [Quickshell.env("HOME") + "/.local/bin/qs-apply-theme", adapter.iconTheme,
                                   adapter.cursorTheme, String(adapter.cursorSize), appDark ? "dark" : "light",
                                   a[0], a[1], String(adapter.transparency),
-                                  (adapter.oled || appMode === "oled") ? "1" : "0"];
+                                  // 2: some screens only; the compositor makes the terminal opaque there
+                                  root.allBlack || appMode === "oled" ? "1" : adapter.oled ? "2" : "0"];
             applyTheme.running = true;
         }
     }

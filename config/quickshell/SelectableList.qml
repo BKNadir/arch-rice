@@ -3,7 +3,7 @@ import QtQuick.Controls
 
 // List of files with several of them selectable, by mouse and keyboard:
 //   click: this one alone; Ctrl + click or a click on its icon: add or remove; Shift + click: up to here;
-//   drag: every row crossed; arrows, Page and Home/End move, with Shift they extend, with Ctrl they only move.
+//   drag: every row crossed, or with `carries` the selected files themselves, taken by a selected row or by an icon; arrows, Page and Home/End move, with Shift they extend, with Ctrl they only move.
 // With `toggles` (file picker) a plain click adds or removes too. Items need a `uri`.
 Item {
     id: root
@@ -24,6 +24,9 @@ Item {
     property bool showCursor: true
     property Component row              // gets `modelData` and `chosen` from its Loader
 
+    property bool carries: false       // rows can be dragged to other windows, as files
+    property var dropOn: null          // called with an item: whether files dropped on it go into it; null: no dropping
+    signal dropped(var uris, var item, real x, real y)   // item: null for the list itself
     signal touched()                   // any click in the list
     signal opened(var item)
     signal menuAsked(var item, real x, real y)
@@ -112,6 +115,85 @@ Item {
             }
         }
 
+        DropArea {
+            id: landing
+            parent: list
+            anchors.fill: parent
+            enabled: root.dropOn !== null
+            keys: ["text/uri-list"]
+            readonly property int row: {
+                if (!containsDrag || root.dropOn === null) return -1;
+                const i = area.at(drag.y);
+                return i >= 0 && root.dropOn(root.items[i]) ? i : -1;
+            }
+            onDropped: drop => {
+                const i = row, uris = drop.urls.map(u => u.toString());
+                if (uris.length === 0) return;
+                drop.accept(Qt.CopyAction);     // nothing for the sender to remove: moving is done here
+                root.dropped(uris, i >= 0 ? root.items[i] : null, drop.x, drop.y);
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: landing.containsDrag
+                color: "transparent"
+                radius: 6
+                border.width: landing.row < 0 ? 2 : 0
+                border.color: root.lineColor
+                Rectangle {
+                    visible: landing.row >= 0
+                    y: landing.row * (root.rowHeight + root.spacing) + list.originY - list.contentY
+                    width: parent.width
+                    height: root.rowHeight
+                    radius: 6
+                    color: root.selectedColor
+                    border.width: 2
+                    border.color: root.lineColor
+                }
+            }
+        }
+
+        // What follows the pointer while files are carried
+        Rectangle {
+            id: carrier
+            property bool waiting: false
+            property string label: ""
+            function take(e: var): void {
+                const all = root.items.filter(i => root.chosen.has(i.uri)).map(i => i.uri);   // in the order shown
+                label = all.length > 1 ? all.length + " " + I18n.t("ITEMS_LOWER") : e.displayName || e.name || "";
+                Drag.mimeData = { "text/uri-list": all.join("\r\n") + "\r\n" };
+                waiting = true;
+                const go = image => {
+                    if (!waiting) return;
+                    waiting = false;
+                    if (!area.pressed) return;
+                    if (image) Drag.imageSource = image.url;
+                    Drag.active = true;
+                };
+                if (!carrier.grabToImage(go)) go(null);
+            }
+            parent: list
+            x: -10000
+            width: Math.min(260, carried.implicitWidth + 24)
+            height: 32
+            radius: 8
+            color: "#22232e"
+            border.width: 1
+            border.color: root.lineColor
+            Drag.dragType: Drag.Automatic
+            Drag.supportedActions: Qt.CopyAction
+            Drag.onDragFinished: Drag.active = false
+            Text {
+                id: carried
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, 236)
+                text: carrier.label
+                elide: Text.ElideMiddle
+                color: "#eceffa"
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 1
+            }
+        }
+
         // One area for all rows, so that a drag can cross them. A child of the list: touch still scrolls it.
         MouseArea {
             id: area
@@ -126,6 +208,7 @@ Item {
             property bool finger: false
             readonly property bool scrolls: root.touch || finger
             property bool band: false
+            property int held: -1          // row pressed in a way that takes the files
             property string last: ""       // row of the last click: a double click must stay on it
             property point start           // of the drag, in the list's content
             property var before: []
@@ -147,19 +230,31 @@ Item {
                 root.touched();
                 finger = mouse.source !== Qt.MouseEventNotSynthesized;
                 band = false;
+                const i = at(mouse.y), x = root.mirrored ? width - mouse.x : mouse.x;
+                held = root.carries && !scrolls && i >= 0 && mouse.button === Qt.LeftButton && !mouse.modifiers
+                    && (x < root.iconWidth || root.chosen.has(root.items[i].uri)) ? i : -1;
                 start = Qt.point(mouse.x, mouse.y + list.contentY);
             }
             onPositionChanged: mouse => {
                 if (!pressed || scrolls || !(mouse.buttons & Qt.LeftButton)) return;
                 if (!band) {
                     if (Math.hypot(mouse.x - start.x, mouse.y + list.contentY - start.y) < 8) return;
+                    if (held >= 0) {
+                        const e = root.items[held];
+                        held = -1;
+                        if (!e) return;
+                        if (!root.chosen.has(e.uri)) root.only(root.items.indexOf(e));
+                        carrier.take(e);
+                        return;
+                    }
+                    if (carrier.Drag.active || carrier.waiting) return;
                     before = root.toggles || (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? root.selected : [];
                     band = true;
                 }
                 sweep();
             }
             onReleased: if (band) { root.setAnchor(root.cursor); endBand.start(); }
-            onCanceled: band = false
+            onCanceled: { band = false; held = -1; }
             Timer { id: endBand; interval: 0; onTriggered: area.band = false }   // after the click that follows a release
 
             onClicked: mouse => {

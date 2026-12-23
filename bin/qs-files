@@ -337,6 +337,9 @@ def transfer(dest_dir, sources, move):
             dst = dest.resolve_relative_path(name)
             if src.get_uri() == dst.get_uri():
                 continue
+            if dest.equal(src) or dest.has_prefix(src):
+                errors.append("ERR_INTO_ITSELF")
+                continue
             if move:
                 try:
                     src.move(dst, Gio.FileCopyFlags.NONE, None, None)

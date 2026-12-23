@@ -147,12 +147,13 @@ Column {
                 { icon: "󰌾", tip: I18n.t("LOCK"), run: () => ShellState.lock() },
                 { icon: "󰒓", tip: I18n.t("SETTINGS"), run: () => ShellState.togglePanel("settings") },
                 { icon: "󰌌", tip: I18n.t("SHORTCUTS"), run: () => ShellState.toggleHelp() },
+                { icon: "󰓅", tip: I18n.t("TASK_MANAGER"), run: () => { ShellState.closeAll(); Quickshell.execDetached(["qs", "ipc", "call", "tasks", "open"]); } },
                 { icon: "⏻", tip: I18n.t("POWER_SUPPLY"), run: () => ShellState.togglePower() }
             ]
             delegate: MouseArea {
                 id: b
                 required property var modelData
-                width: (root.width - 24) / 4
+                width: (root.width - 32) / 5
                 height: 44
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -179,6 +180,8 @@ Column {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: b.modelData.tip
+                        width: Math.min(implicitWidth, b.width - 6)
+                        elide: Text.ElideRight
                         color: Theme.fgDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 3

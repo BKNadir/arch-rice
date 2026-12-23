@@ -19,7 +19,7 @@ ShellRoot {
     property bool shown: false
     readonly property var surfaces: [
         "Launcher", "PowerMenu", "Idle", "Notifications", "PolkitDialog", "Osd",
-        "Panels", "Help", "WallpaperPicker", "FileManager", "FilePicker", "Osk",
+        "Panels", "Help", "WallpaperPicker", "FileManager", "TaskManager", "FilePicker", "Osk",
         "OskHandle", "PhoneCare", "ScreenIdentify", "ControlCenter", "NightLight", "Calibration"
     ]
     Timer { interval: 1; running: true; onTriggered: root.shown = true }

@@ -233,6 +233,17 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 -- Fenêtres natives Quickshell (Fichiers, Réglages) : flottantes et centrées,
 -- gérées par Hyprland comme n'importe quelle fenêtre (déplacement, redimensionnement, pin…)
+-- Terminals are see-through, except on the screens in OLED mode: pure black there.
+for _, name in ipairs(ui.oled_screens or {}) do
+    hl.window_rule({
+        name = "qs-black-" .. name,
+        match = { class = "^kitty$", workspace = "m[" .. name .. "]" },
+        opaque = true,
+        no_blur = true,
+    })
+end
+-- Whatever the language of their title
+hl.window_rule({ name = "qs-windows", match = { class = "^org\\.quickshell$" }, float = true, center = true })
 hl.window_rule({
     name = "qs-files-window",
     match = { class = "^org\\.quickshell$", title = "^(Fichiers|Files)$" },
@@ -346,6 +357,7 @@ bind("ui.wallpaper.next",   mod .. " + ALT + right",  qs("wallpaper next"), "CAT
 bind("ui.system",           mod .. " + S",             qs("panel toggle system"), "CAT_UI|SYSTEM")
 bind("ui.lock",             mod .. " + L",             qs("lock lock"), "CAT_UI|BIND_UI_LOCK")
 bind("ui.power",            mod .. " + CTRL + Q",      qs("power toggle"), "CAT_UI|BIND_UI_POWER")
+bind("ui.tasks",            "CTRL + SHIFT + Escape",   qs("tasks toggle"), "CAT_UI|TASK_MANAGER")
 bind("ui.restart",          mod .. " + SHIFT + B",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
      "CAT_UI|BIND_UI_RESTART")
 -- Actions pratiques sans touche par défaut (à assigner dans Réglages → Raccourcis)

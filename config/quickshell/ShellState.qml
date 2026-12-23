@@ -10,7 +10,10 @@ Singleton {
     property bool powerOpen: false
     property bool helpOpen: false          // fenêtre d'aide des raccourcis
     property bool wallpaperPickerOpen: false // sélecteur animé de fond d'écran
-    property bool fileManagerOpen: false   // gestionnaire de fichiers Quickshell
+    // Shared by the file manager's windows
+    property var fileClip: []
+    property string fileClipMode: ""       // "" | "copy" | "cut"
+    property int filesVersion: 0           // goes up when one of them changed files
     property bool oskOpen: false           // clavier tactile (mode tablette)
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
@@ -67,7 +70,6 @@ Singleton {
         powerOpen = false;
         helpOpen = false;
         wallpaperPickerOpen = false;
-        fileManagerOpen = false;
         filePick = null;
         panel = "";
     }

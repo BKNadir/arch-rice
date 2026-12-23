@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Task manager backend. Only the user's own programs: nothing here needs, or uses, root.
+  qs-tasks watch [seconds]          one JSON line per measure, until its output is closed
+  qs-tasks quit  <pid:start>...     asks politely: closes their windows, or SIGTERM when they have none
+  qs-tasks force <pid:start>...     SIGKILL
+A process is named pid:start, so that a number used again by another one is never hit."""
+import glob
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+UID = os.getuid()
+TICK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+CORES = os.cpu_count() or 1
+OWN_BIN = os.path.expanduser("~/.local/bin/")
+
+# What makes the session itself: never listed, never stopped.
+SESSION = re.compile(r"^(systemd|\(sd-pam\)|start-hyprland|Hyprland|hypr(idle|lock|paper|polkit|sunset).*|qs|quickshell|Xwayland"
+                     r"|dbus-.*|pipewire.*|wireplumber|gvfsd.*|gvfs-.*|dconf-.*|at-spi.*|xdg-(desktop|document|permission).*"
+                     r"|gnome-keyring.*|kwalletd.*|polkit-.*|ssh-agent|gpg-agent|scdaemon|obexd|wl-paste|wl-copy|cliphist"
+                     r"|my-phone|sshd.*|login|greetd|agetty|fusermount.*|uwsm.*|kded\d|kactivitymanagerd|ksecretd)$")
+WRAPPERS = re.compile(r"^(ba|z|da|fi)?sh$|^(timeout|setsid|env|nohup|nice|systemd-run|bwrap|xdg-dbus-proxy)$")
+RUNTIMES = re.compile(r"^(electron\d*|python[\d.]*|node|java|ruby|perl|bash|sh|zsh|bun|deno)$")
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def number(path, default=0):
+    try:
+        return int(read(path).split()[0])
+    except (ValueError, IndexError):
+        return default
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+class Proc:
+    def __init__(self, pid):
+        self.pid = pid
+        s = read(f"/proc/{pid}/stat")
+        end = s.rindex(")")
+        f = s[end + 2:].split()
+        self.comm = s[s.index("(") + 1:end]
+        self.state, self.parent = f[0], int(f[1])
+        self.time = int(f[11]) + int(f[12])
+        self.start = f[19]
+        self.id = f"{pid}:{self.start}"
+        m = read(f"/proc/{pid}/statm").split()
+        self.mem = max(0, int(m[1]) - int(m[2])) * PAGE if len(m) > 2 else 0   # shared libraries left out
+        io = dict(x.split(": ") for x in read(f"/proc/{pid}/io").splitlines() if ": " in x)
+        self.io = int(io.get("read_bytes", 0)) + int(io.get("write_bytes", 0))
+
+
+NAMES = {}       # id -> (name, cgroup, belongs to the session): does not change
+
+
+def describe(p):
+    known = NAMES.get(p.id)
+    if known and known[3] == p.comm:
+        return known
+    args = [a for a in read(f"/proc/{p.pid}/cmdline").split("\0") if a]
+    try:
+        exe = os.readlink(f"/proc/{p.pid}/exe").removesuffix(" (deleted)")
+    except OSError:
+        exe = args[0] if args else p.comm
+    if not exe.startswith("/"):
+        exe = args[0] if args else p.comm
+    base = os.path.basename(exe)
+    # comm is cut at 15 letters
+    name = base if base.startswith(p.comm) or len(p.comm) >= 15 else p.comm
+    script = next((a for a in args[1:] if a.startswith("/")), "") if RUNTIMES.match(base) else ""
+    if script:
+        m = re.match(r"^/(?:usr/(?:lib|share)|opt)/([^/]+)/", script)
+        name = m.group(1) if m else os.path.splitext(os.path.basename(script))[0]
+    cgroup = read(f"/proc/{p.pid}/cgroup").strip().split("::")[-1]
+    unit = cgroup.rsplit("/", 1)[-1]
+    service = "/session.slice/" in cgroup or (unit.endswith(".service") and not unit.startswith(("app-", "dbus-", "user@")))
+    mine = script.startswith(OWN_BIN) or exe.startswith(OWN_BIN + "qs-") or os.path.realpath(script or exe).startswith(os.path.realpath(OWN_BIN + "qs-tasks").rsplit("/", 1)[0] + "/")
+    session = bool(SESSION.match(p.comm) or SESSION.match(base)) or service or mine
+    NAMES[p.id] = (name, cgroup, session, p.comm)
+    return NAMES[p.id]
+
+
+def processes():
+    out = {}
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                if os.stat("/proc/" + d).st_uid == UID:
+                    out[int(d)] = Proc(int(d))
+            except (OSError, ValueError, IndexError):
+                pass
+    return out
+
+
+def windows():
+    try:
+        return [w for w in json.loads(run("hyprctl", "clients", "-j") or "[]") if w.get("mapped", True) and w["pid"] > 0]
+    except ValueError:
+        return []
+
+
+# ---- What the machine is made of. A detail is a text, or a size: {"bytes": n}, with "disk" for sizes counted by 1000.
+def properties(path):
+    return dict(x.split("=", 1) for x in run("udevadm", "info", "-q", "property", "-p", path).splitlines() if "=" in x)
+
+
+def ghz(khz):
+    return f"{khz / 1e6:.1f} GHz"
+
+
+def tidy(name):
+    name = re.sub(r"\((R|TM|C)\)|\bCorporation\b|\bCorp\.?|\bInc\.?|\bCo\., Ltd\.?|\bSemiconductor\b|\bElectronics\b", "", name)
+    return re.sub(r"\s+", " ", name).strip(" ,")
+
+
+def pcie(device):
+    gen = {"2.5": "1.0", "5.0": "2.0", "8.0": "3.0", "16.0": "4.0", "32.0": "5.0", "64.0": "6.0"}.get((read(device + "/current_link_speed").split() or [""])[0])
+    width = number(device + "/current_link_width")
+    return f"PCIe {gen} ×{width}" if gen and width else ""
+
+
+def cpu_specs():
+    base = "/sys/devices/system/cpu/"
+    full = (re.findall(r"model name\s*:\s*(.*)", read("/proc/cpuinfo")) or [""])[0]
+    name = re.sub(r"@.*|^\d+th Gen |\bCPU\b|\b\d+-Core Processor\b|\bProcessor\b|\bwith .* Graphics\b", "", tidy(full))
+    cores = {(read(c + "/topology/physical_package_id"), read(c + "/topology/core_id")) for c in glob.glob(base + "cpu[0-9]*")}
+    slow = number(base + "cpu0/cpufreq/base_frequency") or number(base + "cpu0/acpi_cppc/nominal_freq") * 1000
+    if not slow and "@" in full:
+        slow = float((re.findall(r"@\s*([\d.]+)\s*GHz", full) or [0])[0]) * 1e6
+    fast = max([number(f) for f in glob.glob(base + "cpu[0-9]*/cpufreq/cpuinfo_max_freq")] or [0])
+    l3 = {read(c + "/shared_cpu_list"): number_k(c + "/size") for c in glob.glob(base + "cpu[0-9]*/cache/index3")}
+    out = [f"{len(cores)}C / {CORES}T", ghz(slow) if slow else "", f"turbo {ghz(fast)}" if fast > slow * 1.02 else ""]
+    return tidy(name), [x for x in out if x] + ([{"bytes": sum(l3.values()), "label": "L3"}] if sum(l3.values()) else [])
+
+
+def number_k(path):
+    m = re.match(r"(\d+)([KMG]?)", read(path))
+    return int(m.group(1)) * {"": 1, "K": 1024, "M": 1048576, "G": 1073741824}[m.group(2)] if m else 0
+
+
+def memory_specs():
+    """From the firmware's tables, as udev read them. The CAS latency is not in there."""
+    d, sticks = properties("/sys/class/dmi/id"), []
+    for i in range(64):
+        k = f"MEMORY_DEVICE_{i}_"
+        if int(d.get(k + "SIZE", "0") or 0) > 0:
+            sticks.append({n: d.get(k + n, "") for n in ("SIZE", "TYPE", "TOTAL_WIDTH", "DATA_WIDTH", "FORM_FACTOR", "MANUFACTURER", "PART_NUMBER", "SPEED_MTS", "CONFIGURED_SPEED_MTS")})
+    if not sticks:
+        return "", []
+    s = sticks[0]
+    sizes = [int(x["SIZE"]) for x in sticks]
+    speed = s["CONFIGURED_SPEED_MTS"] or s["SPEED_MTS"]
+    ecc = s["TOTAL_WIDTH"].isdigit() and s["DATA_WIDTH"].isdigit() and int(s["TOTAL_WIDTH"]) > int(s["DATA_WIDTH"])
+    out = [{"bytes": sum(sizes)}]
+    if "DIMM" in s["FORM_FACTOR"] and len(set(sizes)) == 1 and len(sizes) > 1:
+        out[0]["label"] = f"{len(sizes)} ×"
+        out[0]["bytes"] = sizes[0]
+        out.insert(0, {"bytes": sum(sizes)})
+    out += [s["TYPE"], f"{speed} MT/s" if speed else "", "ECC" if ecc else ""]
+    known = [x for x in (s["MANUFACTURER"], s["PART_NUMBER"].strip()) if x and not re.search(r"unknown|not spec|undefined|^0+$", x, re.I)]
+    return " ".join(known), [x for x in out if x]
+
+
+def disk_specs(d):
+    dev, real = f"/sys/block/{d}", os.path.realpath(f"/sys/block/{d}")
+    usb = "/usb" in real
+    kind = "NVMe SSD" if d.startswith("nvme") else "SD" if d.startswith("mmcblk") else "HDD" if number(dev + "/queue/rotational") else "SSD"
+    model = read(dev + "/device/model").strip() or read(dev + "/device/name").strip() or d
+    vendor = read(dev + "/device/vendor").strip()
+    if vendor and vendor not in ("ATA", "NVMe") and not vendor.startswith("0x") and not model.startswith(vendor):
+        model = f"{vendor} {model}"
+    out = [{"bytes": number(dev + "/size") * 512, "disk": True}, kind, "USB" if usb else pcie(dev + "/device/device") or ("SATA" if "/ata" in real else "")]
+    return model, [x for x in out if x]
+
+
+def net_specs(d):
+    p = properties("/sys/class/net/" + d)
+    name = tidy(p.get("ID_MODEL_FROM_DATABASE") or p.get("ID_MODEL", "").replace("_", " ") or d)
+    vendor = tidy(p.get("ID_VENDOR_FROM_DATABASE", "")).split(" ")[0]
+    return name if not vendor or vendor.lower() in name.lower() else f"{vendor} {name}", ["USB"] if p.get("ID_BUS") == "usb" else []
+
+
+def space():
+    """{disk: (used, total)} of its mounted partitions, seen through encryption and the like."""
+    out, seen = {}, set()
+    for line in read("/proc/mounts").splitlines():
+        src, where = line.split()[:2]
+        if not src.startswith("/dev/") or os.path.realpath(src) in seen:
+            continue
+        seen.add(os.path.realpath(src))
+        try:
+            fs = os.statvfs(where.replace("\\040", " "))
+        except OSError:
+            continue
+        blocks = [os.path.basename(os.path.realpath(src))]
+        while blocks:
+            b = blocks.pop()
+            under = glob.glob(f"/sys/class/block/{b}/slaves/*")
+            if under:
+                blocks += [os.path.basename(u) for u in under]
+                continue
+            real = os.path.realpath("/sys/class/block/" + b)
+            disk = os.path.basename(os.path.dirname(real)) if os.path.exists(real + "/partition") else b
+            used, total = out.get(disk, (0, 0))
+            out[disk] = (used + (fs.f_blocks - fs.f_bfree) * fs.f_frsize, total + fs.f_blocks * fs.f_frsize)
+            break
+    return out
+
+
+SPECS = {}
+
+
+def specs(key, find, *args):
+    if key not in SPECS:
+        SPECS[key] = find(*args)
+    return dict(zip(("model", "specs"), SPECS[key]))
+
+
+# ---- Graphics: the kernel tells the time each program spent on each engine
+class Gpu:
+    def __init__(self):
+        self.files, self.round = {}, 0
+        self.cards = []
+        for dev in sorted((d for d in glob.glob("/sys/class/drm/card*") if d[-1].isdigit() and "-" not in os.path.basename(d))):
+            pci = os.path.basename(os.path.realpath(dev + "/device"))
+            driver = os.path.basename(os.path.realpath(dev + "/device/driver"))
+            if driver in ("simple-framebuffer", "evdi", "vkms"):
+                continue
+            name = run("lspci", "-s", pci).split(": ", 1)[-1].strip() if ":" in pci else driver
+            name = re.sub(r"\s*\(rev .*\)$", "", name)
+            most = max([number(dev + "/gt_RP0_freq_mhz")] + [int(x) for x in re.findall(r"(\d+)Mhz", read(dev + "/device/pp_dpm_sclk"))])
+            vram = number(dev + "/device/mem_info_vram_total")
+            short = re.search(r"\[([^\]]+)\]\s*$", name)
+            vendor = next((v for v in ("NVIDIA", "AMD", "Intel") if v.lower() in name.lower()), "")
+            self.cards.append({"dev": dev, "pci": pci, "driver": driver, "name": (vendor + " " + short.group(1)).strip() if short else name,
+                               "most": most, "vram": vram, "link": pcie(dev + "/device") if vendor != "Intel" or "/0000:00:02.0" not in os.path.realpath(dev + "/device") else ""})
+
+    def times(self, procs):
+        """{pid: {(card, engine): (ns, capacity)}}; the list of open files is only looked at now and then."""
+        self.round += 1
+        out = {}
+        for pid, p in procs.items():
+            old = self.files.get(p.id)
+            if old is None or (self.round + pid) % 8 == 0:
+                found = []
+                try:
+                    for fd in os.listdir(f"/proc/{pid}/fd"):
+                        if os.readlink(f"/proc/{pid}/fd/{fd}").startswith("/dev/dri/"):
+                            found.append(fd)
+                except OSError:
+                    pass
+                self.files[p.id] = old = found
+            clients = {}
+            for fd in old:
+                d = dict(x.split(":", 1) for x in read(f"/proc/{pid}/fdinfo/{fd}").splitlines() if x.startswith("drm-"))
+                if "drm-client-id" in d:
+                    clients[(d.get("drm-pdev", "").strip(), d["drm-client-id"].strip())] = d
+            for (pdev, _), d in clients.items():
+                for k, v in d.items():
+                    if k.startswith("drm-engine-") and not k.startswith("drm-engine-capacity"):
+                        engine = k[11:]
+                        cap = int(d.get("drm-engine-capacity-" + engine, "1").split()[0])
+                        e = out.setdefault(pid, {})
+                        ns, _c = e.get((pdev, engine), (0, cap))
+                        e[(pdev, engine)] = (ns + int(v.split()[0]), cap)
+        return out
+
+    def state(self, engines):
+        out = []
+        for c in self.cards:
+            dev = c["dev"]
+            g = {"name": c["name"], "busy": 0, "mhz": 0, "temp": 0, "used": 0, "total": 0, "asleep": read(dev + "/device/power/runtime_status").strip() == "suspended"}
+            g["busy"] = max([v for (pdev, _), v in engines.items() if pdev == c["pci"]] or [0])
+            if c["driver"] == "nvidia":
+                # Asking would wake it up.
+                row = [] if g["asleep"] else run("nvidia-smi", "-i", c["pci"], "--query-gpu=utilization.gpu,clocks.gr,temperature.gpu,memory.used,memory.total,clocks.max.gr",
+                                                 "--format=csv,noheader,nounits").strip().split(", ")
+                if len(row) == 6:
+                    n = [float(x) if x.replace(".", "", 1).isdigit() else 0 for x in row]
+                    g.update(busy=n[0], mhz=n[1], temp=n[2], used=n[3] * 1048576, total=n[4] * 1048576)
+                    c["vram"], c["most"] = g["total"], n[5]
+            else:
+                g["mhz"] = number(dev + "/gt_act_freq_mhz") or number(dev + "/gt_cur_freq_mhz")
+                if os.path.exists(dev + "/device/gpu_busy_percent"):
+                    g["busy"] = number(dev + "/device/gpu_busy_percent")
+                    g["used"], g["total"] = number(dev + "/device/mem_info_vram_used"), number(dev + "/device/mem_info_vram_total")
+                    for h in glob.glob(dev + "/device/hwmon/hwmon*"):
+                        g["temp"] = number(h + "/temp1_input") / 1000
+                        g["mhz"] = number(h + "/freq1_input") / 1e6
+            g["model"] = g.pop("name")
+            g["specs"] = [x for x in ({"bytes": c["vram"]} if c["vram"] else "", "max " + ghz(c["most"] * 1000) if c["most"] else "", c["link"], c["driver"]) if x]
+            out.append(g)
+        return out
+
+
+# ---- The machine
+def cpu_times():
+    out = []
+    for line in read("/proc/stat").splitlines():
+        if line.startswith("cpu"):
+            n = [int(x) for x in line.split()[1:9]]
+            out.append((sum(n), n[3] + n[4]))
+    return out
+
+
+def cpu_temperature():
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        if read(h + "/name").strip() in ("coretemp", "k10temp", "zenpower", "cpu_thermal"):
+            return number(h + "/temp1_input") / 1000
+    return 0
+
+
+def disks():
+    out = {}
+    for line in read("/proc/diskstats").splitlines():
+        f = line.split()
+        if os.path.exists(f"/sys/block/{f[2]}/device") and number(f"/sys/block/{f[2]}/size") > 0 and "boot" not in f[2]:
+            out[f[2]] = (int(f[5]) * 512, int(f[9]) * 512, int(f[12]))
+    return out
+
+
+def networks():
+    out = {}
+    for path in glob.glob("/sys/class/net/*"):
+        if os.path.exists(path + "/device") and read(path + "/type").strip() == "1":
+            out[os.path.basename(path)] = {
+                "kind": "wifi" if os.path.isdir(path + "/wireless") or os.path.isdir(path + "/phy80211") else "ethernet",
+                "rx": number(path + "/statistics/rx_bytes"), "tx": number(path + "/statistics/tx_bytes"),
+                "on": read(path + "/operstate").strip() == "up", "speed": max(0, number(path + "/speed")) }
+    return out
+
+
+def groups(procs, wins):
+    """Programs with what they started, like an application and its helpers. The session's own are left out."""
+    shown = {w["pid"] for w in wins if w["class"] != "org.quickshell"}
+
+    def session(p):
+        return p.pid not in shown and describe(p)[2]
+
+    tree = {}
+    for p in procs.values():
+        if p.state == "Z" or session(p):
+            continue
+        root, hidden = p, False
+        while root.parent in procs and root.pid not in shown:
+            up = procs[root.parent]
+            if session(up):
+                # Something the desktop runs for itself, or an application it started?
+                hidden = describe(up)[0] not in ("Hyprland", "systemd", "qs", "quickshell", "start-hyprland")
+                break
+            root = up
+        if not hidden:
+            tree.setdefault(root.pid, []).append(p)
+    return tree
+
+
+def watch(every):
+    gpu = Gpu()
+    last, turn, net_names, wifi = None, 0, {}, []
+    while True:
+        t = time.monotonic()
+        procs = processes()
+        now = {"t": t, "cpu": cpu_times(), "disks": disks(), "nets": networks(), "gpu": gpu.times(procs),
+               "procs": {p.id: (p.time, p.io) for p in procs.values()}}
+        for i in [i for i in NAMES if i not in now["procs"]]:
+            NAMES.pop(i), gpu.files.pop(i, None)
+        if last is None:
+            last = now
+            time.sleep(0.4)
+            continue
+        dt = max(0.05, t - last["t"])
+
+        def rate(new, old):
+            return max(0, new - old) / dt
+
+        usage = []
+        for (total, idle), (total0, idle0) in zip(now["cpu"], last["cpu"]):
+            usage.append(round(100 * (1 - max(0, idle - idle0) / max(1, total - total0)), 1))
+        mem = {k: int(v.split()[0]) * 1024 for k, v in (x.split(":") for x in read("/proc/meminfo").splitlines())}
+        mhz = [number(f) for f in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")]
+        if turn % 6 == 0:
+            net_names = dict(x.replace("\\:", "\0").split(":", 1) for x in run("nmcli", "-t", "-f", "DEVICE,CONNECTION", "device").splitlines() if ":" in x)
+            wifi = next((x.split(":")[1:] for x in run("nmcli", "-t", "-f", "IN-USE,FREQ,RATE", "device", "wifi", "list", "--rescan", "no").splitlines() if x.startswith("*")), [])
+        room = space()
+        engines, gpu_of = {}, {}
+        for pid, e in now["gpu"].items():
+            for key, (ns, cap) in e.items():
+                before = last["gpu"].get(pid, {}).get(key)
+                if before and ns > before[0]:
+                    v = 100 * (ns - before[0]) / 1e9 / dt / cap
+                    engines[key] = min(100, engines.get(key, 0) + v)
+                    gpu_of[pid] = min(100, max(gpu_of.get(pid, 0), v))
+        wins = windows()
+
+        def line(p):
+            before = last["procs"].get(p.id, (p.time, p.io))
+            return {"id": p.id, "name": describe(p)[0], "mem": p.mem, "cpu": round(100 * rate(p.time, before[0]) / TICK / CORES, 1),
+                    "io": round(rate(p.io, before[1])), "gpu": round(gpu_of.get(p.pid, 0), 1)}
+
+        apps = []
+        for root, members in groups(procs, wins).items():
+            rows = [line(p) for p in members]
+            pids = {p.pid for p in members}
+            own = [w for w in wins if w["pid"] in pids]
+            # A shell or a wrapper goes by the name of what it runs.
+            named = next((r["name"] for p, r in sorted(zip(members, rows), key=lambda x: (x[0].pid != root, x[0].pid))
+                          if not WRAPPERS.match(p.comm)), rows[0]["name"])
+            apps.append({"id": procs[root].id, "name": named, "class": own[0]["class"] if own else "", "windows": len(own),
+                         "title": own[0]["title"] if len(own) == 1 else "",
+                         "cpu": round(sum(r["cpu"] for r in rows), 1), "mem": sum(r["mem"] for r in rows),
+                         "io": sum(r["io"] for r in rows), "gpu": round(min(100, sum(r["gpu"] for r in rows)), 1),
+                         "procs": sorted(rows, key=lambda r: -r["mem"])})
+        out = {
+            "cpu": {**specs("cpu", cpu_specs), "busy": usage[0], "cores": usage[1:],
+                    "mhz": round(sum(mhz) / len(mhz) / 1000) if mhz else 0, "temp": round(cpu_temperature())},
+            "mem": {**specs("mem", memory_specs), "total": mem["MemTotal"], "used": mem["MemTotal"] - mem["MemAvailable"],
+                    "swapTotal": mem["SwapTotal"], "swapUsed": mem["SwapTotal"] - mem["SwapFree"]},
+            "disks": [{"id": d, **specs("disk " + d + read(f"/sys/block/{d}/size"), disk_specs, d), "used": room.get(d, (0, 0))[0], "total": room.get(d, (0, 0))[1], "busy": round(min(100, rate(b, last["disks"][d][2]) / 10), 1),
+                       "read": round(rate(r, last["disks"][d][0])), "write": round(rate(w, last["disks"][d][1]))}
+                      for d, (r, w, b) in now["disks"].items() if d in last["disks"]],
+            "nets": [{"id": d, **specs("net " + d, net_specs, d), "link": wifi if n["kind"] == "wifi" and n["on"] else [], "kind": n["kind"], "on": n["on"], "name": net_names.get(d, "").replace("\0", ":") or d, "speed": n["speed"],
+                      "down": round(rate(n["rx"], last["nets"][d]["rx"])), "up": round(rate(n["tx"], last["nets"][d]["tx"]))}
+                     for d, n in sorted(now["nets"].items(), key=lambda x: x[1]["kind"], reverse=True) if d in last["nets"]],
+            "gpus": gpu.state(engines),
+            "apps": apps,
+        }
+        print(json.dumps(out, ensure_ascii=False, separators=(",", ":")), flush=True)
+        last, turn = now, turn + 1
+        time.sleep(every)
+
+
+def stop(ids, force):
+    procs = processes()
+    wins = windows()
+    shown = {w["pid"] for w in wins if w["class"] != "org.quickshell"}
+    chosen = [p for p in (procs.get(int(i.split(":")[0])) for i in ids) if p and p.id in ids and (p.pid in shown or not describe(p)[2])]
+    pids = {p.pid for p in chosen}
+    asked = [w for w in wins if w["pid"] in pids and w["class"] != "org.quickshell"]
+    if asked and not force:
+        for w in asked:
+            run("hyprctl", "eval", "hl.dispatch(hl.dsp.window.close({ window = 'address:%s' }))" % w["address"])
+        return
+    for p in chosen:
+        try:
+            os.kill(p.pid, signal.SIGKILL if force else signal.SIGTERM)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] in ("quit", "force"):
+        stop(sys.argv[2:], sys.argv[1] == "force")
+    elif len(sys.argv) > 1 and sys.argv[1] == "watch":
+        try:
+            watch(float(sys.argv[2]) if len(sys.argv) > 2 else 1.5)
+        except (BrokenPipeError, KeyboardInterrupt):
+            os._exit(0)
+    else:
+        sys.exit(__doc__)

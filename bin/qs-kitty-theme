@@ -32,6 +32,7 @@ def main():
     args = sys.argv[1:]
     if len(args) >= 4:
         accent, accent2, transparency, oled = args[0], args[1], args[2], args[3] == "1"
+        black = args[3] in ("1", "2")   # 2: OLED on some screens only, black but see-through
     else:
         cfg = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
                            "quickshell", "settings.json")
@@ -43,7 +44,7 @@ def main():
             pass
         accent, accent2 = ACCENTS.get(data.get("accent", "bleu"), ACCENTS["bleu"])
         transparency = str(data.get("transparency", 0.58))
-        oled = bool(data.get("oled", False))
+        oled = black = bool(data.get("oled", False))
     try:
         opacity = float(transparency)
     except ValueError:
@@ -52,7 +53,7 @@ def main():
         bg = "#000000"
         opacity = 1.0
     else:
-        bg = "#10111a"
+        bg = "#000000" if black else "#10111a"
         opacity = max(0.55, min(0.98, opacity))
         if opacity <= 0.95:
             opacity = opacity

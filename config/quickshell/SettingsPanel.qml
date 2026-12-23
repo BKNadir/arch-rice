@@ -8,6 +8,9 @@ Column {
     readonly property var s: Settings.data
     // Dans le centre de contrôle : une seule catégorie, sans en-tête ni onglets
     property string fixedTab: ""
+    // From the bar, the OLED switch is about the screen it was opened on.
+    readonly property string screenName: QsWindow.window?.screen?.name ?? ""
+    readonly property bool oneScreen: fixedTab === "" || Displays.live.length < 2
     spacing: 10
 
     // --- Composants locaux -------------------------------------------------
@@ -390,12 +393,12 @@ Column {
             SwitchRow {
                 icon: "󰹑"
                 label: I18n.t("OLED_MODE")
-                hint: I18n.t("OLED_MODE_HINT")
-                checked: root.s.oled
-                onToggled: root.s.oled = !root.s.oled
+                hint: I18n.t(root.oneScreen && Displays.live.length > 1 ? "OLED_ON_SCREEN_HINT" : "OLED_MODE_HINT")
+                checked: root.oneScreen ? Settings.oledOn(root.screenName) : root.s.oled
+                onToggled: if (root.oneScreen) Settings.switchOled(root.screenName); else root.s.oled = !root.s.oled
             }
             Repeater {
-                model: Displays.live.length > 1 ? Displays.live : []
+                model: root.oneScreen ? [] : Displays.live
                 delegate: SwitchRow {
                     required property var modelData
                     icon: modelData.internal ? "󰌢" : "󰍹"
