@@ -85,7 +85,7 @@ def trust(path):
         log("trust:", e.message)
 
 
-def reject(inv, msg="Refusé"):
+def reject(inv, msg="Rejected"):
     inv.return_dbus_error("org.bluez.Error.Rejected", msg)
 
 
@@ -120,7 +120,7 @@ def on_call(_conn, _sender, _path, _iface, method, params, inv):
         inv.return_value(GLib.Variant("(s)", ("0000",)) if method == "RequestPinCode"
                          else GLib.Variant("(u)", (0,)))
     else:
-        reject(inv, "Méthode inconnue")
+        reject(inv, "Unknown method")
 
 
 def register(*_):
@@ -129,11 +129,11 @@ def register(*_):
                       GLib.Variant("(os)", (AGENT_PATH, CAPABILITY)), None, Gio.DBusCallFlags.NONE, 5000, None)
         bus.call_sync("org.bluez", "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent",
                       GLib.Variant("(o)", (AGENT_PATH,)), None, Gio.DBusCallFlags.NONE, 5000, None)
-        log("enregistré comme agent par défaut")
+        log("registered as the default agent")
     except GLib.Error as e:
         if "AlreadyExists" in e.message:
             return
-        log("enregistrement impossible :", e.message)
+        log("cannot register:", e.message)
 
 
 def main():

@@ -65,7 +65,7 @@ PanelWindow {
         if (clipMode)
             return clipLines.filter(l => q === "" || l.toLowerCase().includes(q)).slice(0, 100);
         return DesktopEntries.applications.values
-            .filter(e => !e.noDisplay)
+            .filter(e => !e.noDisplay && !AppTags.hidden.includes(e.id))
             .map(e => ({ entry: e, s: q === "" ? 1 : score(e, q) }))
             .filter(x => x.s > 0)
             .sort((a, b) => b.s - a.s || a.entry.name.localeCompare(b.entry.name))

@@ -101,6 +101,16 @@ Column {
             onClicked: apps.run([root.bin + "qs-defaults", "apps"])
         }
     }
+    Text {
+        leftPadding: 4
+        text: I18n.t("APPS_PER_DESKTOP")
+        color: Theme.fgDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontSize - 1
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.3
+    }
+    CcAppTags { width: root.w }
     Cmd {
         id: apps
         onDone: out => {

@@ -345,7 +345,7 @@ FloatingWindow {
     }
     function promptNewFile(): void {
         if (!activePane || activePane.uri === "") return;
-        openDialog({ mode: "touch", title: I18n.t("FILE_NEW"), value: "nouveau.txt", parentUri: activePane.uri });
+        openDialog({ mode: "touch", title: I18n.t("FILE_NEW"), value: I18n.t("FILE_NEW_NAME") + ".txt", parentUri: activePane.uri });
     }
     function promptRename(): void {
         const sel = selectedUris();

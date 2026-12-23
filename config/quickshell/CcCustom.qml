@@ -118,7 +118,7 @@ Column {
                 CcField {
                     id: newName
                     width: 230
-                    placeholder: "ma-feature.lua"
+                    placeholder: "my-feature.lua"
                     onAccepted: root.create()
                 }
                 CcButton {

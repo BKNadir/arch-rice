@@ -358,7 +358,7 @@ def transfer(dest_dir, sources, move):
 
 def main():
     if len(sys.argv) < 2:
-        return out({"ok": False, "error": "commande manquante"})
+        return out({"ok": False, "error": "missing command"})
     cmd = sys.argv[1]
     args = sys.argv[2:]
     try:
@@ -419,7 +419,7 @@ def main():
             return out(res)
         if cmd in ("copy", "move"):
             return transfer(args[0], args[1:], cmd == "move")
-        return out({"ok": False, "error": f"commande inconnue : {cmd}"})
+        return out({"ok": False, "error": f"unknown command: {cmd}"})
     except GLib.Error as e:
         return out({"ok": False, "error": e.message})
     except Exception as e:

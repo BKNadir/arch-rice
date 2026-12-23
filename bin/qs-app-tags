@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Which application shows up in which desktop (Settings > Applications > Apps per desktop).
+
+  qs-app-tags list              the desktops installed and every application with its tags, as JSON
+  qs-app-tags set ID [TAG...]   show an application only in these desktops; no tag: everywhere
+  qs-app-tags hidden            the applications to leave out of the launcher here, as JSON
+                                (also puts the tags back where an update or an application removed them)
+
+A tag is the OnlyShowIn key of the freedesktop.org desktop entries, so the menus of KDE, GNOME and the
+others follow it too. System files are never touched: a tagged application gets a copy in
+~/.local/share/applications, which wins over the system's and goes away with the tags. A file that was
+there already keeps its content, only the key changes.
+"""
+import fcntl
+import json
+import os
+import sys
+import tempfile
+
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share")
+USER_APPS = os.path.join(DATA, "applications")
+STORE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "arch-rice", "app-tags.json")
+SYSTEM = [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+COPY = "X-ArchRice-CopyOf"      # in our copies: the file they come from
+SECTION = "[Desktop Entry]"
+
+
+# ---- desktop entries -------------------------------------------------------------------------
+
+def read(path):
+    with open(path, encoding="utf-8", errors="surrogateescape") as f:
+        return f.read()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".app-tags-")
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def keys(text):
+    """The keys of the main section."""
+    out, inside = {}, False
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            inside = line == SECTION
+        elif inside and "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            out.setdefault(key.strip(), value.strip())
+    return out
+
+
+def with_keys(text, changes):
+    """The same entry with some keys of the main section changed, or removed when None."""
+    out, inside = [], False
+    for line in text.splitlines():
+        bare = line.strip()
+        if bare.startswith("["):
+            inside = bare == SECTION
+        elif inside and bare.split("=", 1)[0].strip() in changes:
+            continue
+        out.append(line)
+        if bare == SECTION:
+            out += [f"{key}={value}" for key, value in changes.items() if value is not None]
+    return "\n".join(out) + "\n"
+
+
+def names(value):
+    return [name for name in (value or "").split(";") if name]
+
+
+def find(folder):
+    """id -> file, for one applications folder."""
+    out = {}
+    for root, folders, files in os.walk(folder, followlinks=True):
+        folders.sort()
+        for name in sorted(files):
+            if name.endswith(".desktop"):
+                path = os.path.join(root, name)
+                out.setdefault(os.path.relpath(path, folder).replace("/", "-"), path)
+    return out
+
+
+def system_entries():
+    out = {}
+    for folder in SYSTEM:
+        for app, path in find(os.path.join(folder, "applications")).items():
+            out.setdefault(app, path)
+    return out
+
+
+def localized(entry, key):
+    lang = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0]
+    for suffix in (f"[{lang}]", f"[{lang.split('_')[0]}]", ""):
+        if entry.get(key + suffix):
+            return entry[key + suffix]
+    return ""
+
+
+# ---- desktops --------------------------------------------------------------------------------
+
+def here():
+    return [name for name in os.environ.get("XDG_CURRENT_DESKTOP", "Hyprland").split(":") if name]
+
+
+def desktops():
+    """The names the installed sessions give themselves, the most general one of each."""
+    out = {}
+    folders = [os.path.join(root, kind) for root in [DATA, *SYSTEM] for kind in ("wayland-sessions", "xsessions")]
+    folders += [d for d in os.environ.get("QS_SESSIONS_DIR", "").split(":") if d]    # for tests
+    for folder in folders:
+        for path in find(folder).values() if os.path.isdir(folder) else []:
+            entry = keys(read(path))
+            if entry.get("Hidden") == "true" or not entry.get("Exec"):
+                continue
+            called = names(entry.get("DesktopNames", "").replace(":", ";"))
+            name = called[-1] if called else entry.get("Name", "")
+            if name:
+                out[name] = True
+    for name in here()[-1:]:
+        out[name] = True
+    return sorted(out, key=lambda name: (name not in here(), name.lower()))
+
+
+# ---- tags ------------------------------------------------------------------------------------
+
+def load():
+    try:
+        with open(STORE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save(store):
+    write(STORE, json.dumps(store, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def only(tags):
+    return {"OnlyShowIn": "".join(tag + ";" for tag in tags) if tags else None, "NotShowIn": None}
+
+
+def apply(app, saved, system):
+    """Makes the application's file match its tags. False when the application is gone."""
+    path = os.path.join(USER_APPS, app)
+    source = None
+    if os.path.islink(path):
+        source = os.path.realpath(path)         # not written through: it may belong to a git repository
+        saved["link"] = os.readlink(path)
+    elif os.path.exists(path):
+        source = keys(read(path)).get(COPY)
+        if source is None:                      # the user's own file: only the key changes
+            text = read(path)
+            entry = keys(text)
+            if names(entry.get("OnlyShowIn")) != saved["tags"] or "NotShowIn" in entry:
+                saved["own"] = {key: entry.get(key) for key in ("OnlyShowIn", "NotShowIn")}
+                write(path, with_keys(text, only(saved["tags"])))
+            return True
+    if "link" not in saved:
+        source = system.get(app) or source      # may have moved since, from a package to Flatpak for one
+    if source is None or not os.path.exists(source):
+        if os.path.exists(path):
+            os.remove(path)                     # our copy of an application that was uninstalled
+        return False
+    text = with_keys(read(source), {**only(saved["tags"]), COPY: source})
+    if os.path.islink(path) or not os.path.exists(path) or read(path) != text:
+        if os.path.islink(path):
+            os.remove(path)
+        write(path, text)
+    return True
+
+
+def restore(app, saved):
+    """Puts the application's file back as it was before its tags."""
+    path = os.path.join(USER_APPS, app)
+    if not os.path.exists(path) or os.path.islink(path):
+        return
+    if COPY in keys(read(path)):
+        os.remove(path)
+        if "link" in saved:
+            os.symlink(saved["link"], path)
+    elif "own" in saved:
+        write(path, with_keys(read(path), saved["own"]))
+
+
+def original(app, saved, system):
+    """What the application says by itself, without our tags."""
+    path = os.path.join(USER_APPS, app)
+    if saved and "own" in saved:
+        return saved["own"]
+    if os.path.exists(path):
+        entry = keys(read(path))
+        path = entry.get(COPY) or path
+    else:
+        path = system.get(app)
+    return keys(read(path)) if path and os.path.exists(path) else {}
+
+
+def set_tags(app, tags):
+    if "/" in app or not app.endswith(".desktop"):
+        sys.exit("not an application")
+    store, system = load(), system_entries()
+    saved = store.pop(app, None)
+    first = original(app, saved, system)
+    if names(first.get("OnlyShowIn")) == tags and not (tags == [] and first.get("NotShowIn")):
+        if saved:
+            restore(app, saved)
+    else:
+        saved = {**(saved or {}), "tags": tags}
+        if not apply(app, saved, system):
+            sys.exit("this application is not installed")
+        store[app] = saved
+    save(store)
+
+
+def sync():
+    store = load()
+    if store:
+        system = system_entries()
+        before = json.dumps(store, sort_keys=True)
+        for app, saved in store.items():
+            apply(app, saved, system)           # one that is gone keeps its tags for its return
+        if json.dumps(store, sort_keys=True) != before:
+            save(store)
+
+
+def shown(entry):
+    if entry.get("OnlyShowIn"):
+        return any(name in names(entry["OnlyShowIn"]) for name in here())
+    return not any(name in names(entry.get("NotShowIn")) for name in here())
+
+
+def entries():
+    for app, path in {**system_entries(), **find(USER_APPS)}.items():
+        try:
+            entry = keys(read(path))
+        except OSError:
+            continue        # a dangling link
+        if entry.get("NoDisplay") != "true" and entry.get("Hidden") != "true" and entry.get("Type", "Application") == "Application":
+            yield app, entry
+
+
+def listing():
+    installed = desktops()
+    apps = []
+    for app, entry in entries():
+        tags = names(entry.get("OnlyShowIn"))
+        if not tags and entry.get("NotShowIn"):
+            tags = [name for name in installed if name not in names(entry["NotShowIn"])]
+        apps.append({"id": app, "name": localized(entry, "Name") or app, "icon": entry.get("Icon", ""), "tags": tags})
+    apps.sort(key=lambda app: app["name"].lower())
+    return {"desktops": installed, "apps": apps}
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] not in ("list", "set", "hidden") or (args[0] == "set" and len(args) < 2):
+        sys.exit(__doc__)
+    os.makedirs(os.path.dirname(STORE), exist_ok=True)
+    with open(STORE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args[0] == "set":
+            set_tags(args[1], list(dict.fromkeys(args[2:])))
+        elif args[0] == "hidden":
+            sync()
+            print(json.dumps(sorted(app[:-len(".desktop")] for app, entry in entries() if not shown(entry))))
+        else:
+            print(json.dumps(listing(), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

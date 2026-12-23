@@ -116,7 +116,7 @@ Column {
         title: I18n.t("KBD_ONSCREEN")
         readonly property var oskLayouts: [
             { value: "auto", label: I18n.t("AUTO_SYSTEM_LANG"), hint: I18n.t("UI_LANG") },
-            { value: "be", label: "AZERTY", hint: "Belgique" },
+            { value: "be", label: "AZERTY", hint: "Belgique · België" },
             { value: "azerty", label: "AZERTY", hint: "France" },
             { value: "qwerty", label: "QWERTY", hint: "English" },
             { value: "qwertz", label: "QWERTZ", hint: "Deutsch" },
