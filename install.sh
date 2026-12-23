@@ -102,6 +102,8 @@ install_system() {
     # Appearance shared with the greeter: written by the DE (this user), read by `greeter`
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter/i18n
+    # Its cache, kept between two starts (greetd's package creates the `greeter` user)
+    sudo install -d -m700 -o greeter -g greeter /var/cache/arch-rice-greeter
 
     info "Écran de démarrage Plymouth (logo Arch animé)"
     sudo rm -rf /usr/share/plymouth/themes/arch-animated
@@ -114,6 +116,7 @@ install_system() {
     if [ -f /etc/default/grub ] && ! grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*\bsplash\b' /etc/default/grub; then
         sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=")([^"]*)"/\1\2 splash"/' /etc/default/grub
     fi
+    [ -f /etc/grub.d/10_linux ] && sudo "$DOT/system/boot/quiet-grub.sh"
     if [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null; then
         sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null
     fi

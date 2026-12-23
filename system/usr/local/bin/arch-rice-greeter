@@ -6,6 +6,7 @@
 
 GREETER_DIR=/usr/share/arch-rice-greeter
 STATE_DIR=/var/lib/arch-rice-greeter
+CACHE_DIR=/var/cache/arch-rice-greeter
 FALLBACK="tuigreet --time --remember --asterisks --cmd start-hyprland"
 
 rt=""
@@ -34,7 +35,12 @@ chmod 700 "$rt/run"
 
 export HOME="$rt/home"
 export XDG_RUNTIME_DIR="$rt/run"
-export XDG_CACHE_HOME="$rt/cache"
+# Kept from one start to the next (compiled shaders and QML): the login screen shows up much sooner.
+if [ -w "$CACHE_DIR" ]; then
+    export XDG_CACHE_HOME="$CACHE_DIR"
+else
+    export XDG_CACHE_HOME="$rt/cache"
+fi
 export XDG_STATE_HOME="$rt/state"
 export XDG_CONFIG_HOME="$rt/config"
 export QS_GREETER_LIVE=1
@@ -55,13 +61,15 @@ fi
 
 # Graphical greeter: minimal Hyprland (display scale, layer-shell) + Quickshell overlay.
 # If Hyprland or Quickshell dies during startup, fall back to tuigreet.
-Hyprland --config "$GREETER_DIR/hyprland.lua" >"$rt/hyprland.log" 2>&1 &
+# Hyprland closes by itself once signed in: greetd waits for this script to end before it
+# starts the session, and would otherwise only kill it after 5 seconds of black screen.
+started=$(date +%s)
+Hyprland --config "$GREETER_DIR/hyprland.lua" >"$XDG_CACHE_HOME/hyprland.log" 2>&1 &
 child=$!
-sleep 4
-if kill -0 "$child" 2>/dev/null; then
-    wait "$child"
-    exit $?
-fi
-wait "$child" 2>/dev/null
+echo "$child" >"$HOME/hyprland.pid"
+wait "$child"
+status=$?
 child=""
-fallback
+[ -e "$HOME/signed-in" ] && exit 0
+[ $(($(date +%s) - started)) -lt 4 ] && fallback
+exit "$status"

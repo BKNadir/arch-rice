@@ -48,7 +48,7 @@ ShellRoot {
         readonly property var scr: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
         screen: scr
         anchors { top: true; bottom: true; left: true; right: true }
-        color: "#07080f"
+        color: "#000000"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive

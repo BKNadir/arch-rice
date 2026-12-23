@@ -70,6 +70,14 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 -- ---------------------------------------------------------------------
 --  Démarrage
 -- ---------------------------------------------------------------------
+-- Started from the greeter: no pointer on the black screen before the welcome screen.
+-- Only for the start: the mark tells a later reload of this file to leave the pointer alone.
+local welcomeMark = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-welcomed-" .. (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "")
+if os.getenv("QS_GREETER_WELCOME") == "1" then
+    local mark = io.open(welcomeMark, "r")
+    if mark then mark:close() else hl.config({ cursor = { invisible = true } }) end
+end
+
 hl.on("hyprland.start", function()
     -- Session started from the arch-rice greeter: show the welcome screen at once
     -- (lightweight Quickshell config) while the main Quickshell config loads, and
@@ -77,7 +85,8 @@ hl.on("hyprland.start", function()
     -- Welcome.qml / the minimal welcome, with a safety delay as fallback.
     local fromGreeter = os.getenv("QS_GREETER_WELCOME") == "1"
     if fromGreeter then
-        hl.exec_cmd("hyprctl eval 'hl.config({cursor={invisible=true}})'")
+        local mark = io.open(welcomeMark, "w")
+        if mark then mark:close() end
         hl.exec_cmd("(sleep 20; hyprctl eval 'hl.config({cursor={invisible=false}})') >/dev/null 2>&1 &")
         hl.exec_cmd("qs -p " .. os.getenv("HOME") .. "/.config/quickshell-welcome")
     end

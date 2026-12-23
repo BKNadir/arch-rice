@@ -73,11 +73,13 @@ hl.config({
         blur = { enabled = false },
     },
     animations = { enabled = false },
+    xwayland = { enabled = false },         -- nothing here needs it
+    cursor = { invisible = true },          -- shown by the greeter once it is drawn
     misc = {
         disable_hyprland_logo    = true,
         disable_splash_rendering = true,
         force_default_wallpaper  = 0,
-        background_color = "rgb(07080f)",
+        background_color = "rgb(000000)",
         disable_autoreload = true,
         -- Suppress the "launched without start-hyprland" warning: this minimal
         -- session is started directly by arch-rice-greeter (no watchdog needed).
@@ -92,5 +94,9 @@ hl.config({
 
 -- Quickshell draws the greeter as a fullscreen overlay layer surface
 hl.on("hyprland.start", function()
-    hl.exec_cmd("qs -p /usr/share/arch-rice-greeter/shell.qml")
+    -- Quickshell quits once the session is handed to greetd; nothing is left to show then.
+    -- Hyprland may linger when asked to leave: it is not waited for.
+    hl.exec_cmd([[qs -p /usr/share/arch-rice-greeter/shell.qml && touch "$HOME/signed-in"
+        pid=$(cat "$HOME/hyprland.pid") && kill "$pid" && sleep 0.5 && kill -9 "$pid"]])
+    hl.exec_cmd("sleep 8; hyprctl eval 'hl.config({cursor={invisible=false}})'")   -- in any case
 end)

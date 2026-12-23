@@ -79,7 +79,7 @@ Scope {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: "#07080f"
+                    color: "#000000"
                     opacity: root.appear
                 }
 

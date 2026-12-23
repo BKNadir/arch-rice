@@ -72,9 +72,22 @@ FocusScope {
             root.welcoming = false;
             launchTimer.stop();
             welcomeAnim.stop();
+            root.showPointer(true);
         }
         shakeAnim.restart();
         if (!root.modal) field.forceActiveFocus();
+    }
+
+    // Our own Hyprland session shows its welcome screen itself: once is enough.
+    function greetsItself(s): bool {
+        return s !== null && s.session_type !== "x11"
+            && [s.id, s.desktop_names || "", s.argv.join(" ")].join(" ").toLowerCase().includes("hyprland");
+    }
+
+    // The pointer is only there with something to point at.
+    function showPointer(shown: bool): void {
+        if (!root.demo)
+            Quickshell.execDetached(["hyprctl", "eval", "hl.config({cursor={invisible=" + !shown + "}})"]);
     }
 
     // Command and environment handed to greetd for the selected session.
@@ -86,8 +99,7 @@ FocusScope {
         // Hyprland: go through the session wrapper, which clears the console to black
         // while the compositor starts (no terminal output flash); the DE's Welcome
         // overlay then shows the same greeting as the greeter.
-        const isHyprland = [s.id, s.desktop_names || "", argv.join(" ")].join(" ").toLowerCase().includes("hyprland");
-        if (s.session_type !== "x11" && isHyprland)
+        if (root.greetsItself(s))
             argv = ["/usr/local/bin/arch-rice-greeter-session"].concat(argv);
         return argv;
     }
@@ -112,14 +124,15 @@ FocusScope {
         ];
     }
 
-    // Smooth hand-off: greetd kills the greeter as soon as launch() is called, so the
-    // welcome transition plays first; the session wrapper then keeps the VT black until
-    // Hyprland starts, and the DE's Welcome overlay resumes the same greeting.
+    // Smooth hand-off: the greeter fades to black, then greetd starts the session. The
+    // session wrapper keeps the VT black until Hyprland starts and the DE says welcome.
+    // Another desktop does not greet: it is done here, before the session starts.
     function startWelcome(): void {
         if (root.welcoming) return;
         root.welcoming = true;
         root.password = "";
         root.welcomeAppear = 0;
+        root.showPointer(false);
         welcomeAnim.restart();
         launchTimer.restart();
     }
@@ -131,7 +144,7 @@ FocusScope {
 
     Timer {
         id: launchTimer
-        interval: Math.round(1500 * Math.max(0.4, Theme.tk))
+        interval: root.greetsItself(root.session) ? welcomeFade.duration + 40 : Math.round(1500 * Math.max(0.4, Theme.tk))
         onTriggered: root.finishLaunch()
     }
 
@@ -139,6 +152,7 @@ FocusScope {
         id: welcomeAnim
         running: false
         NumberAnimation {
+            id: welcomeFade
             target: root
             property: "welcomeAppear"
             from: 0
@@ -302,6 +316,7 @@ FocusScope {
 
     Component.onCompleted: {
         entrance.start();
+        root.showPointer(true);
         if (!root.busy) field.forceActiveFocus();
     }
 
@@ -1811,8 +1826,7 @@ FocusScope {
 
     // ───────────── Welcome transition (real sign-in) ─────────────
 
-    // Covers the greeter right after authentication, then greetd starts the session
-    // (the session wrapper shows the same greeting on the VT during the hand-off).
+    // Covers the greeter right after authentication, then greetd starts the session.
     Item {
         id: welcomeLayer
         anchors.fill: parent
@@ -1822,10 +1836,11 @@ FocusScope {
 
         Rectangle {
             anchors.fill: parent
-            color: "#07080f"
+            color: "#000000"
         }
 
         Column {
+            visible: !root.greetsItself(root.session)
             anchors.centerIn: parent
             spacing: 12
             transform: Translate { y: (1 - root.welcomeAppear) * 18 }
