@@ -8,6 +8,7 @@ config/hypr/qs-tablet-state.lua
 # Personal choices, written by the DE's settings; without them the defaults of the code apply
 config/quickshell/settings.json
 config/hypr/qs-settings.lua
+config/hypr/qs-screens.tsv
 config/hypr/qs-keybinds.lua
 config/kitty/qs-theme.conf
 

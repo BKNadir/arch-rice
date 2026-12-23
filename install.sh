@@ -114,6 +114,7 @@ install_system() {
     sudo rm -rf /usr/share/arch-rice-greeter
     sudo install -d -m755 /usr/share/arch-rice-greeter
     sudo cp -r "$DOT/config/quickshell-greeter/." /usr/share/arch-rice-greeter/
+    sudo cp "$DOT/config/hypr/screens.lua" /usr/share/arch-rice-greeter/      # the same screens as the desktop
     sudo chown -R root:root /usr/share/arch-rice-greeter
     sudo chmod -R u=rwX,go=rX /usr/share/arch-rice-greeter
     # Appearance shared with the greeter: written by the DE (this user), read by `greeter`

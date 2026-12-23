@@ -394,6 +394,18 @@ Column {
                 checked: root.s.oled
                 onToggled: root.s.oled = !root.s.oled
             }
+            Repeater {
+                model: Displays.live.length > 1 ? Displays.live : []
+                delegate: SwitchRow {
+                    required property var modelData
+                    icon: modelData.internal ? "󰌢" : "󰍹"
+                    label: modelData.label || I18n.t("SCREEN_BUILT_IN")
+                    hint: I18n.t("OLED_ON_SCREEN_HINT")
+                    enabled: root.s.oled
+                    checked: Settings.oledOn(modelData.name)
+                    onToggled: Settings.setOledOn(modelData.id, !checked)
+                }
+            }
             SwitchRow {
                 icon: "󰆾"
                 label: I18n.t("ANTI_BURN_IN")

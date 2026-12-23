@@ -22,6 +22,22 @@ Singleton {
 
     readonly property alias data: adapter
 
+    // OLED mode, screen by screen: an LCD beside an OLED keeps its colors.
+    function oledOn(name: string): bool {
+        if (!adapter.oled) return false;
+        const m = Displays.live.find(m => m.name === name);
+        const own = m ? adapter.oledScreens?.[m.id] : undefined;
+        return own ?? (/^(eDP|DSI|LVDS)/.test(name) || !Displays.live.some(m => m.internal));
+    }
+    function setOledOn(id: string, on: bool): void {
+        const all = Object.assign({}, adapter.oledScreens);
+        all[id] = on;
+        adapter.oledScreens = all;
+    }
+    // Blur and shadows are the compositor's, for every screen at once: off only when all are black.
+    readonly property bool allBlack: adapter.oled && Displays.live.every(m => m.disabled || oledOn(m.name))
+    onAllBlackChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf("oled = " + allBlack) < 0) hyprExport.restart()
+
     FileView {
         id: file
         path: Quickshell.shellPath("settings.json")
@@ -59,6 +75,7 @@ Singleton {
 
             // Écran OLED
             property bool oled: false              // noir pur, sans transparence
+            property var oledScreens: ({})         // per screen, by its id: true | false; unset: only the built-in one
             property bool pixelShift: true         // décale légèrement la barre (anti-marquage)
             property bool blackWallpaper: false    // fond d'écran noir
             property bool dimInactive: false       // assombrit les fenêtres inactives
@@ -104,8 +121,8 @@ Singleton {
             property bool mouseNatural: false
 
             // Écran interne
-            property string displayMode: "1920x1080"
-            property real displayScale: 1
+            property string displayMode: ""        // "" and 0: fitted to the screen
+            property real displayScale: 0
             property bool nightLight: false
             property int nightTemp: 4000           // kelvins
 
@@ -117,6 +134,11 @@ Singleton {
             property string trayOrder: "[]"
             property string trayHidden: "[]"
             property bool trayDrag: true           // glisser-déposer des icônes dans la barre
+
+            // My Phone
+            property bool phoneCallPause: true     // pauses the music of this computer during a call
+            property bool phoneBatteryAlert: true  // tells when the phone's battery is low
+            property bool phoneAwayLock: false     // locks when Bluetooth loses the phone and nobody is here
 
             // Accessibilité et thèmes des applications
             property int cursorSize: 24
@@ -137,12 +159,12 @@ Singleton {
                 + "return {\n"
                 + "    accent = \"" + a[0].slice(1) + "\",\n"
                 + "    accent2 = \"" + a[1].slice(1) + "\",\n"
-                + "    glass = " + (adapter.glassBlur && !adapter.oled) + ",\n"
+                + "    glass = " + (adapter.glassBlur && !root.allBlack) + ",\n"
                 + "    wobble = " + adapter.wobble + ",\n"
                 + "    gaps = " + adapter.gaps + ",\n"
                 + "    rounding = " + Math.max(0, adapter.radius - 8) + ",\n"
                 + "    animations = \"" + adapter.animations + "\",\n"
-                + "    oled = " + adapter.oled + ",\n"
+                + "    oled = " + root.allBlack + ",\n"
                 + "    dim_inactive = " + adapter.dimInactive + ",\n"
                 + "    kb_layout = " + JSON.stringify(adapter.kbLayout) + ",\n"
                 + "    kb_variant = " + JSON.stringify(adapter.kbVariant) + ",\n"
@@ -225,6 +247,7 @@ Singleton {
         adapter.clockSeconds = false;
         adapter.batteryPercent = true;
         adapter.oled = false;
+        adapter.oledScreens = ({});
         adapter.appThemeMode = "auto";
         adapter.pixelShift = true;
         adapter.blackWallpaper = false;

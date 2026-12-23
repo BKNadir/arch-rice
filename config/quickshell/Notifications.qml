@@ -14,6 +14,7 @@ Scope {
         id: server
         keepOnReload: false
         actionsSupported: true
+        inlineReplySupported: true
         bodyMarkupSupported: true
         bodyHyperlinksSupported: false
         imageSupported: true
@@ -26,7 +27,12 @@ Scope {
         }
     }
 
+    property var replying: null      // the notification being answered
+
     PanelWindow {
+        id: win
+        Binding { when: Displays.mainScreen !== null; target: win; property: "screen"; value: Displays.mainScreen }
+        WlrLayershell.keyboardFocus: root.replying !== null ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors { top: true; right: true }
         exclusionMode: ExclusionMode.Ignore   // ne pas réserver d'espace : les fenêtres restent collées à la barre
         margins { top: Theme.gap; right: Theme.gap }
@@ -78,7 +84,9 @@ Scope {
                 cursorShape: Qt.PointingHandCursor
                 // A click does what the application gives as its "default" action, when it gives one.
                 readonly property var main: modelData.actions.find(a => a.identifier === "default") ?? null
-                readonly property var others: modelData.actions.filter(a => a.identifier !== "default")
+                readonly property var others: modelData.actions.filter(a => a.identifier !== "default" && a.identifier !== "inline-reply")
+                readonly property bool answering: root.replying === modelData
+                Component.onDestruction: if (answering) root.replying = null
                 onClicked: { if (main) main.invoke(); else modelData.dismiss(); }
 
                 Timer {
@@ -86,7 +94,7 @@ Scope {
                     interval: notif.modelData.expireTimeout > 0
                         ? Math.min(Math.max(notif.modelData.expireTimeout * (notif.modelData.expireTimeout < 100 ? 1000 : 1), 2000), 15000)
                         : 6000
-                    running: !notif.critical && !notif.containsMouse && !notif.hidden
+                    running: !notif.critical && !notif.containsMouse && !notif.hidden && !notif.answering
                     onTriggered: notif.modelData.expire()
                 }
 
@@ -206,10 +214,17 @@ Scope {
                             }
 
                             Row {
-                                visible: notif.others.length > 0
+                                visible: notif.others.length > 0 || notif.modelData.hasInlineReply
                                 spacing: 6
                                 topPadding: 6
 
+                                CcButton {
+                                    visible: notif.modelData.hasInlineReply
+                                    height: 28
+                                    text: I18n.t("REPLY")
+                                    primary: notif.answering
+                                    onClicked: root.replying = notif.answering ? null : notif.modelData
+                                }
                                 Repeater {
                                     model: notif.others
 
@@ -237,6 +252,18 @@ Scope {
                                             font.pixelSize: Theme.fontSize - 1
                                         }
                                     }
+                                }
+                            }
+                            CcField {
+                                visible: notif.answering
+                                width: parent.width
+                                placeholder: I18n.t("REPLY")
+                                onVisibleChanged: if (visible) input.forceActiveFocus()
+                                Keys.onEscapePressed: root.replying = null
+                                onAccepted: answer => {
+                                    if (answer.trim() === "") return;
+                                    root.replying = null;
+                                    notif.modelData.sendInlineReply(answer);
                                 }
                             }
                         }

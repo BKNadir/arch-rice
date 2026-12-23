@@ -36,6 +36,8 @@ type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
 /// How long the phone's network may take to show up, and then to let this computer in.
 const APPEAR: Duration = Duration::from_secs(30);
 const JOIN: Duration = Duration::from_secs(40);
+/// Why BlueZ says a device left, when it went out of reach.
+const OUT_OF_REACH: &str = "org.bluez.Reason.Timeout";
 /// How often the phone is called when the daemon starts, and the wait in between.
 const ATTEMPTS: usize = 10;
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(25);
@@ -52,6 +54,8 @@ pub struct Phone {
     hushed: AtomicBool,
     /// Takes what plays, for its cover, when it changes.
     songs: Mutex<(Sender<Song>, Song)>,
+    /// The phone is being called back.
+    calling: AtomicBool,
 }
 
 fn text(properties: &Properties, name: &str) -> Option<String> {
@@ -134,7 +138,7 @@ impl Phone {
         let (sender, songs) = std::sync::mpsc::channel();
         let (follower, folder) = (hub.clone(), crate::features::cache_folder()?.join("artwork"));
         std::thread::spawn(move || covers::follow(&songs, &follower, &folder));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), calling: AtomicBool::new(false), songs: Mutex::new((sender, Song::default())) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -162,6 +166,9 @@ impl Phone {
         };
         let interfaces = &objects[path];
         let device = &interfaces[DEVICE];
+        if flag(device, "Connected") {
+            self.hub.set("lost", json!(false));
+        }
         self.hub.set(
             "phone",
             json!({
@@ -194,7 +201,7 @@ impl Phone {
     }
 
     /// Publishes the phone's state, then again after every change; ends only when the bus is lost.
-    pub fn follow(&self) -> Outcome {
+    pub fn follow(self: &Arc<Self>) -> Outcome {
         let rule = MatchRule::builder().msg_type(Type::Signal).sender(BLUEZ)?.build();
         let changes = MessageIterator::for_match_rule(rule, &self.bus, Some(256))?;
         // BlueZ may be stopped now and start later; its signals then bring the state in.
@@ -202,7 +209,16 @@ impl Phone {
             eprintln!("my-phone: BlueZ does not answer yet: {e}");
         }
         for change in changes {
-            change?;
+            let change = change?;
+            let header = change.header();
+            if header.member().is_some_and(|name| name == "Disconnected") && header.interface().is_some_and(|name| name == DEVICE) {
+                let (reason, _): (String, String) = change.body().deserialize().unwrap_or_default();
+                let left = header.path().map(|path| path.as_str().to_owned());
+                let is_phone = self.objects().is_ok_and(|objects| pick(&objects).map(|path| path.as_str()) == left.as_deref());
+                if is_phone && reason == OUT_OF_REACH {
+                    self.lost();
+                }
+            }
             // Changes come in bursts, and the song's position is one of them; a short wait joins them.
             std::thread::sleep(Duration::from_millis(50));
             if let Err(e) = self.refresh() {
@@ -210,6 +226,20 @@ impl Phone {
             }
         }
         Err("the system bus is gone".into())
+    }
+
+    /// The phone went out of reach by itself: it is told, and the phone is called until it is back.
+    fn lost(self: &Arc<Self>) {
+        self.hub.set("lost", json!(true));
+        if !self.calling.swap(true, Ordering::Relaxed) {
+            let phone = self.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(BETWEEN_ATTEMPTS);
+                phone.chosen.store(false, Ordering::Relaxed);
+                phone.connect_at_start();
+                phone.calling.store(false, Ordering::Relaxed);
+            });
+        }
     }
 
     /// Connects the phone once the daemon starts, as a headset would do; the phone may be out of reach at first.

@@ -29,7 +29,8 @@ local ui = {
     kb_layout = "be", kb_variant = "", repeat_rate = 25, repeat_delay = 600, numlock = true,
     tap = true, natural_scroll = false, dwt = true, touchpad_speed = 0,
     mouse_speed = 0, mouse_accel = "adaptive", mouse_natural = false,
-    display_mode = "1920x1080", display_scale = 1, cursor_size = 24, cursor_theme = "Bibata-Modern-Ice",
+    display_mode = "", display_scale = 0,     -- fitted to the screen
+    cursor_size = 24, cursor_theme = "Bibata-Modern-Ice",
 }
 do
     local ok, loaded = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/qs-settings.lua")
@@ -42,12 +43,18 @@ _G.qs_ui = ui
 -- ---------------------------------------------------------------------
 --  Écran
 -- ---------------------------------------------------------------------
-hl.monitor({
-    output   = "",
-    mode     = "1920x1080",
-    position = "auto",
-    scale    = 1,
-})
+-- A screen plugged in later: its own resolution, next to the others. Quickshell (Displays.qml) then writes
+-- qs-screens.tsv for the screens that are there and calls qs_screens().
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+local hypr = os.getenv("HOME") .. "/.config/hypr/"
+local turned = nil      -- the built-in screen's rotation, given by the tablet script
+function qs_screens(rotation)
+    turned = rotation or turned
+    local first = { mode = ui.display_mode ~= "" and ui.display_mode or nil, scale = ui.display_scale > 0 and ui.display_scale or nil }
+    dofile(hypr .. "screens.lua").apply(hypr .. "qs-screens.tsv", first, turned)
+end
+local screensOk, screensError = pcall(qs_screens)
+if not screensOk then io.stderr:write("screens: " .. tostring(screensError) .. "\n") end
 
 -- Le mode tablette (ASUS ZenBook Flip : écran interne, tactile, rotation, capot) est dans
 -- ~/.config/hypr/custom/tablet-asus.lua.
@@ -404,6 +411,40 @@ for i, dir in ipairs({ "left", "right", "up", "down" }) do
          nil, "WIN_SWITCH", "CAT_WIN")
 end
 
+-- Moves the window: among its neighbours, then to the screen on that side. A floating one goes there at once.
+function qs_move_window(dir, w)
+    w = w or hl.get_active_window()
+    if not w then return end
+    local at = "address:" .. w.address
+    if not w.floating then
+        hl.dispatch(hl.dsp.window.move({ direction = dir, window = at }))
+        return
+    end
+    local here, best, gap = w.monitor, nil, nil
+    if not here then return end
+    local function size(m)
+        local a, b = m.width / m.scale, m.height / m.scale
+        if m.transform % 2 == 1 then a, b = b, a end
+        return a, b
+    end
+    local hw, hh = size(here)
+    for _, m in ipairs(hl.get_monitors()) do
+        local mw, mh = size(m)
+        local dx, dy = m.x + mw / 2 - here.x - hw / 2, m.y + mh / 2 - here.y - hh / 2
+        local past = ({ left = m.x + mw <= here.x + 1, right = m.x >= here.x + hw - 1,
+                        up = m.y + mh <= here.y + 1, down = m.y >= here.y + hh - 1 })[dir]
+        if m.name ~= here.name and past and (not gap or dx * dx + dy * dy < gap) then
+            best, gap = m, dx * dx + dy * dy
+        end
+    end
+    if best then hl.dispatch(hl.dsp.window.move({ monitor = best.name, window = at })) end
+end
+for i, dir in ipairs({ "left", "right", "up", "down" }) do
+    bind("win.move." .. dir, mod .. " + CTRL + " .. dir, function() qs_move_window(dir) end,
+         i == 1 and "CAT_WIN|BIND_WIN_MOVE|BIND_WIN_MOVE_KEYS" or nil,
+         nil, "BIND_WIN_MOVE", "CAT_WIN")
+end
+
 local step = 100
 local resizes = { right = { step, 0 }, left = { -step, 0 }, down = { 0, step }, up = { 0, -step } }
 local first = true
@@ -438,7 +479,7 @@ bind("ws.wheel.down", mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }
      "CAT_WS|BIND_WS_WHEEL|BIND_WS_WHEEL_KEYS", nil, "WS_NEXT_WHEEL", "CAT_WS")
 bind("ws.wheel.up",   mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }),
      nil, nil, "WS_PREV_WHEEL", "CAT_WS")
-bind("ws.empty", mod .. " + CTRL + down", hl.dsp.focus({ workspace = "empty" }), "CAT_WS|BIND_WS_FIRST_EMPTY")
+bind("ws.empty", mod .. " + Home", hl.dsp.focus({ workspace = "empty" }), "CAT_WS|BIND_WS_FIRST_EMPTY")
 
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }

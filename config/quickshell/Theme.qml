@@ -14,6 +14,10 @@ Singleton {
     readonly property color glass:       oled ? "#000000" : Qt.rgba(0.07, 0.07, 0.11, s.transparency)
     readonly property color glassStrong: oled ? "#000000" : Qt.rgba(0.06, 0.06, 0.10, Math.min(0.95, s.transparency + 0.22))
     readonly property color bg:          glassStrong
+    // For a surface that knows its screen: black there or glass
+    function glassOn(black: bool, strong: bool): color {
+        return black ? "#000000" : strong ? Qt.rgba(0.06, 0.06, 0.10, Math.min(0.95, s.transparency + 0.22)) : Qt.rgba(0.07, 0.07, 0.11, s.transparency);
+    }
     readonly property color surface:     Qt.rgba(1, 1, 1, oled ? 0.07 : 0.055)
     readonly property color surfaceHi:   Qt.rgba(1, 1, 1, oled ? 0.13 : 0.12)
     readonly property color border:      Qt.rgba(1, 1, 1, oled ? 0.12 : 0.09)

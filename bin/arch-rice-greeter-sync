@@ -3,7 +3,8 @@
 #   theme.json     <- ~/.config/quickshell/settings.json
 #   wallpaper.*    <- current wallpaper (copied: the greeter user cannot read $HOME)
 #   i18n/*.json    <- DE translation dictionaries
-#   display-scale  <- monitor scale set in the DE (Hyprland settings)
+#   screens.tsv    <- screens as arranged in the DE
+#   display-scale  <- scale of the built-in screen, when one was chosen
 #   cursor-size / cursor-theme <- cursor settings of the DE
 #   last-user      <- current user name, preselected on the login screen
 # Called by Quickshell at startup and on every appearance change; safe to run at any time.
@@ -38,12 +39,15 @@ put "$cfg/settings.json" "$DST/theme.json"
 hypr="$home/.config/hypr/qs-settings.lua"
 if [ -r "$hypr" ]; then
     scale=$(sed -n 's/^[[:space:]]*display_scale[[:space:]]*=[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$hypr" 2>/dev/null | head -n1)
-    [ -n "$scale" ] && put_value "$scale" "$DST/display-scale"
+    if [ "${scale:-0}" = 0 ]; then rm -f "$DST/display-scale"; else put_value "$scale" "$DST/display-scale"; fi
     csize=$(sed -n 's/^[[:space:]]*cursor_size[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$hypr" 2>/dev/null | head -n1)
     [ -n "$csize" ] && put_value "$csize" "$DST/cursor-size"
     ctheme=$(sed -n 's/^[[:space:]]*cursor_theme[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$hypr" 2>/dev/null | head -n1)
     [ -n "$ctheme" ] && put_value "$ctheme" "$DST/cursor-theme"
 fi
+
+# Screens: gone from the DE, gone from the login screen
+if [ -s "$home/.config/hypr/qs-screens.tsv" ]; then put "$home/.config/hypr/qs-screens.tsv" "$DST/screens.tsv"; else rm -f "$DST/screens.tsv"; fi
 
 # Translation dictionaries of the DE
 if [ -d "$cfg/i18n" ]; then

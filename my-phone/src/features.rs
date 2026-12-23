@@ -640,9 +640,9 @@ impl Features {
 
     /// Passes the buttons pressed on banners to the phone, for ever.
     pub fn watch_banners(self: &Arc<Self>) {
-        let result = self.banners.listen(|key, index| {
+        let result = self.banners.listen(|key, index, answer| {
             // On its own thread: the next press must not wait for the phone.
-            let (features, pressed) = (self.clone(), json!({ "key": key, "index": index }));
+            let (features, pressed) = (self.clone(), json!({ "key": key, "index": index, "text": answer }));
             std::thread::spawn(move || {
                 if let Err(e) = features.command("notifications.act", &pressed) {
                     eprintln!("my-phone: banner: {e}");

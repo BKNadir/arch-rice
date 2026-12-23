@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 // The phone, as the my-phone daemon publishes it (JSON lines on its socket).
 Singleton {
@@ -69,6 +70,25 @@ Singleton {
     readonly property bool canCall: topics.telephony?.available ?? false
     readonly property var calls: topics.telephony?.calls ?? []
     readonly property bool called: calls.some(call => call.state === "incoming")
+    // Whether the calls are heard and spoken here rather than on the phone.
+    readonly property bool callHere: topics.telephony?.here ?? false
+    property bool callMoving: false
+    function moveCall(here: bool): void {
+        callMoving = true;
+        run("call.sound", here, () => root.callMoving = false);
+    }
+    // The microphone towards the phone: it comes and goes with the sound, so what was chosen is put back.
+    property bool callMuted: false
+    readonly property var callMic: Pipewire.nodes.values.find(n => (n.name ?? "").startsWith("bluez_output." + (phone?.address ?? "?").replace(/:/g, "_"))) ?? null
+    PwObjectTracker { objects: root.calls.length > 0 && root.callMic ? [root.callMic] : [] }
+    Binding {
+        when: root.calls.length > 0 && (root.callMic?.ready ?? false) && root.callMic.audio !== null
+        target: root.callMic?.audio ?? null
+        property: "muted"
+        value: root.callMuted
+        restoreMode: Binding.RestoreNone
+    }
+    onCallsChanged: if (calls.length === 0) callMuted = false
     onCalledChanged: if (called) { tab = "home"; ShellState.panel = "phone"; }
 
     property string error: ""

@@ -14,11 +14,19 @@ Column {
              : state === "held" ? I18n.t("CALL_ON_HOLD") : I18n.t("CALL_ACTIVE");
     }
 
+    property double now: Date.now()
+    Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: root.visible; onTriggered: root.now = Date.now() }
+    function clock(since: double): string {
+        const s = Math.max(0, Math.floor((now - since) / 1000)), two = n => String(n).padStart(2, "0");
+        return (s >= 3600 ? Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + two(s % 60);
+    }
+
     Repeater {
         model: Phone.calls
         delegate: Rectangle {
             id: card
             required property var modelData
+            readonly property bool talking: modelData.state === "active"
             width: root.width
             height: 62
             radius: Theme.radius
@@ -40,7 +48,10 @@ Column {
                     font.weight: Font.DemiBold
                 }
                 Text {
-                    text: root.describe(card.modelData.state)
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: [root.describe(card.modelData.state), card.modelData.since ? root.clock(card.modelData.since) : "",
+                           card.talking && Phone.callMuted ? I18n.t("CALL_MIC_OFF") : ""].filter(part => part !== "").join(" · ")
                     color: Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 2
@@ -55,6 +66,21 @@ Column {
                     icon: "󰏲"
                     iconColor: Theme.accent
                     onClicked: Phone.run("call.answer", card.modelData.id)
+                }
+                BarItem {
+                    // Muted from the phone's own screen otherwise.
+                    visible: card.talking && Phone.callHere
+                    icon: Phone.callMuted ? "󰍭" : "󰍬"
+                    active: Phone.callMuted
+                    onClicked: Phone.callMuted = !Phone.callMuted
+                }
+                BarItem {
+                    // Shows where the sound is; a click moves it.
+                    visible: card.talking
+                    enabled: !Phone.callMoving
+                    opacity: enabled ? 1 : 0.5
+                    icon: Phone.callHere ? "󰌢" : "󰄜"
+                    onClicked: Phone.moveCall(!Phone.callHere)
                 }
                 BarItem {
                     icon: "󰏵"

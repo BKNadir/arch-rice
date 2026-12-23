@@ -38,23 +38,14 @@ local function read_theme_num(key, default)
     return v
 end
 
-local scale = read_num(state .. "/display-scale", nil)
-if not scale then
-    scale = read_theme_num("displayScale", 2)
-    if scale < 0.5 or scale > 4 then scale = 2 end
-end
 local csize = read_num(state .. "/cursor-size", read_theme_num("cursorSize", 24))
 local ctheme = read_theme("cursorTheme", "Bibata-Modern-Ice")
 local kblayout = read_theme("kbLayout", "be")
 local kbvariant = read_theme("kbVariant", "")
 
--- Display: native resolution, scale of the DE (synced by arch-rice-greeter-sync)
-hl.monitor({
-    output   = "",
-    mode     = "preferred",
-    position = "auto",
-    scale    = scale,
-})
+-- Display: the screens as arranged in the DE (synced by arch-rice-greeter-sync), else fitted to each screen
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+pcall(function() dofile("/usr/share/arch-rice-greeter/screens.lua").apply(state .. "/screens.tsv", { scale = read_num(state .. "/display-scale", nil) }) end)
 
 hl.env("XCURSOR_THEME", ctheme)
 hl.env("XCURSOR_SIZE", tostring(math.floor(csize)))

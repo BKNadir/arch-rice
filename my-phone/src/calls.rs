@@ -2,8 +2,10 @@
 //! part has to be on; without it calls stay on the phone.
 
 use std::collections::HashMap;
+use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value as Json, json};
 use zbus::blocking::{Connection, Proxy};
@@ -15,6 +17,8 @@ use crate::hub::Hub;
 const SERVICE: &str = "org.pipewire.Telephony";
 const ROOT: &str = "/org/pipewire/Telephony";
 const PHONE: &str = "org.pipewire.Telephony.AudioGateway1";
+/// The way of the calls' sound.
+const SOUND: &str = "org.pipewire.Telephony.AudioGatewayTransport1";
 const CALL: &str = "org.pipewire.Telephony.Call1";
 const OBJECTS: &str = "org.freedesktop.DBus.ObjectManager";
 
@@ -27,6 +31,25 @@ type Objects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedVal
 pub struct Calls {
     bus: Connection,
     hub: Arc<Hub>,
+    /// The sound of the calls under way was given back to the phone.
+    away: AtomicBool,
+}
+
+/// The sound system's name for the phone with this address.
+fn card(address: &str) -> String {
+    format!("bluez_card.{}", address.replace(':', "_"))
+}
+
+/// Remembers when each call was first active, and writes it in the call.
+fn timed(calls: &mut [Json], since: &mut HashMap<String, u64>, now: u64) {
+    since.retain(|id, _| calls.iter().any(|call| call["id"] == **id));
+    for call in calls {
+        let id = call["id"].as_str().unwrap_or_default().to_owned();
+        if call["state"] == "active" {
+            since.entry(id.clone()).or_insert(now);
+        }
+        call["since"] = json!(since.get(&id));
+    }
 }
 
 fn known(state: &str) -> &'static str {
@@ -57,30 +80,69 @@ fn calls_of(objects: &Objects) -> Vec<Json> {
 
 impl Calls {
     pub fn new(hub: Arc<Hub>) -> Outcome<Self> {
-        Ok(Self { bus: Connection::session()?, hub })
+        Ok(Self { bus: Connection::session()?, hub, away: AtomicBool::new(false) })
     }
 
     fn objects(&self, path: &str) -> Outcome<Objects> {
         Ok(Proxy::new(&self.bus, SERVICE, path, OBJECTS)?.call("GetManagedObjects", &())?)
     }
 
-    /// The phone that can call through this computer.
-    fn phone(&self) -> Outcome<Option<OwnedObjectPath>> {
+    /// The phone that can call through this computer, and whether its sound is here.
+    fn phone_and_sound(&self) -> Outcome<Option<(OwnedObjectPath, bool)>> {
         let objects = self.objects(ROOT)?;
-        Ok(objects.into_iter().filter(|(_, interfaces)| interfaces.contains_key(PHONE)).map(|(path, _)| path).min_by(|a, b| a.as_str().cmp(b.as_str())))
+        let phone = objects.into_iter().filter(|(_, interfaces)| interfaces.contains_key(PHONE)).min_by(|(a, _), (b, _)| a.as_str().cmp(b.as_str()));
+        Ok(phone.map(|(path, interfaces)| {
+            let state = interfaces.get(SOUND).and_then(|sound| sound.get("State")).and_then(|state| <&str>::try_from(state).ok());
+            (path, state == Some("active"))
+        }))
     }
 
-    fn look(&self) -> Outcome<Option<Vec<Json>>> {
-        let Some(phone) = self.phone()? else { return Ok(None) };
-        Ok(Some(calls_of(&self.objects(&phone)?)))
+    fn phone(&self) -> Outcome<Option<OwnedObjectPath>> {
+        Ok(self.phone_and_sound()?.map(|(path, _)| path))
+    }
+
+    fn look(&self) -> Outcome<Option<(Vec<Json>, bool)>> {
+        let Some((phone, here)) = self.phone_and_sound()? else { return Ok(None) };
+        let calls = calls_of(&self.objects(&phone)?);
+        // Only for these calls: the next one is heard here again.
+        if calls.is_empty() && self.away.load(Ordering::Relaxed) {
+            Proxy::new(&self.bus, SERVICE, &phone, SOUND)?.set_property("RejectSCO", false)?;
+            self.away.store(false, Ordering::Relaxed);
+        }
+        Ok(Some((calls, here)))
+    }
+
+    /// Moves the sound of the calls under way to this computer, or back to the phone.
+    fn move_sound(&self, phone: &OwnedObjectPath, here: bool) -> Outcome {
+        let sound = Proxy::new(&self.bus, SERVICE, phone, SOUND)?;
+        sound.set_property("RejectSCO", !here)?;
+        self.away.store(!here, Ordering::Relaxed);
+        if here {
+            sound.call_method("Activate", &())?;
+            return Ok(());
+        }
+        // Nothing closes the way itself: it closes when the sound system lets go of the phone for a moment.
+        let address: String = Proxy::new(&self.bus, SERVICE, phone, PHONE)?.get_property("Address")?;
+        let profile = |name: &str| -> Outcome {
+            let done = Command::new("pactl").args(["set-card-profile", &card(&address), name]).status()?;
+            done.success().then_some(()).ok_or_else(|| "the sound did not move".into())
+        };
+        let closed = profile("off");
+        std::thread::sleep(Duration::from_millis(400));
+        profile("audio-gateway")?;
+        closed
     }
 
     /// Publishes the calls as they come and go.
     pub fn follow(&self) {
+        let mut since = HashMap::new();
         loop {
-            let calls = self.look().ok().flatten();
-            let available = calls.is_some();
-            self.hub.set("telephony", json!({ "available": available, "calls": calls.unwrap_or_default() }));
+            let found = self.look().ok().flatten();
+            let available = found.is_some();
+            let (mut calls, here) = found.unwrap_or_default();
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+            timed(&mut calls, &mut since, now);
+            self.hub.set("telephony", json!({ "available": available, "calls": calls, "here": here }));
             std::thread::sleep(if available { PACE } else { REST });
         }
     }
@@ -108,6 +170,7 @@ impl Calls {
             "call.hangup" => {
                 call()?.call_method("Hangup", &())?;
             }
+            "call.sound" => self.move_sound(&phone, value.as_bool().ok_or("here or not is missing")?)?,
             "call.tones" => {
                 on_phone.call_method("SendTones", &(text,))?;
             }
@@ -134,5 +197,23 @@ mod tests {
         let seen: Vec<_> = calls.iter().map(|call| (call["id"].as_str().unwrap(), call["state"].as_str().unwrap())).collect();
         assert_eq!(seen, [("/b", "incoming"), ("/a", "active")]);
         assert_eq!(calls[0]["number"], "+3200");
+    }
+
+    #[test]
+    fn a_call_is_timed_from_its_answer_and_forgotten_after() {
+        let mut since = HashMap::new();
+        let mut at = |state: &str, now: u64| {
+            let mut calls = [json!({ "id": "/a", "state": state })];
+            timed(&mut calls, &mut since, now);
+            calls[0]["since"].clone()
+        };
+        assert_eq!((at("incoming", 1), at("active", 5), at("held", 9)), (Json::Null, json!(5), json!(5)));
+        timed(&mut [], &mut since, 10);
+        assert!(since.is_empty());
+    }
+
+    #[test]
+    fn a_card_is_named_after_the_address() {
+        assert_eq!(card("7C:F0:00:11:22:33"), "bluez_card.7C_F0_00_11_22_33");
     }
 }

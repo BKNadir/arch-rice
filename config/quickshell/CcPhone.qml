@@ -183,6 +183,28 @@ Column {
         }
     }
 
+    CcCard {
+        width: root.w
+        visible: Phone.online && !root.busy
+        CcRow {
+            icon: "󰏤"
+            label: I18n.t("PHONE_CALL_PAUSE")
+            Toggle { checked: Settings.data.phoneCallPause; onToggled: Settings.data.phoneCallPause = !Settings.data.phoneCallPause }
+        }
+        CcRow {
+            icon: "󰂃"
+            label: I18n.t("PHONE_BATTERY_ALERT")
+            Toggle { checked: Settings.data.phoneBatteryAlert; onToggled: Settings.data.phoneBatteryAlert = !Settings.data.phoneBatteryAlert }
+        }
+        CcRow {
+            icon: "󰌾"
+            label: I18n.t("PHONE_AWAY_LOCK")
+            hint: I18n.t("PHONE_AWAY_LOCK_HINT")
+            separator: false
+            Toggle { checked: Settings.data.phoneAwayLock; onToggled: Settings.data.phoneAwayLock = !Settings.data.phoneAwayLock }
+        }
+    }
+
     // The hotspot is turned on over Bluetooth, which has its own pairing.
     CcCard {
         width: root.w
