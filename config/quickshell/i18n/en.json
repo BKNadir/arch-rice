@@ -857,5 +857,8 @@
   "Le téléphone n'a pas pris les fichiers": "The phone did not take the files",
   "Le téléphone n'a pas confirmé le fichier": "The phone did not confirm the file",
   "Le téléphone n'a pas pu enregistrer le fichier": "The phone could not save the file",
-  "L'écran du téléphone a été fermé": "The phone's screen was closed"
+  "L'écran du téléphone a été fermé": "The phone's screen was closed",
+  "Fichiers du téléphone non reçus": "Files from the phone not received",
+  "Version réduite enregistrée dans Téléchargements": "Reduced version saved in Downloads",
+  "Photo non enregistrée": "Photo not saved"
 }

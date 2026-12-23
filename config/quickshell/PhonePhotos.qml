@@ -1,9 +1,10 @@
 import QtQuick
 
-// The phone's latest photos; a click fetches one in full and opens it, the bin deletes it on the phone.
+// The phone's latest photos; a click fetches a larger version and opens it, the arrow saves it here, the bin deletes it on the phone.
 GridView {
     id: root
     property int fetching: -1
+    property int saved: -1
     clip: true
     cellWidth: width / 3
     cellHeight: cellWidth
@@ -45,6 +46,23 @@ GridView {
                     text: photo.modelData.name ?? "",
                     button: I18n.t("Supprimer"),
                     action: () => Phone.run("photos.delete", photo.modelData.id)
+                }
+            }
+            BarItem {
+                anchors { left: parent.left; top: parent.top; margins: 5 }
+                visible: area.containsMouse || containsMouse || root.saved === photo.modelData.id
+                icon: root.saved === photo.modelData.id ? "󰄬" : "󰇚"
+                active: true
+                onClicked: {
+                    const id = photo.modelData.id;
+                    root.fetching = id;
+                    Phone.run("photos.save", id, reason => {
+                        if (reason === "") Phone.tell(I18n.t("Version réduite enregistrée dans Téléchargements"), photo?.modelData?.name ?? "");
+                        else Phone.tell(I18n.t("Photo non enregistrée"), Phone.explain(reason));
+                        if (!root) return;
+                        root.fetching = -1;
+                        if (reason === "") root.saved = id;
+                    });
                 }
             }
         }

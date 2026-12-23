@@ -39,6 +39,15 @@ Singleton {
     readonly property bool screenBusy: screen.state === "connecting" || screen.state === "accept"
     readonly property var transfer: topics.transfer ?? null
     readonly property bool sending: transfer?.state === "running"
+    // Files the phone shares come without the panel: say how it went.
+    readonly property string received: transfer && !transfer.sending ? transfer.state : ""
+    onReceivedChanged: {
+        if (received === "done") tell(I18n.t("Reçu dans Téléchargements"), (transfer.names ?? []).join(", "));
+        else if (received === "failed") tell(I18n.t("Fichiers du téléphone non reçus"), explain(transfer.error ?? ""));
+    }
+    function tell(title: string, text: string): void {
+        Quickshell.execDetached(["notify-send", "-a", "My Phone", "-i", "smartphone", title, text]);
+    }
 
     // The calls that go through this computer, when its hands-free part is on.
     readonly property bool canCall: topics.telephony?.available ?? false

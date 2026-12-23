@@ -147,6 +147,18 @@ fn downloads() -> Outcome<PathBuf> {
     Ok(folder)
 }
 
+/// Copies a file to the downloads, beside those of the same name; returns the copy.
+pub fn keep(path: &Path) -> Outcome<PathBuf> {
+    let mut from = File::open(path)?;
+    let (kept, mut to) = create(&downloads()?, &path.file_name().ok_or("the file has no name")?.to_string_lossy())?;
+    if let Err(e) = std::io::copy(&mut from, &mut to) {
+        // Half a file, made just now.
+        let _ = std::fs::remove_file(&kept);
+        return Err(e.into());
+    }
+    Ok(kept)
+}
+
 /// The transfer as the interface shows it.
 struct Shown<'a> {
     hub: &'a Hub,
@@ -440,6 +452,7 @@ impl Features {
         std::thread::spawn(move || {
             if let Err(e) = this.fetch() {
                 eprintln!("my-phone: receiving files: {e}");
+                this.hub.set("transfer", json!({ "state": "failed", "sending": false, "names": [], "error": e.to_string() }));
             }
         });
         Ok(())

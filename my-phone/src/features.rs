@@ -193,8 +193,14 @@ impl Features {
                         // Not here: the phone's requests must be answered while it waits.
                         let this = self.clone();
                         std::thread::spawn(move || {
-                            if let Err(e) = this.link.validate().and_then(|()| this.meet()) {
+                            // Without this meeting the phone sends nothing, so one lost reply must not end it.
+                            for pause in [5, 15, 30, 60, 0] {
+                                let Err(e) = this.link.validate().and_then(|()| this.meet()) else { return };
                                 eprintln!("my-phone: meeting the phone: {e}");
+                                std::thread::sleep(Duration::from_secs(pause));
+                                if !this.link.present() {
+                                    return;
+                                }
                             }
                         });
                     }
@@ -742,6 +748,10 @@ impl Features {
                 let id = value.as_i64().ok_or("the photo is missing")?;
                 let path = self.photo(id)?;
                 std::process::Command::new("xdg-open").arg(path).spawn()?;
+            }
+            "photos.save" => {
+                let path = self.photo(value.as_i64().ok_or("the photo is missing")?)?;
+                files::keep(&path)?;
             }
             "photos.delete" => self.delete_photo(value.as_i64().ok_or("the photo is missing")?)?,
             "files.send" => {
