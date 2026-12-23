@@ -1,6 +1,7 @@
 //! The covers of the songs, over Bluetooth: far better than the tiny ones of the notifications. The phone numbers the
 //! cover of each song for whoever is connected to its picture service when the song starts.
 
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::File;
 use std::hash::{Hash, Hasher};
@@ -35,8 +36,11 @@ const REMOTE: u16 = 23;
 const PATIENCE: Duration = Duration::from_secs(8);
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(30);
 /// How often the song is looked at while the music stays on the phone, and how often one song is asked for.
-const PACE: Duration = Duration::from_secs(1);
+const PACE: Duration = Duration::from_millis(250);
 const ASKS: u32 = 4;
+/// How many covers are kept, for the songs that come back.
+const KEPT: usize = 100;
+const BEHIND: Duration = Duration::from_secs(1);
 const AFTER_A_FAILURE: Duration = Duration::from_secs(4);
 /// What the phone needs to notice a remote control.
 const NOTICED: Duration = Duration::from_millis(300);
@@ -153,9 +157,7 @@ fn details(message: &[u8]) -> Option<(Option<String>, Option<String>)> {
 
 /// The cover of the song with that title, asked for in one short exchange: a remote control that stays makes the phone
 /// move its music here. The phone only numbers the covers for a pictures' line opened after the remote control's.
-fn cover_from_afar(address: &str, title: &str) -> Outcome<Option<Vec<u8>>> {
-    // Looked for first: the exchange has to be over before the phone thinks of its music.
-    let service = find_service(address)?;
+fn cover_from_afar(address: &str, service: u16, title: &str) -> Outcome<Option<Vec<u8>>> {
     let mut remote = dial(address, REMOTE, false)?;
     std::thread::sleep(NOTICED);
     let mut pictures = Pictures::open(address, service)?;
@@ -178,11 +180,12 @@ fn cover_from_afar(address: &str, title: &str) -> Outcome<Option<Vec<u8>>> {
     Err("the phone did not tell what plays".into())
 }
 
-/// The title of what plays, as the notifications tell it.
-fn playing(hub: &Hub) -> Option<String> {
+/// The title and the artist of what plays, as the notifications tell them.
+fn playing(hub: &Hub) -> Option<(String, String)> {
     let players = hub.get("players");
     let first = players.as_array()?.first()?;
-    first["title"].as_str().map(|title| title.trim().to_owned()).filter(|title| !title.is_empty())
+    let title = first["title"].as_str()?.trim();
+    (!title.is_empty()).then(|| (title.to_owned(), first["artist"].as_str().unwrap_or_default().to_owned()))
 }
 
 /// A header of a message: its name, and its content with the size in front.
@@ -267,13 +270,15 @@ impl Pictures {
     }
 }
 
-/// The cover in a file of its own, alone in the folder: another cover has another name, so that the interface sees it.
+/// The cover in a file of its own: another cover has another name, so that the interface sees it. The oldest ones go.
 fn keep(folder: &Path, cover: &[u8]) -> Outcome<PathBuf> {
     let mut hasher = DefaultHasher::new();
     cover.hash(&mut hasher);
     let path = folder.join(format!("{:016x}", hasher.finish()));
     save_image(&path, cover)?;
-    for file in std::fs::read_dir(folder)?.flatten().map(|file| file.path()).filter(|file| *file != path) {
+    let mut files: Vec<_> = std::fs::read_dir(folder)?.flatten().filter_map(|file| Some((file.metadata().ok()?.modified().ok()?, file.path()))).collect();
+    files.sort_by(|a, b| b.cmp(a));
+    for (_, file) in files.into_iter().skip(KEPT).filter(|(_, file)| *file != path) {
         let _ = std::fs::remove_file(file);
     }
     Ok(path)
@@ -284,7 +289,10 @@ pub fn follow(songs: &Receiver<Song>, hub: &Arc<Hub>, folder: &Path) {
     let (mut song, mut shown) = (Song::default(), Song::default());
     let mut pictures: Option<Pictures> = None;
     let mut tried: Option<Instant> = None;
-    let mut asked = (String::new(), 0);
+    let mut asked = (Default::default(), 0);
+    // While the music stays on the phone: the covers that came, by title and artist, and where the service is.
+    let mut known: HashMap<(String, String), PathBuf> = HashMap::new();
+    let (mut last, mut service) = (None, None);
     loop {
         match songs.recv_timeout(if song.away { PACE } else { BETWEEN_ATTEMPTS }) {
             // Only the latest matters.
@@ -300,19 +308,33 @@ pub fn follow(songs: &Receiver<Song>, hub: &Arc<Hub>, folder: &Path) {
         if song.away {
             pictures = None;
             // Nothing plays or the song is the same: the phone is left alone.
-            let Some(title) = playing(hub).filter(|title| !(shown.away && shown.title.as_ref() == Some(title))) else { continue };
-            asked = if asked.0 == title { (title.clone(), asked.1 + 1) } else { (title.clone(), 1) };
+            let Some(playing) = playing(hub).filter(|playing| !shown.away || last.as_ref() != Some(playing)) else { continue };
+            if let Some(path) = known.get(&playing).filter(|path| path.exists()) {
+                hub.set("cover", json!({ "title": playing.0, "image": path }));
+                (shown, last) = (song.clone(), Some(playing));
+                continue;
+            }
+            asked = if asked.0 == playing { (asked.0, asked.1 + 1) } else { (playing.clone(), 1) };
             if asked.1 > ASKS {
                 continue;
             }
-            match cover_from_afar(address, &title).and_then(|cover| cover.map(|cover| keep(folder, &cover)).transpose()) {
+            // The service is looked for before all the rest, and once: the exchange has to be over before the phone
+            // thinks of its music.
+            let cover = service.map_or_else(|| find_service(address), Ok).and_then(|place| {
+                service = Some(place);
+                cover_from_afar(address, place, &playing.0)
+            });
+            match cover.and_then(|cover| cover.map(|cover| keep(folder, &cover)).transpose()) {
                 Ok(Some(path)) => {
-                    hub.set("cover", json!({ "title": title, "image": path }));
-                    shown = Song { title: Some(title), ..song.clone() };
+                    hub.set("cover", json!({ "title": playing.0, "image": path }));
+                    known.insert(playing.clone(), path);
+                    (shown, last) = (song.clone(), Some(playing));
                 }
-                Ok(None) => {}
+                // The player is a little behind the notification.
+                Ok(None) => std::thread::sleep(BEHIND),
                 Err(e) => {
                     eprintln!("my-phone: a cover did not come: {e}");
+                    service = None;
                     std::thread::sleep(AFTER_A_FAILURE);
                 }
             }
@@ -362,6 +384,15 @@ mod tests {
         assert_eq!(QUESTION[12] as usize, QUESTION.len() - 13);
         let untitled = [&start[..], &detail(1, b""), &detail(8, b"")].concat();
         assert_eq!(details(&untitled), Some((None, None)));
+    }
+
+    #[test]
+    fn the_latest_covers_are_kept() {
+        let folder = std::env::temp_dir().join(format!("my-phone-test-{}-artwork", std::process::id()));
+        let last = (0..KEPT + 5).map(|n| keep(&folder, format!("cover {n}").as_bytes()).unwrap()).last().unwrap();
+        assert!(last.exists());
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), KEPT);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
