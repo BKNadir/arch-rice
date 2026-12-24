@@ -38,6 +38,7 @@
   "APP_ARCHIVES": "Archives",
   "APP_FOLDERS": "Dossiers",
   "APP_MAIL": "Courriel",
+  "APP_NOT_INSTALLED": "N'est plus installée",
   "APP_PDF": "Documents PDF",
   "APP_TAGS_FAILED": "Le changement n'a pas pu être enregistré.",
   "APP_TEXT": "Fichiers texte",

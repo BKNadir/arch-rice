@@ -14,12 +14,15 @@ for dir in "${XDG_CONFIG_HOME:-$HOME/.config}/autostart" /etc/xdg/autostart; do
         seen[$name]=1
         get() { sed -n "/^\[Desktop Entry\]/,/^\[/{s/^$1=//p}" "$f" | head -1; }
         [ "$(get Hidden)" = true ] && continue
+        [ "$(get X-GNOME-Autostart-enabled)" = false ] && continue
         only=$(get OnlyShowIn); not=$(get NotShowIn)
         if [ -n "$only" ] && [[ ";$only" != *";Hyprland;"* ]]; then continue; fi
         if [[ ";$not" == *";Hyprland;"* ]]; then continue; fi
         try=$(get TryExec)
         if [ -n "$try" ] && ! command -v "$try" >/dev/null; then continue; fi
-        gio launch "$f" >/dev/null 2>&1 &
+        wait=$(get X-GNOME-Autostart-Delay)     # some ask for a few seconds, to find the bar ready
+        [[ "$wait" =~ ^[0-9]{1,3}$ ]] || wait=0
+        { sleep "$wait"; exec gio launch "$f"; } >/dev/null 2>&1 &
     done
 done
 exit 0

@@ -10,7 +10,7 @@ Column {
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
 
     property var defaults: ({})
-    property var autostart: []     // [{ file, name, enabled }]
+    property var startup: ({ entries: [], apps: [] })      // see qs-defaults startup
 
     readonly property var categories: [
         { id: "web", icon: "󰖟", label: "APP_WEB" },
@@ -26,15 +26,12 @@ Column {
 
     function refresh(): void {
         defs.run([bin + "qs-defaults", "list"]);
-        auto.run(["sh", "-c", "for f in \"$HOME\"/.config/autostart/*.desktop; do [ -f \"$f\" ] || continue; "
-            + "n=$(sed -n 's/^Name=//p' \"$f\" | head -1); h=$(sed -n 's/^Hidden=//p' \"$f\" | head -1); echo \"$f|$n|$h\"; done"]);
+        auto.run([bin + "qs-defaults", "startup"]);
     }
     Cmd { id: defs; onDone: out => { try { root.defaults = JSON.parse(out); } catch (e) {} } }
     Cmd {
         id: auto
-        onDone: out => root.autostart = out.split("\n").filter(l => l).map(l => {
-            const p = l.split("|"); return { file: p[0], name: p[1] || p[0].split("/").pop(), enabled: p[2] !== "true" };
-        })
+        onDone: out => { try { root.startup = JSON.parse(out); } catch (e) {} }
     }
     Cmd { id: act; onDone: root.refresh() }
     Component.onCompleted: refresh()
@@ -69,26 +66,24 @@ Column {
         title: I18n.t("AT_STARTUP")
         hint: I18n.t("AUTOSTART_HINT")
         Repeater {
-            model: root.autostart
+            model: root.startup.entries
             CcRow {
                 required property var modelData
                 icon: "󰐊"
                 label: modelData.name
-                hint: modelData.file.split("/").pop()
+                hint: modelData.installed ? modelData.command : I18n.t("APP_NOT_INSTALLED")
                 Row {
                     spacing: 8
                     Toggle {
                         anchors.verticalCenter: parent.verticalCenter
                         checked: modelData.enabled
-                        onToggled: act.run(["sh", "-c", modelData.enabled
-                            ? "grep -q '^Hidden=' \"$1\" && sed -i 's/^Hidden=.*/Hidden=true/' \"$1\" || sed -i '/^\\[Desktop Entry\\]/a Hidden=true' \"$1\""
-                            : "sed -i '/^Hidden=/d' \"$1\"", "sh", modelData.file])
+                        onToggled: act.run([root.bin + "qs-defaults", "startup", modelData.enabled ? "off" : "on", modelData.file])
                     }
                     CcButton {
                         icon: "󰩹"
                         text: ""
                         onClicked: ShellState.askConfirm(I18n.t("AUTOSTART_REMOVE_ASK"), modelData.name, I18n.t("REMOVE"),
-                                                         () => act.run(["rm", "-f", modelData.file]))
+                                                         () => act.run([root.bin + "qs-defaults", "startup", "remove", modelData.file]))
                     }
                 }
             }
@@ -98,7 +93,8 @@ Column {
             label: I18n.t("ADD_APP")
             clickable: true
             separator: false
-            onClicked: apps.run([root.bin + "qs-defaults", "apps"])
+            onClicked: ShellState.askPick(I18n.t("LAUNCH_AT_STARTUP"), root.startup.apps.map(a => ({ value: a.id, label: a.name, hint: a.comment })), "",
+                id => act.run([root.bin + "qs-defaults", "startup", "add", id]))
         }
     }
     Text {
@@ -111,14 +107,4 @@ Column {
         font.letterSpacing: 0.3
     }
     CcAppTags { width: root.w }
-    Cmd {
-        id: apps
-        onDone: out => {
-            let list = [];
-            try { list = JSON.parse(out); } catch (e) {}
-            ShellState.askPick(I18n.t("LAUNCH_AT_STARTUP"), list.map(a => ({ value: a.id, label: a.name, hint: a.comment })), "",
-                id => act.run(["sh", "-c", "mkdir -p \"$HOME/.config/autostart\"; for d in \"$HOME/.local/share/applications\" /usr/share/applications /var/lib/flatpak/exports/share/applications; do "
-                    + "[ -f \"$d/$1\" ] && cp \"$d/$1\" \"$HOME/.config/autostart/$1\" && break; done", "sh", id]));
-        }
-    }
 }

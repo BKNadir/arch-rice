@@ -57,7 +57,7 @@ local screensOk, screensError = pcall(qs_screens)
 if not screensOk then io.stderr:write("screens: " .. tostring(screensError) .. "\n") end
 
 -- Le mode tablette (ASUS ZenBook Flip : écran interne, tactile, rotation, capot) est dans
--- ~/.config/hypr/custom/tablet-asus.lua.
+-- ~/.config/hypr/custom/zenbook_flip_ux363ea.lua.
 
 -- ---------------------------------------------------------------------
 --  Environnement

@@ -3,11 +3,15 @@
 
   qs-defaults list              JSON: categories with current default and candidate apps
   qs-defaults set <cat> <id>    make <id>.desktop the default for every MIME type of <cat>
-  qs-defaults apps              JSON: every visible application (for the autostart picker)
+  qs-defaults startup           JSON: { entries: launched at login, apps: installed ones not there yet }
+  qs-defaults startup add <id> | on <file> | off <file> | remove <file>
 """
 import configparser
 import json
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 
@@ -58,6 +62,7 @@ def load_apps():
                 name = e.get(f"Name[{lang}]") or e.get(f"Name[{lang.split('_')[0]}]") or e.get("Name", desktop_id)
                 apps[desktop_id] = {
                     "id": desktop_id,
+                    "path": os.path.join(root, f),
                     "name": name,
                     "icon": e.get("Icon", ""),
                     "mimes": [m for m in e.get("MimeType", "").split(";") if m],
@@ -72,6 +77,59 @@ def current_default(mime):
                               text=True, timeout=5).stdout.strip()
     except Exception:
         return ""
+
+
+STARTUP = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "autostart")
+
+
+def startup(args, apps):
+    """The entries of ~/.config/autostart, launched by qs-autostart."""
+    if len(args) == 2 and args[0] == "add" and args[1] in apps:
+        os.makedirs(STARTUP, exist_ok=True)
+        shutil.copyfile(apps[args[1]]["path"], os.path.join(STARTUP, args[1]))
+        return
+    if len(args) == 2 and args[0] in ("on", "off", "remove"):
+        path = os.path.join(STARTUP, args[1])
+        if os.path.basename(args[1]) != args[1] or not args[1].endswith(".desktop") or not os.path.isfile(path):
+            sys.exit(1)
+        if args[0] == "remove":
+            os.remove(path)
+            return
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        text = re.sub(r"(?m)^[ \t]*(Hidden|X-GNOME-Autostart-enabled)[ \t]*=.*\n?", "", text)
+        if args[0] == "off":
+            text = re.sub(r"(?m)^(\[Desktop Entry\][ \t]*)$", r"\1\nHidden=true", text, count=1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return
+    if args:
+        sys.exit(2)
+    entries = []
+    for file in sorted(os.listdir(STARTUP)) if os.path.isdir(STARTUP) else []:
+        if not file.endswith(".desktop"):
+            continue
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(os.path.join(STARTUP, file), encoding="utf-8")
+            e = cp["Desktop Entry"]
+        except Exception:
+            continue
+        try:
+            words = [w for w in shlex.split(e.get("Exec", "")) if w != "env" and not re.match(r"\w+=", w)]
+        except ValueError:
+            words = []
+        known = apps.get(file)
+        entries.append({
+            "file": file, "name": known["name"] if known else e.get("Name", file),
+            "icon": e.get("Icon", ""), "command": " ".join(w for w in words if not re.fullmatch(r"%\w", w)),
+            "enabled": e.get("Hidden") != "true" and e.get("X-GNOME-Autostart-enabled") != "false",
+            "installed": bool(words) and shutil.which(words[0]) is not None})
+    there = {x["file"] for x in entries}
+    print(json.dumps({
+        "entries": sorted(entries, key=lambda x: x["name"].lower()),
+        "apps": sorted(({"id": a["id"], "name": a["name"], "comment": a["comment"]} for a in apps.values() if a["id"] not in there),
+                       key=lambda a: a["name"].lower())}))
 
 
 def main():
@@ -95,9 +153,8 @@ def main():
         subprocess.run(["xdg-mime", "default", app] + mimes, check=False)
         if cat == "web":
             subprocess.run(["xdg-settings", "set", "default-web-browser", app], check=False)
-    elif cmd == "apps":
-        print(json.dumps(sorted(({"id": a["id"], "name": a["name"], "comment": a["comment"]} for a in apps.values()),
-                                key=lambda a: a["name"].lower())))
+    elif cmd == "startup":
+        startup(sys.argv[2:], apps)
     else:
         print(__doc__)
         sys.exit(2)

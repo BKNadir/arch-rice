@@ -38,6 +38,7 @@
   "APP_ARCHIVES": "Arkistot",
   "APP_FOLDERS": "Kansiot",
   "APP_MAIL": "Sähköposti",
+  "APP_NOT_INSTALLED": "Ei enää asennettuna",
   "APP_PDF": "PDF-asiakirjat",
   "APP_TAGS_FAILED": "Muutosta ei voitu tallentaa.",
   "APP_TEXT": "Tekstitiedostot",
