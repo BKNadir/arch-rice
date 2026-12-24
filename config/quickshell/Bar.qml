@@ -39,6 +39,9 @@ PanelWindow {
     // Read on the window itself: a maximized one leaves the bar visible.
     readonly property bool covered: Hyprland.monitorFor(bar.screen)?.activeWorkspace?.toplevels.values.some(t => t.wayland?.fullscreen ?? false) ?? false
     Region { id: noMask }
+    // Hyprland hides the bar when an app goes full screen, but not one that comes later: the interface started
+    // again, or a screen plugged in, while the app was already there
+    Binding { target: bar.contentItem; property: "opacity"; value: bar.covered ? 0 : 1 }
 
     // Seuls les îlots captent la souris ; les espaces entre eux laissent passer les clics.
     mask: covered ? noMask : islandsMask
