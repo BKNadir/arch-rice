@@ -5,7 +5,7 @@ that OBS or Discord can use as a microphone.
   qs-channels apply    start the channels of the settings, stop the others
   qs-channels route    link the apps that are playing to their channels, and the channels to their
                        devices; prints what is playing, as JSON. Followed by { auto: { kind: channel },
-                       apps: [{ match, kind }], mic: channel }, apps that were put nowhere by hand go by their kind
+                       apps: [{ match, kind }], mic: channel, speakers: output }, apps that were put nowhere by hand go by their kind
   qs-channels media    which players and streams belong to media apps, as JSON; followed by the same
                        { apps }. Changes nothing, and works with the channels switched off
 
@@ -229,6 +229,14 @@ class Graph:
         default = next((m["value"] for o in dump if o.get("props", {}).get("metadata.name") == "default"
                         for m in o.get("metadata", []) if m["key"] == "default.audio.source"), None)
         self.source = default.get("name") if isinstance(default, dict) else None
+        # A screen's output stays listed without its screen: only its port tells
+        ports = {}
+        for o in dump:
+            for r in ((o.get("info") or {}).get("params") or {}).get("EnumRoute", []) if o.get("type", "").endswith(":Device") else []:
+                for d in r.get("devices", []):
+                    ports.setdefault((o["id"], d), []).append(r.get("available"))
+        mine = {i: ports.get((p.get("device.id"), p.get("card.profile.device")), []) for i, p in self.nodes.items()}
+        self.unplugged = {i for i, l in mine.items() if l and all(a == "no" for a in l)}
         # An app that speaks to PipeWire itself says who it is on its client only
         clients = {o["id"]: (o.get("info") or {}).get("props", {}) for o in dump if o.get("type", "").endswith(":Client")}
         for p in self.nodes.values():
@@ -238,7 +246,7 @@ class Graph:
         self.named = {p.get("node.name"): i for i, p in self.nodes.items()}
 
     def microphones(self):
-        return {i for i, p in self.nodes.items() if (p.get("media.class") or "").startswith("Audio/Source") and not p.get("node.name", "").startswith(NODE)}
+        return {i for i, p in self.nodes.items() if (p.get("media.class") or "").startswith("Audio/Source") and not p.get("node.name", "").startswith(NODE)} - self.unplugged
 
     def usual_microphone(self):
         """The PC's one; never our mix, which would hear itself."""
@@ -305,13 +313,15 @@ def route(auto):
         chosen = {ch["id"]: {g.named[n] for n in ch.get("inputs", []) if g.named.get(n) in microphones} for ch in c["channels"]}
         if auto.get("mic") in chosen and not any(chosen.values()) and g.recorded(NODE + "mix.source"):
             chosen[auto["mic"]] = {g.usual_microphone()} - {None}
+        speakers = [i for i in [g.named.get(auto.get("speakers"))] if i in sinks - g.unplugged]
         for ch in c["channels"]:
             listen, capture = g.named.get(f"{NODE}{ch['id']}.listen"), g.named.get(f"{NODE}{ch['id']}.capture")
-            if listen is not None:      # a device unplugged is left out; none left: the usual output
-                g.send(listen, [g.named[n] for n in ch.get("outputs", []) if g.named.get(n) in sinks], every)
+            if listen is not None:      # a device unplugged is left out; none left: the speakers. None chosen: the usual output
+                there = [g.named[n] for n in ch.get("outputs", []) if g.named.get(n) in sinks - g.unplugged]
+                g.send(listen, there or (speakers if ch.get("outputs") else []), every)
             if capture is not None:
                 wanted_in = chosen[ch["id"]]
-                for i in microphones:
+                for i in microphones | {a for _, a, _, b, _, tag in g.links if tag and b == capture}:
                     others = [b for _, a, _, b, _, tag in g.links if a == i and tag and b != capture]
                     g.link(i, set(others) | ({capture} if i in wanted_in else set()))
                     g.links = [x for x in g.links if not (x[1] == i and x[3] == capture and x[5])] if i not in wanted_in else g.links

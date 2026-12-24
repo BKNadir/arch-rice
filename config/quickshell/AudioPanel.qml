@@ -11,43 +11,13 @@ Column {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var nodes: Pipewire.nodes.values.filter(n => n.audio !== null && !Channels.own(n))
-    // Sorties dont le port est « not available » (ex. HDMI sans écran branché) : masquées.
-    property var unavailable: []
-    readonly property var sinks: nodes.filter(n => n.isSink && !n.isStream && !unavailable.includes(n.name))
+    readonly property var sinks: nodes.filter(n => n.isSink && !n.isStream && !Outputs.unavailable.includes(n.name))
     readonly property var sources: nodes.filter(n => !n.isSink && !n.isStream && !(n.name ?? "").includes(".monitor"))
     readonly property var streams: nodes.filter(n => n.isSink && n.isStream)
 
     spacing: 8
 
     PwObjectTracker { objects: root.nodes }
-
-    Process {
-        id: listSinks
-        running: true
-        command: ["pactl", "-f", "json", "list", "sinks"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.unavailable = JSON.parse(text)
-                        .filter(s => (s.ports ?? []).some(p => p.name === s.active_port && p.availability === "not available"))
-                        .map(s => s.name);
-                } catch (e) {}
-            }
-        }
-    }
-
-    // Rafraîchit la liste quand une carte son / sortie change (branchement HDMI, casque…)
-    Process {
-        running: true
-        command: ["pactl", "subscribe"]
-        stdout: SplitParser {
-            onRead: line => {
-                if ((line.includes("'change'") || line.includes("'new'") || line.includes("'remove'"))
-                        && (line.includes("card") || line.includes("sink #")))
-                    listSinks.running = true;
-            }
-        }
-    }
 
     function nodeName(n): string {
         const p = n.properties ?? {};
@@ -128,7 +98,7 @@ Column {
             title: root.nodeName(modelData)
             active: modelData === root.sink
             trailing: modelData === root.sink ? "󰄬" : ""
-            onClicked: Pipewire.preferredDefaultAudioSink = modelData
+            onClicked: Outputs.choose(modelData)
         }
     }
 

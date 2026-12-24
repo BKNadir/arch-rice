@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the sound of the plugged-in screens back on (ScreenSound.qml).
+"""Turns the sound of the plugged-in screens back on (PluggedScreen.qml).
 
   qs-screen-sound        prints what it turned on, nothing when all was right
 

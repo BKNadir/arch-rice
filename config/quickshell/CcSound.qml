@@ -15,45 +15,13 @@ Column {
     // Audio devices for the visualizers (enabled only on this page)
     readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio !== null && !n.isStream && !Channels.own(n))
     // Outputs whose active port is not available (unplugged HDMI/DisplayPort) are hidden
-    property var unavailable: []
-    readonly property var sinks: audioNodes.filter(n => n.isSink && !root.unavailable.includes(n.name))
+    readonly property var sinks: audioNodes.filter(n => n.isSink && !Outputs.unavailable.includes(n.name))
     readonly property var sources: audioNodes.filter(n => !n.isSink && !(n.name ?? "").includes(".monitor"))
     property bool pageActive: false
-    Component.onCompleted: {
-        pageActive = true;
-        listSinks.running = true;
-    }
+    Component.onCompleted: pageActive = true
     Component.onDestruction: pageActive = false
 
     PwObjectTracker { objects: root.audioNodes }
-
-    Process {
-        id: listSinks
-        command: ["pactl", "-f", "json", "list", "sinks"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.unavailable = JSON.parse(text)
-                        .filter(s => (s.ports ?? []).some(p => p.name === s.active_port && p.availability === "not available"))
-                        .map(s => s.name);
-                } catch (e) {}
-            }
-        }
-    }
-
-    // Refresh when a sound card / output changes (HDMI plugged, headset…)
-    Process {
-        id: sinksWatch
-        running: root.pageActive
-        command: ["pactl", "subscribe"]
-        stdout: SplitParser {
-            onRead: line => {
-                if ((line.includes("'change'") || line.includes("'new'") || line.includes("'remove'"))
-                        && (line.includes("card") || line.includes("sink #")))
-                    listSinks.running = true;
-            }
-        }
-    }
 
     function nodeName(n): string {
         const p = n.properties ?? {};

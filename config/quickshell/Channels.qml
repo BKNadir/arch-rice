@@ -67,8 +67,10 @@ Singleton {
     }
     readonly property bool mixRecorded: Pipewire.linkGroups.values.some(l => l.source?.name === "simple-arch.mix.source")
     onUsualMicChanged: if (on) route.restart()
+    readonly property string unplugged: Outputs.unavailable.join()
+    onUnpluggedChanged: if (on) route.restart()
     onMixRecordedChanged: if (on) route.restart()
-    readonly property string auto: JSON.stringify({ mic: micChannel, auto: autoChannels, apps: installed.map(a => ({ match: a.match, kind: a.kind })) })
+    readonly property string auto: JSON.stringify({ mic: micChannel, speakers: Outputs.speakers, auto: autoChannels, apps: installed.map(a => ({ match: a.match, kind: a.kind })) })
     // Where an app goes: by hand first, or by its kind
     function placeOf(app: string, kind: string): var { return apps[app]?.channels ?? [autoChannels[kind || "system"]].filter(c => c); }
 
