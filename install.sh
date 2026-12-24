@@ -386,6 +386,15 @@ install_system() {
     # Its cache, kept between two starts (greetd's package creates the `greeter` user)
     sudo install -d -m700 -o greeter -g greeter /var/cache/simple-arch-greeter
 
+    # The desktop and the login screen take the keyboard of the console. systemd knows the matching layout.
+    local keymap; keymap="$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null | tr -d "\"'" | tail -1 || true)"
+    if [ -n "$keymap" ] && ! grep -q '^XKBLAYOUT=.' /etc/vconsole.conf; then
+        info "Keyboard: $keymap, as in the console"
+        sudo localectl set-keymap "$keymap" || true
+        grep -q '^XKBLAYOUT=.' /etc/vconsole.conf ||
+            warn "No layout known for the keyboard '$keymap': US keyboard at the login screen. To choose yours first: sudo localectl set-x11-keymap <layout>"
+    fi
+
     info "Plymouth boot screen (animated Arch logo)"
     sudo rm -rf /usr/share/plymouth/themes/arch-animated
     sudo install -d -m755 /usr/share/plymouth/themes/arch-animated

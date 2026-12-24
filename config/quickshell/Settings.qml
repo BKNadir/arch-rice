@@ -63,6 +63,17 @@ Singleton {
     onAllBlackChanged: if (Displays.live.length > 0 && hyprFile.text().indexOf("oled = " + allBlack) < 0) hyprExport.restart()
 
     FileView {
+        id: vconsole
+        path: "/etc/vconsole.conf"
+        blockLoading: true
+        printErrors: false
+    }
+    // Keyboard chosen when the system was installed: "LAYOUT" or "VARIANT"
+    function systemKeyboard(what: string): string {
+        return (vconsole.text() ?? "").match(new RegExp("^XKB" + what + "=[\"']?([\\w,-]*)", "m"))?.[1] ?? "";
+    }
+
+    FileView {
         id: file
         path: Quickshell.shellPath("settings.json")
         watchChanges: true
@@ -130,8 +141,8 @@ Singleton {
             property bool lockOnSuspend: true
 
             // Clavier
-            property string kbLayout: "be"
-            property string kbVariant: ""
+            property string kbLayout: root.systemKeyboard("LAYOUT") || "us"     // until chosen: the system's
+            property string kbVariant: root.systemKeyboard("VARIANT")
             property int repeatRate: 25            // répétitions par seconde
             property int repeatDelay: 600          // ms avant répétition
             property bool numlock: true

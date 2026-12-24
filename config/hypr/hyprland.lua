@@ -23,10 +23,18 @@ end
 -- ---------------------------------------------------------------------
 --  Réglages du DE (générés par Quickshell : Réglages / Centre de contrôle)
 -- ---------------------------------------------------------------------
+-- Keyboard chosen when the system was installed, until another one is chosen in the settings
+local function system_keyboard(what)
+    local f = io.open("/etc/vconsole.conf")
+    local text = f and f:read("*a") or ""
+    if f then f:close() end
+    return ("\n" .. text):match("\nXKB" .. what .. "=[\"']?([%w_,-]*)") or ""
+end
+local system_layout = system_keyboard("LAYOUT")
 local ui = {
     accent = "8ab4ff", accent2 = "c4a7ff", glass = true, wobble = false,
     gaps = 8, rounding = 14, animations = "liquide", oled = false, dim_inactive = false,
-    kb_layout = "be", kb_variant = "", repeat_rate = 25, repeat_delay = 600, numlock = true,
+    kb_layout = system_layout ~= "" and system_layout or "us", kb_variant = system_keyboard("VARIANT"), repeat_rate = 25, repeat_delay = 600, numlock = true,
     tap = true, natural_scroll = false, dwt = true, touchpad_speed = 0,
     mouse_speed = 0, mouse_accel = "adaptive", mouse_natural = false,
     display_mode = "", display_scale = 0,     -- fitted to the screen

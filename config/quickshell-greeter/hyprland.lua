@@ -40,8 +40,16 @@ end
 
 local csize = read_num(state .. "/cursor-size", read_theme_num("cursorSize", 24))
 local ctheme = read_theme("cursorTheme", "Bibata-Modern-Ice")
-local kblayout = read_theme("kbLayout", "be")
-local kbvariant = read_theme("kbVariant", "")
+-- Keyboard: the one chosen in the DE, else the one chosen when the system was installed
+local function system_keyboard(what)
+    local f = io.open("/etc/vconsole.conf")
+    local text = f and f:read("*a") or ""
+    if f then f:close() end
+    return ("\n" .. text):match("\nXKB" .. what .. "=[\"']?([%w_,-]*)") or ""
+end
+local kblayout = read_theme("kbLayout", system_keyboard("LAYOUT"))
+local kbvariant = read_theme("kbVariant", system_keyboard("VARIANT"))
+if kblayout == "" then kblayout = "us" end
 
 -- Display: the screens as arranged in the DE (synced by simple-arch-greeter-sync), else fitted to each screen
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
