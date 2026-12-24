@@ -329,6 +329,7 @@ install_packages() {
     local pkgs=() p local_v repo_v
     while read -r p; do
         [ -z "$p" ] && continue
+        case "$p" in greetd|greetd-tuigreet|xorg-xinit) [ -n "$WANT_GREETER" ] || continue ;; esac     # only for the login screen
         if itself "$p"; then
             local_v="$(pacman -Q "$p" | awk '{print $2}')"
             repo_v="$(pacman -Si "$p" 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')"
@@ -362,15 +363,54 @@ install_packages() {
     install_apps
 }
 
-install_system() {
+# ---- Login screen: ours, or the one this computer already has
+REPLACED="$HOME/.config/simple-arch/replaced-login-screen"
+WANT_GREETER=1
+login_screen() { basename "$(readlink /etc/systemd/system/display-manager.service || true)"; }     # empty: none
+our_greeter() { grep -qs '/usr/local/bin/simple-arch-greeter' /etc/greetd/config.toml; }
+
+choose_greeter() {
+    local dm a hint="Y/n"; dm="$(login_screen)"
+    if [ "$dm" = greetd.service ] && our_greeter; then dm=""
+    elif [ "$(readlink -f "$HOME/.config/quickshell")" = "$DOT/config/quickshell" ]; then
+        WANT_GREETER="" hint="y/N"          # refused the last time
+    fi
+    if [ -t 0 ]; then
+        info "Login screen"
+        if [ -n "$dm" ]; then echo "   No: ${dm%.service} stays, choose Hyprland there."
+        elif [ -s "$REPLACED" ]; then echo "   No: $(sed 's/\.service$//' "$REPLACED") comes back."
+        else echo "   No: you log in on the text console, then type start-hyprland."; fi
+        read -rp "Install the login screen of simple-arch? It matches the desktop and also opens the other desktops. [$hint] " a || a=""
+        case "$a" in [yY]*) WANT_GREETER=1 ;; [nN]*) WANT_GREETER="" ;; esac
+    fi
+}
+
+# Not wanted: another login screen is left alone, ours gives its place back
+without_greeter() {
+    local dm; dm="$(login_screen)"
+    if [ "$dm" = greetd.service ] && our_greeter; then
+        sudo systemctl disable greetd
+        dm="$(cat "$REPLACED" 2>/dev/null || true)"
+        if [ -f /etc/greetd/config.toml.before-simple-arch ]; then
+            sudo mv /etc/greetd/config.toml.before-simple-arch /etc/greetd/config.toml
+            dm=greetd.service
+        fi
+        if [ -n "$dm" ]; then sudo systemctl enable "$dm" || { warn "$dm could not be put back"; dm=""; }; fi
+        rm -f "$REPLACED"
+    fi
+    if [ -n "$dm" ]; then info "Login screen: ${dm%.service} is kept, choose Hyprland there"
+    else warn "No login screen: log in on the text console, then type start-hyprland"; fi
+}
+
+install_greeter() {
     info "Login screen (greetd and the Quickshell greeter)"
+    if [ -f /etc/greetd/config.toml ] && ! our_greeter && ! grep -qs 'agreety' /etc/greetd/config.toml; then
+        sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.before-simple-arch
+        warn "saved: /etc/greetd/config.toml -> /etc/greetd/config.toml.before-simple-arch"
+    fi
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
     # Unlock the GNOME keyring (login keyring) with the login password at session start
     sudo install -Dm644 "$DOT/system/etc/pam.d/greetd" /etc/pam.d/greetd
-    # Scheduled user rename (applied before greetd on next boot, from the settings)
-    sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-rename-user" /usr/local/bin/simple-arch-rename-user
-    sudo install -Dm644 "$DOT/system/etc/systemd/system/simple-arch-rename-user.service" /etc/systemd/system/simple-arch-rename-user.service
-    sudo systemctl daemon-reload
     sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-greeter" /usr/local/bin/simple-arch-greeter
     sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-greeter-session" /usr/local/bin/simple-arch-greeter-session
     sudo install -Dm755 "$DOT/system/usr/local/lib/simple-arch/fast-start/lspci" /usr/local/lib/simple-arch/fast-start/lspci
@@ -386,6 +426,27 @@ install_system() {
     sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/simple-arch-greeter/i18n
     # Its cache, kept between two starts (greetd's package creates the `greeter` user)
     sudo install -d -m700 -o greeter -g greeter /var/cache/simple-arch-greeter
+
+    # Only one login screen can start: the one already there (SDDM, Plasma's, GDM, ly…) leaves its place, still installed
+    local dm; dm="$(login_screen)"
+    if [ -n "$dm" ] && [ "$dm" != greetd.service ]; then
+        info "Login screen: $dm is replaced by greetd (to go back: run install.sh again and answer no)"
+        mkdir -p "$(dirname "$REPLACED")"
+        printf '%s\n' "$dm" > "$REPLACED"
+        sudo systemctl disable "$dm" || true
+    fi
+    sudo systemctl enable greetd
+
+    info "Theme, wallpaper and translations of the login screen"
+    "$DOT/bin/simple-arch-greeter-sync" || true
+    printf '%s\n' "$USER" > /var/lib/simple-arch-greeter/last-user 2>/dev/null || true
+}
+
+install_system() {
+    # Scheduled user rename (applied before the login screen on next boot, from the settings)
+    sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-rename-user" /usr/local/bin/simple-arch-rename-user
+    sudo install -Dm644 "$DOT/system/etc/systemd/system/simple-arch-rename-user.service" /etc/systemd/system/simple-arch-rename-user.service
+    sudo systemctl daemon-reload
 
     # The desktop and the login screen take the keyboard of the console. systemd knows the matching layout.
     local keymap; keymap="$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null | tr -d "\"'" | tail -1 || true)"
@@ -434,23 +495,13 @@ install_system() {
         compgen -G "/sys/class/power_supply/BAT*" >/dev/null && class=0x00010c   # laptop
         sudo sed -i -E "s/^#?Class *=.*/Class = $class/" /etc/bluetooth/main.conf
     fi
-    # Only one login screen can start: the one already there (SDDM, Plasma's, GDM, ly…) leaves its place, still installed
-    local dm service
-    dm="$(basename "$(readlink /etc/systemd/system/display-manager.service || true)")"
-    if [ -n "$dm" ] && [ "$dm" != greetd.service ]; then
-        info "Login screen: $dm is replaced by greetd (to go back: sudo systemctl disable greetd && sudo systemctl enable $dm)"
-        sudo systemctl disable "$dm" || true
-    fi
-    sudo systemctl enable greetd
+    if [ -n "$WANT_GREETER" ]; then install_greeter; else without_greeter; fi
+    local service
     for service in bluetooth NetworkManager power-profiles-daemon paccache.timer; do
         sudo systemctl enable "$service" || warn "$service could not be enabled"
     done
 
     install_vpn
-
-    info "Theme, wallpaper and translations of the login screen"
-    "$DOT/bin/simple-arch-greeter-sync" || true
-    printf '%s\n' "$USER" > /var/lib/simple-arch-greeter/last-user 2>/dev/null || true
 }
 
 install_my_phone() {
@@ -489,8 +540,10 @@ install_user() {
             "$wall/simple-arch.png"
     fi
 
-    info "Sharing the theme with the login screen"
-    "$DOT/bin/simple-arch-greeter-sync" || true
+    if [ -n "$WANT_GREETER" ]; then
+        info "Sharing the theme with the login screen"
+        "$DOT/bin/simple-arch-greeter-sync" || true
+    fi
 }
 
 if [ "${1:-}" = "--links" ]; then
@@ -507,12 +560,15 @@ elif [ "${1:-}" = "--apps" ]; then
         install_vpn
     fi
 else
+    choose_greeter
     install_packages
     install_links
     install_system
     install_user
     install_my_phone || warn "My Phone could not be installed"
-    info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
+    if [ -n "$WANT_GREETER" ]; then info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
+    elif [ -n "$(login_screen)" ]; then info "Done. Restart, then choose Hyprland on your login screen."
+    else info "Done. Restart, log in on the text console, then type start-hyprland."; fi
     info "Updates: an icon appears in the bar when there are some (pacman$(! has_aur || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak')$(! command -v snap >/dev/null || printf ', Snap'))."
     info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

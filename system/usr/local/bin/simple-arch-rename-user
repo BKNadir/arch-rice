@@ -7,7 +7,7 @@
 #        simple-arch-rename-user apply                 run by simple-arch-rename-user.service at boot
 #
 # The rename cannot run while the account is logged in, so it is scheduled and applied
-# by a oneshot service ordered before greetd (see simple-arch-rename-user.service).
+# by a oneshot service ordered before any login (see simple-arch-rename-user.service).
 set -euo pipefail
 
 PENDING=/var/lib/simple-arch-rename-user
