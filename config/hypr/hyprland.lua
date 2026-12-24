@@ -64,6 +64,42 @@ end
 local screensOk, screensError = pcall(qs_screens)
 if not screensOk then io.stderr:write("screens: " .. tostring(screensError) .. "\n") end
 
+-- The pointer hides when it rests, also over the dark veil of the awake mode, but never in a game: there it may be
+-- the sight, or moved by a controller. A game is said so by itself, by Steam, by Wine or by its menu category.
+local gameNames
+local function game_names()
+    if gameNames then return gameNames end
+    gameNames = {}
+    local dirs = "/usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications "
+        .. "\"$HOME/.local/share/applications\" \"$HOME/.local/share/flatpak/exports/share/applications\""
+    local list = io.popen("grep -rlE '^Categories=(.*;)?Game(;|$)' " .. dirs .. " 2>/dev/null")
+    for path in (list and list:read("*a") or ""):gmatch("[^\n]+") do
+        local f = io.open(path)
+        local text = "\n" .. (f and f:read("*a") or "")
+        if f then f:close() end
+        gameNames[(path:match("([^/]+)%.desktop$") or ""):lower()] = true
+        gameNames[(text:match("\nStartupWMClass=([^\n]+)") or ""):lower()] = true
+    end
+    if list then list:close() end
+    gameNames[""] = nil
+    return gameNames
+end
+local function is_game(w)
+    if not w then return false end
+    local class = tostring(w.class or ""):lower()
+    if w.content_type == "game" or class:find("^steam_app") or class:find("%.exe$") or class == "gamescope" then return true end
+    if game_names()[class] then return true end
+    local f = io.open("/proc/" .. tostring(w.pid or 0) .. "/environ")
+    local env = f and f:read("*a") or ""
+    if f then f:close() end
+    return ("\0" .. env):find("\0SteamAppId=[1-9]") ~= nil
+end
+function qs_pointer_rest(w)
+    hl.config({ cursor = { inactive_timeout = is_game(w or hl.get_active_window()) and 0 or 10 } })
+end
+hl.on("window.active", function(w) qs_pointer_rest(w) end)
+hl.on("config.reloaded", function() qs_pointer_rest() end)
+
 -- A screen plugged in shows a desktop that is already open rather than a new empty one: the one it had the last time,
 -- whatever its socket, else the first that no screen shows. With none left to show, the new one stays.
 local lastScreen = {}      -- desktop -> the screen it was last looked at on
@@ -229,6 +265,7 @@ hl.config({
     cursor = {
         no_hardware_cursors = false,
         hide_on_touch = true,          -- le curseur se cache quand on touche l'écran
+        inactive_timeout = 10,         -- seconds without moving; see qs_pointer_rest for the games
     },
 
     input = {
