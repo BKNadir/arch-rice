@@ -139,9 +139,8 @@ Row {
                 ShellState.togglePanel("audio");
         }
         onWheel: wheel => {
-            if (!sink?.audio) return;
-            const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
-            sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + step));
+            if (!sink?.audio || wheel.angleDelta.y === 0) return;      // zero: the fingers left the touchpad
+            sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + wheel.angleDelta.y / 120 * 0.05));
         }
     }
 

@@ -60,9 +60,25 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPressed: m => root.moved(root.quantize(root.clamp(m.x / width)))
         onPositionChanged: m => { if (pressed) root.moved(root.quantize(root.clamp(m.x / width))); }
+        // A touchpad sends many small moves, then one of zero when the fingers leave: a notch is 120
+        property real aim: 0
+        property real turned: 0
         onWheel: w => {
-            const d = root.step > 0 ? root.step : 0.05;
-            root.moved(root.quantize(root.clamp(root.shown + (w.angleDelta.y > 0 ? d : -d))));
+            if (w.angleDelta.y === 0) return;
+            if (!wheeling.running) { aim = root.clamp(root.value); turned = 0; }
+            wheeling.restart();
+            const notches = w.angleDelta.y / 120;
+            if (root.step > 0) {
+                turned += notches;
+                const whole = Math.trunc(turned);
+                if (whole === 0) return;
+                turned -= whole;
+                aim = root.quantize(root.clamp(aim + whole * root.step));
+            } else {
+                aim = root.clamp(aim + notches * 0.05);
+            }
+            root.moved(aim);
         }
+        Timer { id: wheeling; interval: 400 }
     }
 }

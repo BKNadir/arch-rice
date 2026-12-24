@@ -296,9 +296,16 @@ PanelWindow {
                 else ShellState.togglePanel("media");
             }
             onWheel: wheel => {
-                if (!bar.showMedia) return;
-                if (wheel.angleDelta.y < 0) Media.next(); else Media.previous();
+                if (wheel.angleDelta.y === 0) { turned = 0; return; }      // the fingers left the touchpad
+                if (!bar.showMedia || skipped.running) return;
+                turned += wheel.angleDelta.y;
+                if (Math.abs(turned) < 120) return;
+                if (turned < 0) Media.next(); else Media.previous();
+                turned = 0;
+                skipped.restart();      // one song per move
             }
+            property real turned: 0
+            Timer { id: skipped; interval: 400 }
         }
 
         Row {

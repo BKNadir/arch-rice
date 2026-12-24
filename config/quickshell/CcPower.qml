@@ -235,7 +235,13 @@ Column {
                 cursorShape: Qt.PointingHandCursor
                 onPressed: m => chargeSlider.setFromX(m.x)
                 onPositionChanged: m => { if (pressed) chargeSlider.setFromX(m.x); }
-                onWheel: w => chargeSlider.stepBy(w.angleDelta.y > 0 ? 10 : -10)
+                property real turned: 0
+                onWheel: w => {
+                    if (w.angleDelta.y === 0) { turned = 0; return; }      // the fingers left the touchpad
+                    turned += w.angleDelta.y / 120;
+                    const whole = Math.trunc(turned);
+                    if (whole !== 0) { turned -= whole; chargeSlider.stepBy(10 * whole); }
+                }
             }
         }
     }
