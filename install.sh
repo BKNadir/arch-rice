@@ -72,7 +72,8 @@ install_links() {
 # ---- Programs offered (packages/apps.txt): everything is asked first, then installed in one go
 FLATPAKS="" APPS_REPO=() APPS_AUR=() WANT_YAY="" WANT_FLATPAK="" WANT_MULTILIB=""
 has_aur() { command -v yay >/dev/null || command -v paru >/dev/null; }
-installed() { pacman -T "$@" >/dev/null 2>&1; }
+installed() { pacman -T "$@" >/dev/null 2>&1; }             # or another package that does the same
+itself() { [ "$(pacman -Qq "$1" 2>/dev/null)" = "$1" ]; }     # "pacman -Q rust" also answers for rustup
 
 ask_yes() {   # <question>
     local a
@@ -328,7 +329,7 @@ install_packages() {
     local pkgs=() p local_v repo_v
     while read -r p; do
         [ -z "$p" ] && continue
-        if pacman -Q "$p" >/dev/null 2>&1; then
+        if itself "$p"; then
             local_v="$(pacman -Q "$p" | awk '{print $2}')"
             repo_v="$(pacman -Si "$p" 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')"
             if [ -n "$repo_v" ] && [ "$(vercmp "$local_v" "$repo_v")" -gt 0 ]; then
@@ -342,7 +343,7 @@ install_packages() {
         pkgs+=("$p")
     done < <(printf '%s\n' "${GPU_PKGS[@]}"; grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt")
     for p in pulseaudio jack2; do
-        ! pacman -Q "$p" >/dev/null 2>&1 || warn "$p is installed and gives way to PipeWire: answer yes when pacman asks to remove it"
+        ! itself "$p" || warn "$p is installed and gives way to PipeWire: answer yes when pacman asks to remove it"
     done
     printf '%s\n' "${pkgs[@]}" | sudo pacman -S --needed -
 
@@ -454,6 +455,8 @@ install_system() {
 
 install_my_phone() {
     info "My Phone: the phone service"
+    # rustup kept in place of the rust package, with no version of Rust chosen yet
+    if command -v rustup >/dev/null && ! cargo --version >/dev/null 2>&1; then rustup default stable || return; fi
     (cd "$DOT/my-phone" && cargo build --release --locked)
     install -Dm755 "$DOT/my-phone/target/release/my-phone" "$HOME/.local/bin/my-phone"
 }
