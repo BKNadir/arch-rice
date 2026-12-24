@@ -329,9 +329,15 @@ install_packages() {
                 warn "$p $local_v is newer than the repository ($repo_v): kept"
                 continue
             fi
+        elif installed "$p"; then       # rustup for rust, hyprland-git for hyprland…
+            info "$p: another package already does it, kept"
+            continue
         fi
         pkgs+=("$p")
     done < <(printf '%s\n' "${GPU_PKGS[@]}"; grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt")
+    for p in pulseaudio jack2; do
+        ! pacman -Q "$p" >/dev/null 2>&1 || warn "$p is installed and gives way to PipeWire: answer yes when pacman asks to remove it"
+    done
     printf '%s\n' "${pkgs[@]}" | sudo pacman -S --needed -
 
     if [ ${#GPU_AUR[@]} -gt 0 ]; then
@@ -412,8 +418,17 @@ install_system() {
         compgen -G "/sys/class/power_supply/BAT*" >/dev/null && class=0x00010c   # laptop
         sudo sed -i -E "s/^#?Class *=.*/Class = $class/" /etc/bluetooth/main.conf
     fi
-    sudo systemctl disable sddm gdm lightdm 2>/dev/null || true
-    sudo systemctl enable greetd bluetooth NetworkManager power-profiles-daemon paccache.timer
+    # Only one login screen can start: the one already there (SDDM, Plasma's, GDM, ly…) leaves its place, still installed
+    local dm service
+    dm="$(basename "$(readlink /etc/systemd/system/display-manager.service || true)")"
+    if [ -n "$dm" ] && [ "$dm" != greetd.service ]; then
+        info "Login screen: $dm is replaced by greetd (to go back: sudo systemctl disable greetd && sudo systemctl enable $dm)"
+        sudo systemctl disable "$dm" || true
+    fi
+    sudo systemctl enable greetd
+    for service in bluetooth NetworkManager power-profiles-daemon paccache.timer; do
+        sudo systemctl enable "$service" || warn "$service could not be enabled"
+    done
 
     install_vpn
 
