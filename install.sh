@@ -380,7 +380,10 @@ install_system() {
     sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
     sudo install -Dm644 "$DOT/system/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
     if [ -f /etc/mkinitcpio.conf ] && ! grep -qE '^[[:space:]]*HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
-        sudo sed -i -E 's/^(HOOKS=\(.*)\budev\b/\1udev plymouth/' /etc/mkinitcpio.conf
+        # After "systemd" (what Arch sets up now) or "udev" (before)
+        sudo sed -i -E 's/^([[:space:]]*HOOKS=\((.* )?)(systemd|udev)([ )])/\1\3 plymouth\4/' /etc/mkinitcpio.conf
+        grep -qE '^[[:space:]]*HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf ||
+            warn "Boot screen: add 'plymouth' to HOOKS in /etc/mkinitcpio.conf, then run 'sudo mkinitcpio -P'"
     fi
     if [ -f /etc/default/grub ] && ! grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=.*\bsplash\b' /etc/default/grub; then
         sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT=")([^"]*)"/\1\2 splash"/' /etc/default/grub

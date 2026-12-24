@@ -15,6 +15,7 @@ pipewire-pulse
 pipewire-jack
 wireplumber
 sof-firmware
+rtkit
 bluez
 bluez-utils
 bluez-obex

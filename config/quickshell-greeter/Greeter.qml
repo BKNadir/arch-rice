@@ -27,6 +27,7 @@ FocusScope {
     property string toastText: ""
     property real shakeX: 0
     property real appear: 0
+    property bool refused: false        // the password was, on this try
     property bool leaving: false        // signed in, the session is starting
 
     readonly property bool demo: !root.live
@@ -54,6 +55,7 @@ FocusScope {
             return;
         }
         root.statusText = "";
+        root.refused = false;
         root.busy = true;
         if (root.demo) {
             demoDelay.restart();
@@ -140,7 +142,9 @@ FocusScope {
             }
         }
         function onAuthFailure(message) {
-            root.fail(message && message.length > 0 ? message : I18n.t("ERR_PWD_WRONG"));
+            // greetd only gives a technical name; what PAM said (locked account…) is worth more
+            root.refused = true;
+            root.fail(root.statusText !== "" ? root.statusText : I18n.t("ERR_PWD_WRONG"));
         }
         function onReadyToLaunch() {
             if (!root.session) {
@@ -150,6 +154,7 @@ FocusScope {
             root.launch();
         }
         function onError(error) {
+            if (root.refused) return;       // greetd hangs up after a refusal: nothing more to say
             root.fail(error && error.length > 0 ? error : I18n.t("ERR_SIGN_IN"));
         }
         function onUserChanged() {
@@ -549,14 +554,14 @@ FocusScope {
                     font.pixelSize: 16
                 }
                 Rectangle {
-                    visible: root.battery !== null
+                    visible: root.battery?.isLaptopBattery ?? false
                     anchors.verticalCenter: parent.verticalCenter
                     width: 1
                     height: 16
                     color: Theme.border
                 }
                 Row {
-                    visible: root.battery !== null
+                    visible: root.battery?.isLaptopBattery ?? false
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 5
 
