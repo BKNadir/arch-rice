@@ -73,7 +73,7 @@ Column {
     }
 
     function meterIcon(n): string {
-        if (!n.isSink) return (n.audio?.muted ?? false) ? "󰍭" : "󰍬";
+        if (!n.isSink) return (n.audio?.muted ?? false) || (n.audio?.volume ?? 1) < 0.005 ? "󰍭" : "󰍬";
         if ((n.name ?? "").includes("HDMI")) return "󰍹";
         const nick = n.properties?.["node.nick"] ?? "";
         if (nick === "Headphones") return "󰋋";

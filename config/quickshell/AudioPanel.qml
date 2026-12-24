@@ -107,7 +107,7 @@ Column {
     VolumeLine {
         visible: root.source !== null
         node: root.source
-        icon: root.source?.audio?.muted ? "󰍭" : "󰍬"
+        icon: root.source?.audio?.muted || (root.source?.audio?.volume ?? 1) < 0.005 ? "󰍭" : "󰍬"      // at 0 it hears nothing either
     }
 
     Repeater {

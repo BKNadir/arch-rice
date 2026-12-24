@@ -60,10 +60,18 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPressed: m => root.moved(root.quantize(root.clamp(m.x / width)))
         onPositionChanged: m => { if (pressed) root.moved(root.quantize(root.clamp(m.x / width))); }
+        // In a page that scrolls, the wheel is the page's: a slider that passed under the pointer on the way would
+        // take it, and a microphone end up at 0 with nobody noticing
+        function inScrollingPage(): bool {
+            for (let p = root.parent; p; p = p.parent)
+                if (p instanceof Flickable && p.interactive && p.contentHeight > p.height + 1) return true;
+            return false;
+        }
         // A touchpad sends many small moves, then one of zero when the fingers leave: a notch is 120
         property real aim: 0
         property real turned: 0
         onWheel: w => {
+            if (inScrollingPage()) { w.accepted = false; return; }
             if (w.angleDelta.y === 0) return;
             if (!wheeling.running) { aim = root.clamp(root.value); turned = 0; }
             wheeling.restart();
