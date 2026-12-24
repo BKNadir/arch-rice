@@ -31,4 +31,44 @@ Scope {
             Quickshell.execDetached(["sh", "-c", "sleep 1; systemctl suspend"]);
         }
     }
+
+    // Kept awake (coffee in the bar): a still picture would mark an OLED screen. It gets dark after
+    // 3 minutes and is switched off after 10, while the PC goes on. A video being played prevents both.
+    IdleMonitor {
+        id: rest
+        enabled: ShellState.stayAwake
+        timeout: 180
+        respectInhibitors: true
+    }
+    IdleMonitor {
+        enabled: ShellState.stayAwake && s.idleScreenOff > 0
+        timeout: 600
+        respectInhibitors: true
+        onIsIdleChanged: Hyprland.dispatch(`hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`)
+    }
+
+    // A black veil, not the brightness: it works on every screen and leaves nothing to put back
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            id: veil
+            required property var modelData
+            readonly property bool dark: rest.isIdle && ShellState.stayAwake
+            screen: modelData
+            visible: dark || shade.opacity > 0
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "simple-arch-veil"
+            mask: Region {}      // clicks go through
+            Rectangle {
+                id: shade
+                anchors.fill: parent
+                color: "black"
+                opacity: veil.dark ? 0.88 : 0
+                Behavior on opacity { NumberAnimation { duration: veil.dark ? 1500 : 150 } }
+            }
+        }
+    }
 }
