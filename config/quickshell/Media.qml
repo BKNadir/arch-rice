@@ -62,7 +62,7 @@ Singleton {
         }
         return false;
     }
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !isNotificationStream(n))
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !isNotificationStream(n) && !Channels.own(n))
 
     PwObjectTracker { objects: [root.sink].concat(root.streams) }
 

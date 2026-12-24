@@ -13,7 +13,7 @@ Column {
     readonly property var source: Pipewire.defaultAudioSource
 
     // Audio devices for the visualizers (enabled only on this page)
-    readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio !== null && !n.isStream)
+    readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio !== null && !n.isStream && !Channels.own(n))
     // Outputs whose active port is not available (unplugged HDMI/DisplayPort) are hidden
     property var unavailable: []
     readonly property var sinks: audioNodes.filter(n => n.isSink && !root.unavailable.includes(n.name))
@@ -117,6 +117,8 @@ Column {
         title: I18n.t("AUDIO_MIXER_HINT")
         AudioPanel { width: parent.width; embedded: true }
     }
+
+    CcChannels { width: root.w; pageActive: root.pageActive; outputs: root.sinks; inputs: root.sources; nameOf: root.nodeName }
 
     // ---- Live visualizers (outputs, then microphones)
     CcCard {

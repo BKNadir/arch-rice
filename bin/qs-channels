@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Sound channels (Channels.qml): virtual outputs for the apps, each heard at its own volume, and a mix
+that OBS or Discord can use as a microphone.
+
+  qs-channels apply    start the channels of the settings, stop the others
+  qs-channels route    link the apps that are playing to their channels, and the channels to their
+                       devices; prints what is playing, as JSON
+
+A channel is a PipeWire client of its own: adding one does not cut the sound of the others, and they go
+on if the interface restarts. WirePlumber keeps their volumes.
+
+  app(s) -> channel -+-> <id>.listen -> the PC's output, or the outputs chosen
+                     +-> <id>.stream -> mix -> "mix" microphone
+  input(s) --------------^   (never to the outputs: a microphone near the speakers would howl)
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "simple-arch", "channels.json")
+RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "simple-arch-channels")
+UNIT = os.environ.get("QS_CHANNELS_UNIT", "simple-arch-channel")      # another name for the tests
+NODE = "simple-arch."
+
+
+def settings():
+    try:
+        with open(CONFIG) as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    c["channels"] = [x for x in c.get("channels", []) if re.fullmatch(r"[a-z0-9]+", x.get("id", "")) and x["id"] != "mix"]
+    return c
+
+
+def loopback(name, capture, playback):
+    same = {"audio.position": ["FL", "FR"]}
+    # application.id: WirePlumber remembers a volume under it
+    return {"name": "libpipewire-module-loopback", "args": {
+        "node.description": name, "capture.props": {**same, **capture}, "playback.props": {**same, **playback}}}
+
+
+def to_mix(node):
+    # Never to the speakers while the mix is not there
+    return {"node.name": NODE + node, "application.id": NODE + node, "target.object": NODE + "mix",
+            "node.dont-fallback": True, "node.linger": True, "node.passive": True}
+
+
+def wanted(c):
+    """{unit: its loopbacks}"""
+    if not c["channels"]:
+        return {}
+    label = c.get("mixName") or "Mix"
+    units = {"mix": [loopback(label,
+        {"node.name": NODE + "mix", "media.class": "Audio/Sink", "node.description": label, "priority.session": 1},
+        {"node.name": NODE + "mix.source", "media.class": "Audio/Source", "node.description": label, "priority.session": 1})]}
+    for ch in c["channels"]:
+        i, name = ch["id"], ch.get("name") or ch["id"]
+        units[i] = [
+            loopback(name, {"node.name": NODE + i, "media.class": "Audio/Sink", "node.description": name, "priority.session": 1},
+                     {"node.name": f"{NODE}{i}.listen", "application.id": f"{NODE}{i}.listen", "state.restore-target": False, "node.passive": True}),
+            loopback(name, {"node.name": f"{NODE}{i}.capture", "target.object": NODE + i, "stream.capture.sink": True,
+                            "node.dont-fallback": True, "node.linger": True, "node.passive": True}, to_mix(i + ".stream"))]
+    return units
+
+
+def conf(loops):
+    return json.dumps({
+        "context.properties": {"log.level": 1},
+        "context.spa-libs": {"audio.convert.*": "audioconvert/libspa-audioconvert", "support.*": "support/libspa-support"},
+        "context.modules": [
+            {"name": "libpipewire-module-rt", "args": {"nice.level": -11}, "flags": ["ifexists", "nofail"]},
+            {"name": "libpipewire-module-protocol-native"}, {"name": "libpipewire-module-client-node"},
+            {"name": "libpipewire-module-adapter"}, *loops]}, indent=1, ensure_ascii=False)
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True).stdout
+
+
+def apply():
+    units = wanted(settings())
+    os.makedirs(RUN, exist_ok=True)
+    active = {m[1] for m in re.finditer(rf"^{re.escape(UNIT)}-(\w+)\.service", systemctl(
+        "list-units", "--plain", "--no-legend", "--state=active,activating", UNIT + "-*"), re.M)}
+    for i in active - units.keys():
+        systemctl("stop", f"{UNIT}-{i}.service")
+    for i, loops in units.items():      # the mix comes first
+        path, text = os.path.join(RUN, f"{UNIT}-{i}.conf"), conf(loops)
+        try:
+            with open(path) as f:
+                same = f.read() == text
+        except OSError:
+            same = False
+        if same and i in active:
+            continue
+        with open(path, "w") as f:
+            f.write(text)
+        if i in active:
+            systemctl("restart", f"{UNIT}-{i}.service")
+            continue
+        remote = os.environ.get("PIPEWIRE_REMOTE")
+        r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}-{i}", "--property=Restart=always",
+                            "--property=RestartSec=1", "--property=StartLimitIntervalSec=0", "--property=PartOf=pipewire.service",
+                            *([f"--setenv=PIPEWIRE_REMOTE={remote}"] if remote else []), "pipewire", "-c", path],
+                           capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(r.stderr.strip())
+
+
+# ---- Which app is it? Its own names first, then the programs that started it (a game and its launcher)
+SHARED = re.compile(r"electron\d*|python[\d.]*|sh|bash|zsh|env|java|node|wine.*|.*preloader|bwrap|pressure-vessel.*|chromium-browser")
+SESSION = {"systemd", "hyprland", "qs", "quickshell", "start-hyprland", "login", "greetd"}
+
+
+CLASS = "class:"
+
+
+def program(pid):
+    """(its names, its parent)"""
+    names, parent = set(), 0
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            parent = int(f.read().rsplit(")", 1)[1].split()[1])
+        with open(f"/proc/{pid}/cmdline") as f:
+            args = [a for a in f.read().split("\0") if a]
+        names |= {os.path.basename(a) for a in args[:1]}
+        names |= {os.path.basename(os.path.dirname(a)) for a in args[:4] if a.endswith(".asar")}
+        # A web app is a browser started under another name
+        names |= {CLASS + v for a, v in zip(args, args[1:] + [""]) if a in ("--class", "--name") and v}
+        names |= {CLASS + a.split("=", 1)[1] for a in args if a.startswith(("--class=", "--name="))}
+        names.add(os.path.basename(os.readlink(f"/proc/{pid}/exe")))
+        with open(f"/proc/{pid}/environ", errors="replace") as f:
+            m = re.search(r"(?:^|\0)SteamAppId=([1-9]\d*)", f.read())
+        if m:
+            names.add("steam:" + m[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return {n.lower() for n in names}, parent
+
+
+def key(p):
+    return (p.get("application.process.binary") or "") + "|" + (p.get("application.name") or p.get("node.name") or "")
+
+
+def names_of(p):
+    """The names of a stream, the surest first."""
+    own = {str(p[k]).lower() for k in ("application.process.binary", "application.name", "application.id",
+                                       "application.icon-name", "pipewire.access.portal.app_id", "node.name") if p.get(k)}
+    direct, parent = program(p.get("application.process.id") or p.get("pipewire.sec.pid") or 0)
+    if any(re.fullmatch(r"electron\d*", n) for n in own | direct):
+        own -= {"chromium"}      # what every electron app calls itself
+    first = {n for n in own | direct if not SHARED.fullmatch(n)} | {"=" + key(p).lower()}
+    above, steps = set(), 0
+    alias = {n[len(CLASS):] for n in first if n.startswith(CLASS)}
+    if alias:      # its own name before the browser's
+        first, above = alias, {n for n in first if not n.startswith(CLASS)}
+    while parent > 1 and steps < 8:
+        names, up = program(parent)
+        if names & SESSION:
+            break
+        above |= {n.removeprefix(CLASS) for n in names if not SHARED.fullmatch(n)}
+        parent, steps = up, steps + 1
+    return first, above
+
+
+def app_of(p, apps):
+    for names in names_of(p):
+        for i, a in apps.items():
+            if names & {str(m).lower() for m in a.get("match", [])}:
+                return i
+    return None
+
+
+# ---- Links
+TAG = "simple-arch.link"      # on the links made here; the others are WirePlumber's
+
+
+class Graph:
+    def __init__(self):
+        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True).stdout or "[]")
+        self.nodes, self.ports, self.links, self.targets = {}, {}, [], {}
+        for o in dump:
+            kind, info = o.get("type", "").rsplit(":", 1)[-1], o.get("info") or {}
+            if kind == "Node":
+                self.nodes[o["id"]] = info.get("props", {})
+            elif kind == "Port":
+                p = info.get("props", {})
+                self.ports.setdefault((p.get("node.id"), info.get("direction")), []).append((o["id"], p))
+            elif kind == "Link":
+                self.links.append((o["id"], info["output-node-id"], info["output-port-id"], info["input-node-id"], info["input-port-id"],
+                                   bool(info.get("props", {}).get(TAG))))
+            elif kind == "Metadata" and o.get("props", {}).get("metadata.name") == "default":
+                self.targets = {m["subject"]: str(m["value"]) for m in o.get("metadata", []) if m["key"] == "target.object"}
+        # An app that speaks to PipeWire itself says who it is on its client only
+        clients = {o["id"]: (o.get("info") or {}).get("props", {}) for o in dump if o.get("type", "").endswith(":Client")}
+        for p in self.nodes.values():
+            for k, v in clients.get(p.get("client.id"), {}).items():
+                if k in ("application.process.id", "pipewire.sec.pid", "pipewire.access.portal.app_id"):
+                    p.setdefault(k, v)
+        self.named = {p.get("node.name"): i for i, p in self.nodes.items()}
+
+    def pairs(self, a, b):
+        outs = self.ports.get((a, "output"), [])      # a virtual source only has "monitor" ones
+        outs = [(i, p.get("audio.channel")) for i, p in [x for x in outs if not x[1].get("port.monitor")] or outs]
+        ins = [(i, p.get("audio.channel")) for i, p in self.ports.get((b, "input"), [])]
+        same = {(o, i) for o, c in outs for i, d in ins if c == d}
+        return same or {(o, i) for o, _ in outs for i, _ in ins}      # one side is mono
+
+    def link(self, a, targets):
+        """Links of node a to these nodes and to no other of ours."""
+        want = {x for b in targets for x in self.pairs(a, b)}
+        have = {(o, i) for _, n, o, _, i, _ in self.links if n == a}
+        for n, src, o, _, i, tag in self.links:
+            if src == a and tag and (o, i) not in want:
+                subprocess.run(["pw-link", "-d", str(n)], capture_output=True)
+        for o, i in want - have:
+            subprocess.run(["pw-link", "-p", json.dumps({TAG: True}), str(o), str(i)], capture_output=True)
+
+    def send(self, a, targets, managed):
+        """A playing node goes to the first target through WirePlumber, to the others through links."""
+        now = self.targets.get(a)
+        serial = {b: str(self.nodes[b].get("object.serial")) for b in targets}
+        first = next((b for b in targets if serial[b] == now), targets[0] if targets else None)
+        self.link(a, [b for b in targets if b != first])
+        if first is not None and serial[first] != now:
+            value = serial[first]
+        elif first is None and now not in (None, "-1") and now in managed:
+            value = "-1"      # back to the usual output
+        else:
+            return
+        subprocess.run(["pw-metadata", "--", str(a), "target.object", value, "Spa:Id"], capture_output=True)
+
+
+def route():
+    c = settings()
+    os.makedirs(RUN, exist_ok=True)
+    with open(os.path.join(RUN, UNIT + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        g, playing = Graph(), []
+        apps = {k: v for k, v in c.get("apps", {}).items() if isinstance(v, dict)}
+        sinks = {i for i, p in g.nodes.items() if p.get("media.class") == "Audio/Sink"}
+        ours = {str(g.nodes[i].get("object.serial")) for i in sinks if g.nodes[i].get("node.name", "").startswith(NODE)}
+        for i, p in g.nodes.items():
+            if p.get("media.class") != "Stream/Output/Audio" or p.get("node.name", "").startswith(NODE):
+                continue
+            app = app_of(p, apps)
+            g.send(i, [g.named[NODE + ch["id"]] for ch in c["channels"]
+                       if app and ch["id"] in apps[app].get("channels", []) and NODE + ch["id"] in g.named], ours)
+            playing.append({"key": key(p), "names": sorted(set().union(*names_of(p)))})
+        every = {str(g.nodes[i].get("object.serial")) for i in sinks}
+        for ch in c["channels"]:
+            listen, capture = g.named.get(f"{NODE}{ch['id']}.listen"), g.named.get(f"{NODE}{ch['id']}.capture")
+            if listen is not None:      # a device unplugged is left out; none left: the usual output
+                g.send(listen, [g.named[n] for n in ch.get("outputs", []) if g.named.get(n) in sinks], every)
+            if capture is not None:
+                wanted_in = {g.named[n] for n in ch.get("inputs", []) if n in g.named}
+                for i, p in g.nodes.items():
+                    if (p.get("media.class") or "").startswith("Audio/Source") and not p.get("node.name", "").startswith(NODE):
+                        others = [b for _, a, _, b, _, tag in g.links if a == i and tag and b != capture]
+                        g.link(i, set(others) | ({capture} if i in wanted_in else set()))
+                        g.links = [x for x in g.links if not (x[1] == i and x[3] == capture and x[5])] if i not in wanted_in else g.links
+    print(json.dumps(playing))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["apply"]:
+        apply()
+    elif sys.argv[1:] == ["route"]:
+        route()
+    else:
+        sys.exit(__doc__)

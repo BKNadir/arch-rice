@@ -10,7 +10,7 @@ Column {
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
-    readonly property var nodes: Pipewire.nodes.values.filter(n => n.audio !== null)
+    readonly property var nodes: Pipewire.nodes.values.filter(n => n.audio !== null && !Channels.own(n))
     // Sorties dont le port est « not available » (ex. HDMI sans écran branché) : masquées.
     property var unavailable: []
     readonly property var sinks: nodes.filter(n => n.isSink && !n.isStream && !unavailable.includes(n.name))

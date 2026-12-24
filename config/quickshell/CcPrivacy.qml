@@ -28,7 +28,7 @@ Column {
     Component.onCompleted: refresh()
 
     // Apps currently recording audio: capture streams (non-sink stream nodes)
-    readonly property var recorders: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
+    readonly property var recorders: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio && !Channels.own(n))
     PwObjectTracker { objects: root.recorders }
 
     CcCard {
