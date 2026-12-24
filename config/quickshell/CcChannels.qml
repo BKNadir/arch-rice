@@ -169,7 +169,7 @@ Column {
     CcCard {
         width: root.width
         title: I18n.t("CHANNELS")
-        hint: I18n.t("CHANNELS_HINT") + (Channels.list.length > 0 ? "\n" + I18n.t("CHANNEL_AUTO_HINT_X", [I18n.t("SYSTEM")]) + "\n" + I18n.t("CHANNEL_INPUTS_HINT") : "")
+        hint: I18n.t("CHANNELS_HINT") + (Channels.on ? "\n" + I18n.t("CHANNEL_AUTO_HINT_X", [I18n.t("SYSTEM")]) + "\n" + I18n.t("CHANNEL_INPUTS_HINT") : "")
 
         CcRow {
             visible: Channels.list.length === 0
@@ -184,8 +184,17 @@ Column {
             }
         }
 
+        CcRow {
+            visible: Channels.list.length > 0
+            icon: "󰺢"
+            label: I18n.t("CHANNELS_VIRTUAL")
+            hint: Channels.on ? "" : I18n.t("CHANNELS_OFF_HINT")
+            separator: Channels.on
+            Toggle { checked: Channels.on; onToggled: Channels.turn(!Channels.on) }
+        }
+
         Repeater {
-            model: Channels.list
+            model: Channels.on ? Channels.list : []
             delegate: Column {
                 id: channel
                 required property var modelData
@@ -201,10 +210,11 @@ Column {
                     Text { anchors.verticalCenter: parent.verticalCenter; text: channel.ch.icon ?? "󰕾"; color: Theme.accent; font.family: Theme.iconFont; font.pixelSize: 19 }
                     // A click on the name changes it
                     Text {
+                        id: nameText
                         x: 40
                         visible: !channel.naming
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - 100 - autoChip.width)
+                        width: Math.min(implicitWidth, parent.width - 100 - autoChip.width - (defaultTag.visible ? defaultTag.width + 10 : 0))
                         text: channel.ch.name
                         elide: Text.ElideRight
                         color: Theme.fg
@@ -212,6 +222,18 @@ Column {
                         font.pixelSize: Theme.fontSize + 1
                         font.weight: Font.DemiBold
                         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: root.renaming = channel.ch.id }
+                    }
+                    // Where the apps go that have no other channel
+                    Text {
+                        id: defaultTag
+                        visible: !channel.naming && Channels.autoChannels.system === channel.ch.id
+                        anchors.left: nameText.right
+                        anchors.leftMargin: 6
+                        anchors.baseline: nameText.baseline
+                        text: "(" + I18n.t("DEFAULT").toLowerCase() + ")"
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize
                     }
                     CcField {
                         x: 28
@@ -297,7 +319,7 @@ Column {
         }
 
         Item {
-            visible: Channels.list.length > 0
+            visible: Channels.on
             width: parent.width
             height: 46
             Round {
@@ -311,7 +333,7 @@ Column {
 
     CcCard {
         width: root.width
-        visible: Channels.list.length > 0
+        visible: Channels.on
         CcRow { icon: "󰐻"; label: Channels.conf.mixName ?? "Mix"; hint: I18n.t("MIX_HINT_X", [label]); separator: false }
     }
 }

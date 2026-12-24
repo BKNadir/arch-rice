@@ -33,6 +33,8 @@ def settings():
             c = json.load(f)
     except (OSError, ValueError):
         c = {}
+    if c.get("off"):        # switched off: they keep their settings, nothing runs
+        c["channels"] = []
     c["channels"] = [x for x in c.get("channels", []) if re.fullmatch(r"[a-z0-9]+", x.get("id", "")) and x["id"] != "mix"]
     return c
 

@@ -9,15 +9,17 @@ Singleton {
     id: root
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-channels"
-    property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName }
+    property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName, off }
     readonly property var list: conf.channels ?? []
     readonly property var apps: conf.apps ?? {}
+    readonly property bool on: list.length > 0 && !conf.off
+    function turn(on: bool): void { save({ off: !on }); }
 
     // The nodes the channels are made of: never shown among the outputs, microphones and apps
     function own(n: var): bool { return (n?.name ?? "").startsWith("simple-arch."); }
     readonly property var nodes: Pipewire.nodes.values.filter(n => own(n) && n.audio !== null)
     function node(name: string): var { return nodes.find(n => n.name === "simple-arch." + name) ?? null; }
-    PwObjectTracker { objects: root.list.length > 0 ? root.nodes.concat(root.streams) : [] }
+    PwObjectTracker { objects: root.on ? root.nodes.concat(root.streams) : [] }
 
     // ---- Apps: those installed, and those that play without being in the menu
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !own(n))
@@ -85,9 +87,10 @@ Singleton {
     }
     function appsOf(id: string): var {
         const here = Object.keys(apps).filter(k => (apps[k].channels ?? []).includes(id)).map(k => ({ key: k, name: apps[k].name }));
-        // Those that came by themselves show while they play
-        for (const p of playing.filter(p => p.auto === id)) {
-            const a = appOf(p);
+        // Those that come by themselves: the installed ones of its kind, playing or not, and what else plays there now.
+        // What lands in "system" for want of a kind is not listed.
+        const byKind = installed.filter(a => a.kind !== "" && autoChannels[a.kind] === id && !apps[a.id]);
+        for (const a of byKind.concat(id === autoChannels.system ? [] : playing.filter(p => p.auto === id).map(appOf))) {
             if (!here.some(h => h.key === a.id)) here.push({ key: a.id, name: a.name, auto: a });
         }
         return here.sort((a, b) => a.name.localeCompare(b.name));
@@ -107,7 +110,9 @@ Singleton {
     }
     function put(app: var, id: string): void {
         const a = Object.assign({}, apps);
-        a[app.id] = { name: app.name, match: app.match, channels: placeOf(app.id, app.kind).concat([id]) };
+        // It stays in its other channels, but leaves "system" if it was there only for want of a kind
+        const before = apps[app.id] || app.kind !== "" ? placeOf(app.id, app.kind) : [];
+        a[app.id] = { name: app.name, match: app.match, channels: before.filter(c => c !== id).concat([id]) };
         save({ apps: a });
     }
     function without(id: string, only: string): var {      // the apps out of a channel: one, or all of them
@@ -141,8 +146,8 @@ Singleton {
     Cmd { id: work; onDone: (out, code) => { if (code !== 0) console.warn("channels:", err); route.restart(); } }
 
     // An app starts to play, a channel is ready, a device is plugged
-    readonly property string present: list.length === 0 ? "" : Pipewire.nodes.values.filter(n => n.audio !== null).map(n => n.id).join()
-    onAutoChanged: if (list.length > 0) route.restart()
+    readonly property string present: !on ? "" : Pipewire.nodes.values.filter(n => n.audio !== null).map(n => n.id).join()
+    onAutoChanged: if (on) route.restart()
     onPresentChanged: if (present !== "") route.restart()
     Timer {
         id: route
