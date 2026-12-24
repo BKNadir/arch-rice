@@ -4,7 +4,8 @@ that OBS or Discord can use as a microphone.
 
   qs-channels apply    start the channels of the settings, stop the others
   qs-channels route    link the apps that are playing to their channels, and the channels to their
-                       devices; prints what is playing, as JSON
+                       devices; prints what is playing, as JSON. Followed by { auto: { kind: channel },
+                       apps: [{ match, kind }] }, apps that were put nowhere by hand go by their kind
 
 A channel is a PipeWire client of its own: adding one does not cut the sound of the others, and they go
 on if the interface restarts. WirePlumber keeps their volumes.
@@ -167,12 +168,34 @@ def names_of(p):
     return first, above
 
 
-def app_of(p, apps):
-    for names in names_of(p):
-        for i, a in apps.items():
-            if names & {str(m).lower() for m in a.get("match", [])}:
-                return i
-    return None
+def place_of(p, apps, catalog):
+    """(the app placed by hand, or None; the kind for auto mode, or "").
+
+    What the stream is comes before what started it: a game run from a terminal is a game.
+    The kind is "media", "browser", "messaging" or "games", from the app's menu categories or what the
+    stream says; "" is all the rest, for the "system" channel."""
+    first, above = names_of(p)
+
+    def by_hand(names):
+        return next((i for i, a in apps.items() if names & {str(m).lower() for m in a.get("match", [])}), None)
+
+    def kinds(names):
+        return [a.get("kind", "") for a in catalog if names & {str(m).lower() for m in a.get("match", [])}]
+    app = by_hand(first)
+    if app is not None:
+        return app, ""
+    found = kinds(first)
+    if found:      # installed: what started it does not matter, a browser opened from a chat is no chat
+        return None, next((k for k in found if k), "")
+    direct, _ = program(p.get("application.process.id") or p.get("pipewire.sec.pid") or 0)
+    binary = str(p.get("application.process.binary", "")).lower()
+    if any(n.startswith("steam:") for n in first) or any(re.match(r"wine|.*preloader$|.*\.exe$", n) for n in direct | {binary}):
+        return None, "games"
+    role = {"game": "games", "music": "media", "movie": "media", "video": "media", "communication": "messaging", "phone": "messaging"}.get(str(p.get("media.role", "")).lower())
+    if role and "pw-cat" not in direct:      # it calls everything music, notification sounds too
+        return None, role
+    app = by_hand(above)
+    return app, "" if app is not None else next((k for k in kinds(above) if k), "")
 
 
 # ---- Links
@@ -235,8 +258,10 @@ class Graph:
         subprocess.run(["pw-metadata", "--", str(a), "target.object", value, "Spa:Id"], capture_output=True)
 
 
-def route():
+def route(auto):
     c = settings()
+    ids = {ch["id"] for ch in c["channels"]}
+    by_kind = {k: v for k, v in auto.get("auto", {}).items() if v in ids}
     os.makedirs(RUN, exist_ok=True)
     with open(os.path.join(RUN, UNIT + ".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -247,10 +272,11 @@ def route():
         for i, p in g.nodes.items():
             if p.get("media.class") != "Stream/Output/Audio" or p.get("node.name", "").startswith(NODE):
                 continue
-            app = app_of(p, apps)
-            g.send(i, [g.named[NODE + ch["id"]] for ch in c["channels"]
-                       if app and ch["id"] in apps[app].get("channels", []) and NODE + ch["id"] in g.named], ours)
-            playing.append({"key": key(p), "names": sorted(set().union(*names_of(p)))})
+            app, kind = place_of(p, apps, auto.get("apps", []))
+            alone = by_kind.get(kind or "system") if app is None else None
+            to = apps[app].get("channels", []) if app else [alone]
+            g.send(i, [g.named[NODE + ch["id"]] for ch in c["channels"] if ch["id"] in to and NODE + ch["id"] in g.named], ours)
+            playing.append({"key": key(p), "names": sorted(set().union(*names_of(p))), "auto": alone or ""})
         every = {str(g.nodes[i].get("object.serial")) for i in sinks}
         for ch in c["channels"]:
             listen, capture = g.named.get(f"{NODE}{ch['id']}.listen"), g.named.get(f"{NODE}{ch['id']}.capture")
@@ -269,7 +295,7 @@ def route():
 if __name__ == "__main__":
     if sys.argv[1:] == ["apply"]:
         apply()
-    elif sys.argv[1:] == ["route"]:
-        route()
+    elif sys.argv[1:2] == ["route"]:
+        route(json.loads(sys.argv[2]) if len(sys.argv) > 2 else {})
     else:
         sys.exit(__doc__)

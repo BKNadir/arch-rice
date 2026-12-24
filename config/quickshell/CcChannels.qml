@@ -15,8 +15,21 @@ Column {
     function addApp(ch: var): void {
         const all = Channels.choices(ch.id);
         ShellState.askPick(ch.name, all.map(a => ({ value: a.id, label: a.name,
-            hint: [a.rank === 0 ? I18n.t("PLAYING_NOW") : ""].concat((Channels.apps[a.id]?.channels ?? []).map(c => Channels.list.find(x => x.id === c)?.name ?? "")).filter(t => t !== "").join(" · ") })),
+            hint: [a.rank === 0 ? I18n.t("PLAYING_NOW") : ""].concat(Channels.placeOf(a.id, a.kind).map(c => Channels.list.find(x => x.id === c)?.name ?? "")).filter(t => t !== "").join(" · ") })),
             "", id => Channels.put(all.find(a => a.id === id), ch.id));
+    }
+    // The kinds that have no channel yet, or one of one's own
+    function addChannel(): void {
+        const left = Object.keys(Channels.kinds).filter(k => !Channels.list.some(c => c.kind === k));
+        const own = () => Channels.add([{ name: I18n.t("CHANNEL_X", [Channels.list.length + 1]), icon: "󰕾" }]);
+        if (left.length === 0) { own(); return; }
+        ShellState.askPick(I18n.t("CHANNELS"), left.map(k => ({ value: k, label: I18n.t(Channels.kinds[k].name), hint: I18n.t("AUTO") })).concat([{ value: "", label: I18n.t("CHANNEL_CUSTOM") }]), "-",
+            k => k === "" ? own() : Channels.addKinds([k]));
+    }
+    function switchAuto(ch: var): void {
+        if (Channels.autoOf(ch) !== "") { Channels.edit(ch.id, { auto: "" }); return; }
+        if (Channels.kinds[ch.kind]) { Channels.edit(ch.id, { auto: ch.kind }); return; }
+        ShellState.askPick(ch.name, Object.keys(Channels.kinds).map(k => ({ value: k, label: I18n.t(Channels.kinds[k].name) })), "", k => Channels.edit(ch.id, { auto: k }));
     }
     function addDevice(ch: var, kind: string): void {
         const left = root[kind].filter(n => !(ch[kind] ?? []).includes(n.name));
@@ -156,18 +169,18 @@ Column {
     CcCard {
         width: root.width
         title: I18n.t("CHANNELS")
-        hint: I18n.t("CHANNELS_HINT") + (Channels.list.length > 0 ? "\n" + I18n.t("CHANNEL_INPUTS_HINT") : "")
+        hint: I18n.t("CHANNELS_HINT") + (Channels.list.length > 0 ? "\n" + I18n.t("CHANNEL_AUTO_HINT_X", [I18n.t("SYSTEM")]) + "\n" + I18n.t("CHANNEL_INPUTS_HINT") : "")
 
         CcRow {
             visible: Channels.list.length === 0
             icon: "󰺢"
             label: I18n.t("CHANNELS_START")
-            hint: [I18n.t("MUSIC"), I18n.t("GAMES"), I18n.t("VOICE_CHAT")].join(" · ")
+            hint: Object.keys(Channels.kinds).map(k => I18n.t(Channels.kinds[k].name)).join(" · ")
             separator: false
             CcButton {
                 primary: true
                 text: I18n.t("CREATE")
-                onClicked: Channels.add([{ name: I18n.t("MUSIC"), icon: "󰝚" }, { name: I18n.t("GAMES"), icon: "󰊴" }, { name: I18n.t("VOICE_CHAT"), icon: "󰍡" }])
+                onClicked: Channels.addKinds(Object.keys(Channels.kinds))
             }
         }
 
@@ -191,7 +204,7 @@ Column {
                         x: 40
                         visible: !channel.naming
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - 100)
+                        width: Math.min(implicitWidth, parent.width - 100 - autoChip.width)
                         text: channel.ch.name
                         elide: Text.ElideRight
                         color: Theme.fg
@@ -206,6 +219,30 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         onVisibleChanged: if (visible) { text = channel.ch.name; input.forceActiveFocus(); input.selectAll(); }
                         onAccepted: t => { root.renaming = ""; if (t.trim() !== "" && t.trim() !== channel.ch.name) Channels.edit(channel.ch.id, { name: t.trim() }); }
+                    }
+                    // Auto mode: the apps of this kind come by themselves
+                    MouseArea {
+                        id: autoChip
+                        readonly property string kind: Channels.autoOf(channel.ch)
+                        visible: !channel.naming
+                        anchors.right: parent.right
+                        anchors.rightMargin: 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: autoText.implicitWidth + 24
+                        height: 26
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.switchAuto(channel.ch)
+                        Rectangle { anchors.fill: parent; radius: 13; color: autoChip.kind !== "" ? Theme.accentSoft : Theme.surfaceHi; opacity: autoChip.containsMouse ? 0.8 : 1 }
+                        Text {
+                            id: autoText
+                            anchors.centerIn: parent
+                            readonly property string kindName: autoChip.kind !== "" ? I18n.t(Channels.kinds[autoChip.kind].name) : ""
+                            text: kindName !== "" && kindName !== channel.ch.name ? I18n.t("AUTO_X", [kindName]) : I18n.t("AUTO")
+                            color: autoChip.kind !== "" ? Theme.accent : Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize - 1
+                        }
                     }
                     Round {
                         anchors.right: parent.right
@@ -267,7 +304,7 @@ Column {
                 anchors.centerIn: parent
                 width: 60
                 icon: "󰐕"
-                onClicked: Channels.add([{ name: I18n.t("CHANNEL_X", [Channels.list.length + 1]), icon: "󰕾" }])
+                onClicked: root.addChannel()
             }
         }
     }

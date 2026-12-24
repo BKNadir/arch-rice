@@ -439,12 +439,39 @@ for i, dir in ipairs({ "left", "right", "up", "down" }) do
          nil, "WIN_SWITCH", "CAT_WIN")
 end
 
--- Moves the window: among its neighbours, then to the screen on that side. A floating one goes there at once.
+-- Full screen hides the other windows of its desktop, and the client of a game is often there. This shortcut
+-- puts it on a desktop of its own and shows what was behind; pressed again, it goes back to it.
+local aside
+function qs_fullscreen_aside()
+    local ws = hl.get_active_workspace()
+    local w = ws and ws.fullscreen_window
+    if w then
+        aside = w.address
+        if #ws:get_windows() > 1 then
+            hl.dispatch(hl.dsp.window.move({ workspace = "emptym", window = "address:" .. aside, follow = false }))
+        else
+            hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
+        end
+        return
+    end
+    local back = aside and hl.get_window("address:" .. aside)
+    if not back then
+        for _, o in ipairs(hl.get_windows()) do
+            if (o.fullscreen or 0) > 0 then back = o end
+        end
+    end
+    if back then hl.dispatch(hl.dsp.focus({ window = "address:" .. back.address })) end
+end
+-- dont_inhibit: also when the game keeps the keyboard for itself
+bind("win.aside", mod .. " + SHIFT + F", qs_fullscreen_aside, "CAT_WIN|BIND_WIN_ASIDE", { dont_inhibit = true })
+
+-- Moves the window: among its neighbours, then to the screen on that side. A floating or full screen one goes
+-- there at once.
 function qs_move_window(dir, w)
     w = w or hl.get_active_window()
     if not w then return end
     local at = "address:" .. w.address
-    if not w.floating then
+    if not w.floating and (w.fullscreen or 0) == 0 then
         hl.dispatch(hl.dsp.window.move({ direction = dir, window = at }))
         return
     end
@@ -470,7 +497,7 @@ end
 for i, dir in ipairs({ "left", "right", "up", "down" }) do
     bind("win.move." .. dir, mod .. " + CTRL + " .. dir, function() qs_move_window(dir) end,
          i == 1 and "CAT_WIN|BIND_WIN_MOVE|BIND_WIN_MOVE_KEYS" or nil,
-         nil, "BIND_WIN_MOVE", "CAT_WIN")
+         { dont_inhibit = true }, "BIND_WIN_MOVE", "CAT_WIN")
 end
 
 local step = 100

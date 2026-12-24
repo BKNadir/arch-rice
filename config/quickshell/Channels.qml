@@ -9,7 +9,7 @@ Singleton {
     id: root
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-channels"
-    property var conf: ({})             // { channels: [{ id, name, icon, outputs, inputs }], apps: { id: { name, match, channels } }, mixName }
+    property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName }
     readonly property var list: conf.channels ?? []
     readonly property var apps: conf.apps ?? {}
 
@@ -34,25 +34,63 @@ Singleton {
         if (!/^(env|sh|bash|flatpak|electron\d*|python[\d.]*|java|wine.*)$/.test(program)) all.push(program);
         return all.map(n => n.toLowerCase()).filter((n, i, l) => n !== "" && l.indexOf(n) === i);
     }
+    // ---- By kind: a channel in auto mode takes the apps of its kind that were not placed by hand,
+    // and "system" takes all those left
+    readonly property var kinds: ({
+        media: { name: "MEDIA", icon: "󰝚" }, browser: { name: "BIND_BROWSER", icon: "󰖟" }, messaging: { name: "MESSAGING", icon: "󰍡" },
+        games: { name: "GAMES", icon: "󰊴" }, system: { name: "SYSTEM", icon: "󰒓" }
+    })
+    function kindOf(categories: var): string {
+        const has = (...l) => l.some(c => categories.includes(c));
+        return has("Game") ? "games"
+            : has("WebBrowser") ? "browser"
+            : has("InstantMessaging", "Chat", "IRCClient", "VideoConference", "Telephony") ? "messaging"
+            : has("AudioVideo", "Audio", "Video", "Music", "Player", "TV") ? "media" : "";
+    }
+    function addKinds(names: var): void { add(names.map(k => ({ name: I18n.t(kinds[k].name), icon: kinds[k].icon, kind: k, auto: k }))); }
+    function autoOf(ch: var): string { return kinds[ch.auto] ? ch.auto : ""; }
+    readonly property var autoChannels: {
+        const by = {};
+        for (const ch of list) {
+            const k = autoOf(ch);
+            if (k !== "" && !by[k]) by[k] = ch.id;
+        }
+        return by;
+    }
+    readonly property string auto: JSON.stringify({ auto: autoChannels, apps: installed.map(a => ({ match: a.match, kind: a.kind })) })
+    // Where an app goes: by hand first, or by its kind
+    function placeOf(app: string, kind: string): var { return apps[app]?.channels ?? [autoChannels[kind || "system"]].filter(c => c); }
+
     readonly property var installed: DesktopEntries.applications.values.filter(e => !e.noDisplay && !e.runInTerminal)
-        .map(e => ({ id: e.id, name: e.name, match: names(e), sound: (e.categories ?? []).some(c => soundKinds.includes(c)) }))
+        .map(e => ({ id: e.id, name: e.name, match: names(e), kind: kindOf(e.categories ?? []), sound: (e.categories ?? []).some(c => soundKinds.includes(c)) }))
     function plays(match: var): bool { return playing.some(p => match.some(m => p.names.includes(m.toLowerCase()))); }
+
+    // An app that plays without being in the menu
+    function unlisted(p: var): var {
+        const [program, name] = p.key.split("|");
+        return { id: "=" + p.key, name: name || program, match: ["=" + p.key.toLowerCase()], kind: Object.keys(autoChannels).find(k => autoChannels[k] === p.auto) ?? "", sound: true };
+    }
+    function appOf(p: var): var { return installed.find(a => a.match.some(m => p.names.includes(m.toLowerCase()))) ?? unlisted(p); }
 
     // To add to a channel: what plays now, then what usually has sound, then the rest
     function choices(id: string): var {
         const all = installed.slice();
         for (const p of playing) {
-            const [program, name] = p.key.split("|");
             if (!all.some(a => a.match.some(m => p.names.includes(m.toLowerCase()))) && !/pw-play|qs-notify/.test(p.key))
-                all.push({ id: "=" + p.key, name: name || program, match: ["=" + p.key.toLowerCase()], sound: true });
+                all.push(unlisted(p));
         }
         const rank = a => plays(a.match) ? 0 : a.sound ? 1 : 2;
-        return all.filter(a => !(apps[a.id]?.channels ?? []).includes(id))
+        return all.filter(a => !placeOf(a.id, a.kind).includes(id))
             .map(a => Object.assign({ rank: rank(a) }, a)).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
     }
     function appsOf(id: string): var {
-        return Object.keys(apps).filter(k => (apps[k].channels ?? []).includes(id)).map(k => ({ key: k, name: apps[k].name }))
-            .sort((a, b) => a.name.localeCompare(b.name));
+        const here = Object.keys(apps).filter(k => (apps[k].channels ?? []).includes(id)).map(k => ({ key: k, name: apps[k].name }));
+        // Those that came by themselves show while they play
+        for (const p of playing.filter(p => p.auto === id)) {
+            const a = appOf(p);
+            if (!here.some(h => h.key === a.id)) here.push({ key: a.id, name: a.name, auto: a });
+        }
+        return here.sort((a, b) => a.name.localeCompare(b.name));
     }
 
     function save(change: var): void {
@@ -69,18 +107,24 @@ Singleton {
     }
     function put(app: var, id: string): void {
         const a = Object.assign({}, apps);
-        a[app.id] = { name: app.name, match: app.match, channels: (a[app.id]?.channels ?? []).concat([id]) };
+        a[app.id] = { name: app.name, match: app.match, channels: placeOf(app.id, app.kind).concat([id]) };
         save({ apps: a });
     }
     function without(id: string, only: string): var {      // the apps out of a channel: one, or all of them
         const a = {};
         for (const k in apps) {
             const left = only !== "" && k !== only ? apps[k].channels : apps[k].channels.filter(c => c !== id);
-            if (left.length > 0) a[k] = Object.assign({}, apps[k], { channels: left });
+            if (left.length > 0 || apps[k].channels.length === 0) a[k] = Object.assign({}, apps[k], { channels: left });
         }
         return a;
     }
-    function take(app: string, id: string): void { save({ apps: without(id, app) }); }
+    // Taken out by hand, an app does not come back by its kind: it keeps an empty place
+    function take(app: string, id: string): void {
+        const a = Object.assign({}, apps), from = a[app] ?? appsOf(id).find(x => x.key === app)?.auto;
+        if (!from) return;
+        a[app] = { name: from.name, match: from.match, channels: (from.channels ?? []).filter(c => c !== id) };
+        save({ apps: a });
+    }
     function remove(id: string): void { save({ channels: list.filter(c => c.id !== id), apps: without(id, "") }); }
 
     FileView {
@@ -93,16 +137,17 @@ Singleton {
         }
     }
     // Apps leave a channel before it stops
-    Timer { id: apply; interval: 150; onTriggered: work.run(["sh", "-c", '"$1" route >/dev/null; "$1" apply', "sh", root.helper]) }
+    Timer { id: apply; interval: 150; onTriggered: work.run(["sh", "-c", '"$1" route "$2" >/dev/null; "$1" apply', "sh", root.helper, root.auto]) }
     Cmd { id: work; onDone: (out, code) => { if (code !== 0) console.warn("channels:", err); route.restart(); } }
 
     // An app starts to play, a channel is ready, a device is plugged
     readonly property string present: list.length === 0 ? "" : Pipewire.nodes.values.filter(n => n.audio !== null).map(n => n.id).join()
+    onAutoChanged: if (list.length > 0) route.restart()
     onPresentChanged: if (present !== "") route.restart()
     Timer {
         id: route
         interval: 250
-        onTriggered: if (work.running || links.running) restart(); else links.run([root.helper, "route"])
+        onTriggered: if (work.running || links.running) restart(); else links.run([root.helper, "route", root.auto])
     }
     Cmd { id: links; onDone: out => { try { root.playing = JSON.parse(out); } catch (e) {} } }
 }
