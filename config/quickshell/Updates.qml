@@ -61,8 +61,14 @@ Singleton {
     FileView {
         path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/qs-updates.json"
         printErrors: false
-        onLoaded: { try { root.know(JSON.parse(text())); } catch (e) {} }
+        // Not the restart: it may have been done since
+        onLoaded: { try { root.know(Object.assign(JSON.parse(text()), { restart: null })); } catch (e) {} }
     }
+    Cmd {
+        id: restartLook
+        onDone: out => { try { root.restart = JSON.parse(out); } catch (e) {} }
+    }
+    Component.onCompleted: restartLook.run([root.helper, "restart"])
     Timer { id: retry; interval: 300000; onTriggered: root.check() }
     // At the start (once the network is there), then every two hours
     Timer { interval: 15000; running: true; onTriggered: root.check() }

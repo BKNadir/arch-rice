@@ -4,6 +4,7 @@
   qs-updates check   print what can be updated, as JSON
   qs-updates run     update all that can be, without a question. A package that blocks the others is
                      set aside with the reason, and the rest goes on.
+  qs-updates restart print whether the PC or the session has to be restarted, as JSON
   qs-updates told    the result was shown to the user
 
 The state of a run is in $XDG_RUNTIME_DIR/qs-updates.json, its full output in
@@ -327,6 +328,8 @@ def main():
             except (OSError, ValueError, KeyError):
                 pass
         print(json.dumps(check()))
+    elif args == ["restart"]:
+        print(json.dumps(needs_restart()))
     elif args == ["told"]:
         with open(STATE) as f:
             state.update(json.load(f))
