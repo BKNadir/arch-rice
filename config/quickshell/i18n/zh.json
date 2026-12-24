@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "另一个安装正在进行",
   "ERR_UPD_NEEDED_BY_X": "%1 仍需要旧版本",
   "ERR_UPD_REFUSED": "权限被拒绝",
+  "ERR_UPD_RUNNING": "应用正在运行：请关闭后重试",
   "ERR_UPD_SIGNATURE": "签名无效或文件已损坏",
   "ERR_UPD_SPACE": "磁盘空间不足",
   "ERR_UPD_STEP": "安装后此步骤失败",

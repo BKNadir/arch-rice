@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "đang có một cài đặt khác",
   "ERR_UPD_NEEDED_BY_X": "%1 vẫn cần phiên bản cũ",
   "ERR_UPD_REFUSED": "quyền bị từ chối",
+  "ERR_UPD_RUNNING": "ứng dụng đang mở: hãy đóng lại rồi thử lại",
   "ERR_UPD_SIGNATURE": "chữ ký không hợp lệ hoặc tệp bị hỏng",
   "ERR_UPD_SPACE": "không đủ dung lượng đĩa",
   "ERR_UPD_STEP": "bước này thất bại sau khi cài đặt",

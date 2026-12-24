@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "別のインストールが進行中です",
   "ERR_UPD_NEEDED_BY_X": "%1 がまだ古いバージョンを必要としています",
   "ERR_UPD_REFUSED": "許可されませんでした",
+  "ERR_UPD_RUNNING": "アプリが開いています。閉じてからもう一度お試しください",
   "ERR_UPD_SIGNATURE": "署名が無効か、ファイルが破損しています",
   "ERR_UPD_SPACE": "ディスクの空き容量が足りません",
   "ERR_UPD_STEP": "インストール後のこの処理に失敗しました",

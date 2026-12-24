@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "un'altra installazione è in corso",
   "ERR_UPD_NEEDED_BY_X": "%1 ha ancora bisogno della vecchia versione",
   "ERR_UPD_REFUSED": "autorizzazione negata",
+  "ERR_UPD_RUNNING": "l'app è aperta: chiudila e riprova",
   "ERR_UPD_SIGNATURE": "firma non valida o file danneggiato",
   "ERR_UPD_SPACE": "spazio su disco insufficiente",
   "ERR_UPD_STEP": "questo passaggio non è riuscito dopo l'installazione",

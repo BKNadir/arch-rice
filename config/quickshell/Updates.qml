@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Updates of the packages (pacman, AUR, Flatpak): how many there are, and the run that installs them.
+// Updates of the packages (pacman, AUR, Flatpak, Snap): how many there are, and the run that installs them.
 // bin/qs-updates does the work on its own: it goes on if the interface restarts.
 Singleton {
     id: root
@@ -12,7 +12,8 @@ Singleton {
     property var repo: []               // "name old -> new"
     property var aur: []
     property var flat: []               // names
-    readonly property int total: repo.length + aur.length + flat.length
+    property var snap: []               // names
+    readonly property int total: repo.length + aur.length + flat.length + snap.length
     readonly property bool checking: look.running
     property string lastCheck: ""
 
@@ -56,6 +57,7 @@ Singleton {
         root.repo = l.repo;
         root.aur = l.aur;
         root.flat = l.flat;
+        root.snap = l.snap ?? [];
     }
     // What the last look found, shown at once when the interface starts
     FileView {
@@ -81,7 +83,7 @@ Singleton {
     function ask(): void {
         if (root.running || root.total === 0) { ShellState.openControl("majs"); return; }
         if (question.running) return;
-        const names = root.repo.concat(root.aur).map(l => l.split(" ")[0]).concat(root.flat);
+        const names = root.repo.concat(root.aur).map(l => l.split(" ")[0]).concat(root.flat, root.snap);
         question.run(["notify-send", "-a", I18n.t("UPDATES"), "-i", "system-software-update", "-t", "15000", "-A", "now=" + I18n.t("UPDATE"), "-A", "later=" + I18n.t("LATER"),
             root.total === 1 ? names[0] : I18n.t("X_UPDATES_AVAILABLE", [root.total]),
             root.total === 1 ? (root.repo.concat(root.aur)[0] ?? "").split(" ").slice(1).join(" ").replace("->", "→")
@@ -107,6 +109,7 @@ Singleton {
             case "LOCKED": return I18n.t("ERR_UPD_LOCKED");
             case "SPACE": return I18n.t("ERR_UPD_SPACE");
             case "REFUSED": return I18n.t("ERR_UPD_REFUSED");
+            case "RUNNING": return I18n.t("ERR_UPD_RUNNING");
             case "STEP": return I18n.t("ERR_UPD_STEP");
         }
         return f.detail || I18n.t("ERR_OPERATION");

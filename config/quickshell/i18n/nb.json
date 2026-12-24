@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "en annen installasjon pågår",
   "ERR_UPD_NEEDED_BY_X": "%1 trenger fortsatt den gamle versjonen",
   "ERR_UPD_REFUSED": "tillatelse nektet",
+  "ERR_UPD_RUNNING": "appen er åpen: lukk den og prøv igjen",
   "ERR_UPD_SIGNATURE": "ugyldig signatur eller skadet fil",
   "ERR_UPD_SPACE": "ikke nok diskplass",
   "ERR_UPD_STEP": "dette trinnet mislyktes etter installasjonen",

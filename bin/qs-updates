@@ -28,6 +28,7 @@ LOCK = os.path.join(RUNTIME, "qs-updates.lock")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "qs-updates.json")
 LOG = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "qs-updates.log")
 ENV = {**os.environ, "LC_ALL": "C"}      # the messages are read below
+AUR = next((x for x in ("yay", "paru") if shutil.which(x)), "yay")
 TEST = os.environ.get("QS_UPDATES_PACMAN", "").split()      # another pacman, for the tests
 
 state = {"state": "running", "done": 0, "total": 0, "updated": [], "failed": [], "restart": {"what": "", "names": []}, "told": False}
@@ -102,7 +103,7 @@ def general(out):
     for pattern, why in ((r"unable to lock database", "LOCKED"),
                          (r"not enough free disk space|No space left on device", "SPACE"),
                          (r"a password is required|Not authorized|dismissed", "REFUSED"),
-                         (r"failed to synchronize|failed to retrieve some files|failed retrieving file|Could not resolve host", "DOWNLOAD")):
+                         (r"failed to synchronize|failed to retrieve some files|failed retrieving file|Could not resolve host|error sending request", "DOWNLOAD")):
         if re.search(pattern, out):
             return why, ""
     lines = [x.strip() for x in out.splitlines() if re.match(r"\s*(==> ERROR|error|fatal)\b", x, re.I)]
@@ -206,7 +207,11 @@ def update_pacman(pacman):
 # ---- AUR
 def update_aur(root):
     def pending():
-        return {m[1]: m[2] for m in re.finditer(r"^(\S+) \S+ -> (\S+)(?!.*\[ignored)", quiet("yay", "-Qua"), re.M)}
+        return {m[1]: m[2] for m in re.finditer(r"^(\S+) \S+ -> (\S+)(?!.*\[ignored)", quiet(AUR, "-Qua"), re.M)}
+    code, out = run([AUR, "--version"])
+    if code:      # built for the pacman from before: it has to be built again
+        fail(AUR, *general(out))
+        return
     sudo = ["--sudo", "pkexec"] if root == "pkexec" else ["--sudoflags", "-n"]
     todo = pending()
     # One by one: a program that does not build stops no other
@@ -214,8 +219,8 @@ def update_aur(root):
         if name not in pending():
             state["updated"].append(name)      # came along with another one
             continue
-        code, out = run(["yay", "-S", "--aur", "--noconfirm", "--noprogressbar", "--removemake", "--answerclean", "None",
-                         "--answerdiff", "None", "--answeredit", "None", *sudo, name])
+        quietly = ["--skipreview", "--nosudoloop"] if AUR == "paru" else ["--answerclean", "None", "--answerdiff", "None", "--answeredit", "None"]
+        code, out = run([AUR, "-S", "--aur", "--noconfirm", "--noprogressbar", "--removemake", *quietly, *sudo, name])
         if code or name in pending():
             found = blame(out, {name: 1}, ["pacman"])
             why, detail = found.get(name) or general(out)
@@ -244,6 +249,39 @@ def update_flatpak():
     for name in left:
         m = re.search(r"(?:error|warning):.*" + re.escape(name) + r"[^:]*: (.*)", out, re.I)
         fail(name, *(("OTHER", m[1].strip()) if m else general(out)))
+    state["updated"] += [n for n in todo if n not in left]
+    state["done"] += len(todo)
+
+
+# ---- Snap
+def snap_names(out):
+    rows = [x.split() for x in out.splitlines()]
+    return [r[0] for r in rows if len(r) >= 5 and r[:2] != ["Name", "Version"]]
+
+
+def snaps():
+    return snap_names(quiet("snap", "refresh", "--list"))
+
+
+def update_snap(root):
+    todo = snaps()
+    if not todo:
+        return
+    admin = ["sudo", "-n"] if root == "sudo" else ["pkexec"]
+    _, out = run([*admin, "snap", "refresh"])      # all at once: the password window comes only once
+    left = snaps()
+    for name in left:
+        said = out
+        if root == "sudo":      # alone, it gives its own reason
+            code, said = run([*admin, "snap", "refresh", name])
+            if code == 0 and name not in snaps():
+                state["updated"].append(name)
+                continue
+        about = "\n".join(x for x in said.splitlines() if re.search(r'(?<![\w-])' + re.escape(name) + r'(?![\w-])', x))
+        if "running apps" in about:
+            fail(name, "RUNNING")
+        else:
+            fail(name, *general(about if "error" in about else said))
     state["updated"] += [n for n in todo if n not in left]
     state["done"] += len(todo)
 
@@ -285,17 +323,22 @@ def check():
             known = json.load(f)
     except (OSError, ValueError):
         known = {}
-    asked = {"repo": ["checkupdates"], "aur": ["yay", "-Qua"], "flat": ["flatpak", "remote-ls", "--updates", "--columns=application"]}
+    asked = {"repo": ["checkupdates"], "aur": [AUR, "-Qua"], "flat": ["flatpak", "remote-ls", "--updates", "--columns=application"],
+             "snap": ["snap", "refresh", "--list"]}
     procs = {k: subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=ENV)
              for k, c in asked.items() if shutil.which(c[0])}
-    lists = {"repo": [], "aur": [], "flat": [], "offline": False}
+    lists = {"repo": [], "aur": [], "flat": [], "snap": [], "offline": False}
     for k, p in procs.items():
         out, err = p.communicate()
+        if k == "snap" and "cannot communicate with server" in err:
+            continue      # installed, but its service is not used
         # checkupdates and yay also end with an error code when there is nothing
-        if re.search(r"Cannot fetch|request failed|error: |Could not resolve", err):
+        if re.search(r"Cannot fetch|request failed|error: |error while loading|Could not resolve", err):
             lists[k], lists["offline"] = known.get(k, []), True
         elif k == "flat":
             lists[k] = apps(out)
+        elif k == "snap":
+            lists[k] = snap_names(out)
         else:
             lists[k] = [" ".join(x.split()[:4]) for x in out.splitlines() if " -> " in x and "[ignored" not in x]
     lists["restart"] = needs_restart()
@@ -349,7 +392,7 @@ def main():
                 update_pacman(TEST)
             else:
                 lists = check()
-                state["total"] = sum(len(lists[k]) for k in ("repo", "aur", "flat"))
+                state["total"] = sum(len(lists[k]) for k in ("repo", "aur", "flat", "snap"))
                 save()
                 root = "sudo" if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0 else "pkexec"
                 if lists["repo"] or lists["offline"]:
@@ -358,6 +401,8 @@ def main():
                     update_aur(root)
                 if lists["flat"]:
                     update_flatpak()
+                if lists["snap"]:
+                    update_snap(root)
         except Exception as e:      # whatever happens, the user is told
             fail("qs-updates", "OTHER", str(e))
         finally:

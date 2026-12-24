@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "instalasi lain sedang berjalan",
   "ERR_UPD_NEEDED_BY_X": "%1 masih membutuhkan versi lama",
   "ERR_UPD_REFUSED": "izin ditolak",
+  "ERR_UPD_RUNNING": "aplikasi sedang terbuka: tutup lalu coba lagi",
   "ERR_UPD_SIGNATURE": "tanda tangan tidak valid atau berkas rusak",
   "ERR_UPD_SPACE": "ruang disk tidak cukup",
   "ERR_UPD_STEP": "langkah ini gagal setelah instalasi",

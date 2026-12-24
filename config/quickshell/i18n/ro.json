@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "o altă instalare este în curs",
   "ERR_UPD_NEEDED_BY_X": "%1 are încă nevoie de versiunea veche",
   "ERR_UPD_REFUSED": "permisiune refuzată",
+  "ERR_UPD_RUNNING": "aplicația este deschisă: închide-o și încearcă din nou",
   "ERR_UPD_SIGNATURE": "semnătură nevalidă sau fișier deteriorat",
   "ERR_UPD_SPACE": "spațiu insuficient pe disc",
   "ERR_UPD_STEP": "acest pas a eșuat după instalare",

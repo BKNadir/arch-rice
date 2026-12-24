@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "en annan installation pågår",
   "ERR_UPD_NEEDED_BY_X": "%1 behöver fortfarande den gamla versionen",
   "ERR_UPD_REFUSED": "behörighet nekad",
+  "ERR_UPD_RUNNING": "appen är öppen: stäng den och försök igen",
   "ERR_UPD_SIGNATURE": "ogiltig signatur eller skadad fil",
   "ERR_UPD_SPACE": "inte tillräckligt med diskutrymme",
   "ERR_UPD_STEP": "det här steget misslyckades efter installationen",

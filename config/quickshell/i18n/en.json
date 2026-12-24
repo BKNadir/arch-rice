@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "another installation is in progress",
   "ERR_UPD_NEEDED_BY_X": "%1 still needs the old version",
   "ERR_UPD_REFUSED": "permission refused",
+  "ERR_UPD_RUNNING": "the app is open: close it and try again",
   "ERR_UPD_SIGNATURE": "invalid signature or damaged file",
   "ERR_UPD_SPACE": "not enough disk space",
   "ERR_UPD_STEP": "this step failed after the installation",

@@ -11,6 +11,7 @@ Column {
     readonly property var repo: Updates.repo
     readonly property var aur: Updates.aur
     readonly property var flat: Updates.flat
+    readonly property var snap: Updates.snap
     readonly property bool checking: Updates.checking
     property bool fwupd: false
 
@@ -26,7 +27,7 @@ Column {
         target: Terminal
         function onFinishedChanged() { if (Terminal.finished) { Updates.check(); firmware.run(["sh", "-c", "command -v fwupdmgr"]); } }
     }
-    readonly property int total: repo.length + aur.length + flat.length
+    readonly property int total: Updates.total
 
     CcCard {
         width: root.w
@@ -105,6 +106,7 @@ Column {
     UpdList { title: I18n.t("PKGS_OFFICIAL_X", [root.repo.length]); items: root.repo }
     UpdList { title: I18n.t("AUR_X", [root.aur.length]); items: root.aur }
     UpdList { title: I18n.t("FLATPAK_X", [root.flat.length]); items: root.flat }
+    UpdList { title: "Snap (" + root.snap.length + ")"; items: root.snap }
 
     CcCard {
         width: root.w

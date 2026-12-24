@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "en anden installation er i gang",
   "ERR_UPD_NEEDED_BY_X": "%1 har stadig brug for den gamle version",
   "ERR_UPD_REFUSED": "tilladelse nægtet",
+  "ERR_UPD_RUNNING": "appen er åben: luk den og prøv igen",
   "ERR_UPD_SIGNATURE": "ugyldig signatur eller beskadiget fil",
   "ERR_UPD_SPACE": "ikke nok diskplads",
   "ERR_UPD_STEP": "dette trin mislykkedes efter installationen",

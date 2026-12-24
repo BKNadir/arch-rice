@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "outra instalação está em curso",
   "ERR_UPD_NEEDED_BY_X": "%1 ainda precisa da versão antiga",
   "ERR_UPD_REFUSED": "permissão recusada",
+  "ERR_UPD_RUNNING": "a aplicação está aberta: fecha-a e tenta de novo",
   "ERR_UPD_SIGNATURE": "assinatura inválida ou ficheiro danificado",
   "ERR_UPD_SPACE": "espaço em disco insuficiente",
   "ERR_UPD_STEP": "este passo falhou depois da instalação",

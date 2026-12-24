@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "başka bir kurulum sürüyor",
   "ERR_UPD_NEEDED_BY_X": "%1 hâlâ eski sürüme ihtiyaç duyuyor",
   "ERR_UPD_REFUSED": "izin reddedildi",
+  "ERR_UPD_RUNNING": "uygulama açık: kapatıp yeniden dene",
   "ERR_UPD_SIGNATURE": "geçersiz imza veya bozuk dosya",
   "ERR_UPD_SPACE": "yeterli disk alanı yok",
   "ERR_UPD_STEP": "bu adım kurulumdan sonra başarısız oldu",

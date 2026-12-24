@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "다른 설치가 진행 중",
   "ERR_UPD_NEEDED_BY_X": "아직 이전 버전이 필요한 패키지: %1",
   "ERR_UPD_REFUSED": "권한이 거부됨",
+  "ERR_UPD_RUNNING": "앱이 열려 있음: 닫고 다시 시도하세요",
   "ERR_UPD_SIGNATURE": "서명이 잘못되었거나 파일이 손상됨",
   "ERR_UPD_SPACE": "디스크 공간 부족",
   "ERR_UPD_STEP": "설치 후 이 단계가 실패함",

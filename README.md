@@ -48,7 +48,7 @@ Restart once the installation is finished.
 
 ## Updates
 
-An icon appears in the bar when there are updates (pacman, the AUR with yay, Flatpak). A click asks
+An icon appears in the bar when there are updates (pacman, the AUR with yay or paru, Flatpak, Snap). A click asks
 first, then installs everything: a package that cannot be updated is set aside, and a notification
 lists those with the reason. Another icon tells when the PC has to be restarted, or the session
 closed. The administrator password is only asked if `sudo` asks for it on this computer.

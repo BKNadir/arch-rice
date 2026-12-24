@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "hay otra instalación en curso",
   "ERR_UPD_NEEDED_BY_X": "%1 todavía necesita la versión anterior",
   "ERR_UPD_REFUSED": "permiso denegado",
+  "ERR_UPD_RUNNING": "la aplicación está abierta: ciérrala y vuelve a intentarlo",
   "ERR_UPD_SIGNATURE": "firma no válida o archivo dañado",
   "ERR_UPD_SPACE": "no hay suficiente espacio en disco",
   "ERR_UPD_STEP": "este paso ha fallado después de la instalación",

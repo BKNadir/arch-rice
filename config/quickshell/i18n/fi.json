@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "toinen asennus on käynnissä",
   "ERR_UPD_NEEDED_BY_X": "%1 tarvitsee yhä vanhan version",
   "ERR_UPD_REFUSED": "lupa evätty",
+  "ERR_UPD_RUNNING": "sovellus on auki: sulje se ja yritä uudelleen",
   "ERR_UPD_SIGNATURE": "virheellinen allekirjoitus tai vioittunut tiedosto",
   "ERR_UPD_SPACE": "levytila ei riitä",
   "ERR_UPD_STEP": "tämä vaihe epäonnistui asennuksen jälkeen",

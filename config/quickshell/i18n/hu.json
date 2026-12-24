@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "egy másik telepítés folyamatban van",
   "ERR_UPD_NEEDED_BY_X": "%1: még a régi verzióra van szüksége",
   "ERR_UPD_REFUSED": "engedély megtagadva",
+  "ERR_UPD_RUNNING": "az alkalmazás meg van nyitva: zárd be, és próbáld újra",
   "ERR_UPD_SIGNATURE": "érvénytelen aláírás vagy sérült fájl",
   "ERR_UPD_SPACE": "nincs elég hely a lemezen",
   "ERR_UPD_STEP": "ez a lépés a telepítés után nem sikerült",

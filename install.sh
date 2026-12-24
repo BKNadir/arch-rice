@@ -71,6 +71,7 @@ install_links() {
 
 # ---- Programs offered (packages/apps.txt): everything is asked first, then installed in one go
 APPS_REPO=() APPS_AUR=() WANT_YAY="" WANT_FLATPAK="" WANT_MULTILIB=""
+has_aur() { command -v yay >/dev/null || command -v paru >/dev/null; }
 installed() { pacman -T "$@" >/dev/null 2>&1; }
 
 ask_yes() {   # <question>
@@ -137,6 +138,8 @@ choose_apps() {
     info "Programs to install (press Enter to skip any question)"
     if command -v yay >/dev/null; then
         info "yay is already installed"; WANT_YAY=1
+    elif command -v paru >/dev/null; then
+        info "paru is already installed: it is used for the AUR"; WANT_YAY=1
     elif ask_yes "Install yay? It gives access to the programs of the AUR (Brave, ONLYOFFICE…), and the updates icon of the bar needs it to update them."; then
         WANT_YAY=1
     fi
@@ -155,7 +158,7 @@ choose_apps() {
     done
     echo
     local -a all=("${APPS_REPO[@]}" "${APPS_AUR[@]}")
-    [ -z "$WANT_YAY" ] || command -v yay >/dev/null || all=(yay "${all[@]}")
+    [ -z "$WANT_YAY" ] || has_aur || all=(yay "${all[@]}")
     if [ ${#all[@]} -gt 0 ]; then info "To install: ${all[*]}"; else info "No program to add"; fi
 }
 
@@ -183,6 +186,7 @@ YAY=""
 get_yay() {
     [ -z "$YAY" ] || return 0
     if command -v yay >/dev/null; then YAY=yay; return; fi
+    if command -v paru >/dev/null; then YAY=paru; return; fi
     local tmp; tmp="$(mktemp -d)"
     git clone -q https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
     if [ -n "$WANT_YAY" ]; then
@@ -198,7 +202,10 @@ get_yay() {
         trap "rm -rf '$tmp'" EXIT
     fi
 }
-from_aur() { get_yay && "$YAY" -S --needed --answerdiff None --answerclean None "$@"; }
+from_aur() {
+    get_yay || return
+    if [ "$YAY" = paru ]; then paru -S --needed --skipreview "$@"; else "$YAY" -S --needed --answerdiff None --answerclean None "$@"; fi
+}
 
 # On their own: a program that fails does not stop the desktop
 install_apps() {
@@ -456,7 +463,7 @@ elif [ "${1:-}" = "--gpu" ]; then
     detect_gpus
 elif [ "${1:-}" = "--apps" ]; then
     choose_apps
-    if [ ${#APPS_REPO[@]} -gt 0 ] || [ ${#APPS_AUR[@]} -gt 0 ] || { [ -n "$WANT_YAY" ] && ! command -v yay >/dev/null; }; then
+    if [ ${#APPS_REPO[@]} -gt 0 ] || [ ${#APPS_AUR[@]} -gt 0 ] || { [ -n "$WANT_YAY" ] && ! has_aur; }; then
         [ -z "$WANT_MULTILIB" ] || detect_gpus
         enable_multilib
         sudo pacman -Syu
@@ -470,6 +477,6 @@ else
     install_user
     install_my_phone || warn "My Phone could not be installed"
     info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
-    info "Updates: an icon appears in the bar when there are some (pacman$(! command -v yay >/dev/null || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak'))."
+    info "Updates: an icon appears in the bar when there are some (pacman$(! has_aur || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak')$(! command -v snap >/dev/null || printf ', Snap'))."
     info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

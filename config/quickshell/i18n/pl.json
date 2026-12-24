@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "trwa inna instalacja",
   "ERR_UPD_NEEDED_BY_X": "%1 nadal wymaga starej wersji",
   "ERR_UPD_REFUSED": "odmowa uprawnień",
+  "ERR_UPD_RUNNING": "aplikacja jest otwarta: zamknij ją i spróbuj ponownie",
   "ERR_UPD_SIGNATURE": "nieprawidłowy podpis lub uszkodzony plik",
   "ERR_UPD_SPACE": "za mało miejsca na dysku",
   "ERR_UPD_STEP": "ten krok nie powiódł się po instalacji",

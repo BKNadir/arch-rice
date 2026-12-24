@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "probíhá jiná instalace",
   "ERR_UPD_NEEDED_BY_X": "%1 stále potřebuje starou verzi",
   "ERR_UPD_REFUSED": "oprávnění odmítnuto",
+  "ERR_UPD_RUNNING": "aplikace je spuštěná: zavři ji a zkus to znovu",
   "ERR_UPD_SIGNATURE": "neplatný podpis nebo poškozený soubor",
   "ERR_UPD_SPACE": "nedostatek místa na disku",
   "ERR_UPD_STEP": "tento krok po instalaci selhal",

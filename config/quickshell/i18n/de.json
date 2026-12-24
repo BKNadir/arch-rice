@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "eine andere Installation läuft",
   "ERR_UPD_NEEDED_BY_X": "%1 braucht noch die alte Version",
   "ERR_UPD_REFUSED": "Berechtigung verweigert",
+  "ERR_UPD_RUNNING": "die App ist geöffnet: schließe sie und versuche es erneut",
   "ERR_UPD_SIGNATURE": "ungültige Signatur oder beschädigte Datei",
   "ERR_UPD_SPACE": "nicht genug Speicherplatz",
   "ERR_UPD_STEP": "dieser Schritt ist nach der Installation fehlgeschlagen",

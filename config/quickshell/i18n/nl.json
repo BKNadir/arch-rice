@@ -408,6 +408,7 @@
   "ERR_UPD_LOCKED": "er loopt een andere installatie",
   "ERR_UPD_NEEDED_BY_X": "%1 heeft de oude versie nog nodig",
   "ERR_UPD_REFUSED": "toestemming geweigerd",
+  "ERR_UPD_RUNNING": "de app is geopend: sluit hem en probeer opnieuw",
   "ERR_UPD_SIGNATURE": "ongeldige handtekening of beschadigd bestand",
   "ERR_UPD_SPACE": "niet genoeg schijfruimte",
   "ERR_UPD_STEP": "deze stap is na de installatie mislukt",
