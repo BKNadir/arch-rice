@@ -1,12 +1,12 @@
 #!/bin/sh
-# arch-rice session manager (greeter), started by greetd as the `greeter` user.
+# simple-arch session manager (greeter), started by greetd as the `greeter` user.
 # Runs the Quickshell greeter as a fullscreen layer surface inside a minimal Hyprland
 # session (no window, no decorations, Hyprland handles HiDPI scaling). If the graphical
 # greeter cannot start, falls back to tuigreet so the machine always stays usable.
 
-GREETER_DIR=/usr/share/arch-rice-greeter
-STATE_DIR=/var/lib/arch-rice-greeter
-CACHE_DIR=/var/cache/arch-rice-greeter
+GREETER_DIR=/usr/share/simple-arch-greeter
+STATE_DIR=/var/lib/simple-arch-greeter
+CACHE_DIR=/var/cache/simple-arch-greeter
 FALLBACK="tuigreet --time --remember --asterisks --cmd start-hyprland"
 
 rt=""
@@ -28,7 +28,7 @@ command -v qs >/dev/null 2>&1 || fallback
 
 # greetd gives the greeter a minimal environment (HOME=/, no runtime dir): use a private
 # temporary directory for the whole session (home, Wayland socket, caches, IPC).
-rt=$(mktemp -d /tmp/arch-rice-greeter.XXXXXX 2>/dev/null) || fallback
+rt=$(mktemp -d /tmp/simple-arch-greeter.XXXXXX 2>/dev/null) || fallback
 trap cleanup EXIT INT TERM
 mkdir -p "$rt/home" "$rt/run" "$rt/cache" "$rt/state" "$rt/config"
 chmod 700 "$rt/run"
@@ -72,7 +72,7 @@ fi
 # Graphical greeter: minimal Hyprland (display scale, layer-shell) + Quickshell overlay.
 # If Hyprland or Quickshell dies during startup, fall back to tuigreet.
 # See the lspci in there
-PATH="/usr/local/lib/arch-rice/fast-start:$PATH"
+PATH="/usr/local/lib/simple-arch/fast-start:$PATH"
 export PATH
 
 # Hyprland closes by itself once signed in: greetd waits for this script to end before it

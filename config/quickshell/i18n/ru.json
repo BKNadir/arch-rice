@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Сменить пароль связки ключей",
   "KEYRING_ENTER_KEY": "Введи ключ связки.",
   "KEYRING_KEY": "Ключ связки",
-  "KEYRING_KEY_HINT": "Для пароля связки, отличного от пароля сеанса. Хранится в ~/.config/arch-rice/keyring.key, доступен только твоей учётной записи.",
+  "KEYRING_KEY_HINT": "Для пароля связки, отличного от пароля сеанса. Хранится в ~/.config/simple-arch/keyring.key, доступен только твоей учётной записи.",
   "KEYRING_KEY_REMOVED": "Ключ удалён.",
   "KEYRING_KEY_SAVED": "Ключ сохранён.",
   "KEYRING_KEY_SAVED_AUTO": "Ключ сохранён: связка разблокируется автоматически при входе.",

@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Đổi mật khẩu chùm khóa",
   "KEYRING_ENTER_KEY": "Hãy nhập khóa của chùm khóa.",
   "KEYRING_KEY": "Khóa của chùm khóa",
-  "KEYRING_KEY_HINT": "Dành cho mật khẩu chùm khóa khác với mật khẩu phiên. Lưu trong ~/.config/arch-rice/keyring.key, chỉ tài khoản của bạn đọc được.",
+  "KEYRING_KEY_HINT": "Dành cho mật khẩu chùm khóa khác với mật khẩu phiên. Lưu trong ~/.config/simple-arch/keyring.key, chỉ tài khoản của bạn đọc được.",
   "KEYRING_KEY_REMOVED": "Đã gỡ khóa.",
   "KEYRING_KEY_SAVED": "Đã lưu khóa.",
   "KEYRING_KEY_SAVED_AUTO": "Đã lưu khóa: chùm khóa tự mở khi đăng nhập.",

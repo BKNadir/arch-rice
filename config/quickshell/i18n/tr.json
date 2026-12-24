@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Anahtarlık parolasını değiştir",
   "KEYRING_ENTER_KEY": "Anahtarlığın anahtarını gir.",
   "KEYRING_KEY": "Anahtarlık anahtarı",
-  "KEYRING_KEY_HINT": "Oturum parolandan farklı bir anahtarlık parolası için. ~/.config/arch-rice/keyring.key içinde saklanır, yalnızca senin hesabın okuyabilir.",
+  "KEYRING_KEY_HINT": "Oturum parolandan farklı bir anahtarlık parolası için. ~/.config/simple-arch/keyring.key içinde saklanır, yalnızca senin hesabın okuyabilir.",
   "KEYRING_KEY_REMOVED": "Anahtar kaldırıldı.",
   "KEYRING_KEY_SAVED": "Anahtar kaydedildi.",
   "KEYRING_KEY_SAVED_AUTO": "Anahtar kaydedildi: anahtarlığın kilidi oturum açılınca kendiliğinden açılır.",

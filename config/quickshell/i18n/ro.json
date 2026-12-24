@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Schimbă parola brelocului",
   "KEYRING_ENTER_KEY": "Introdu cheia brelocului.",
   "KEYRING_KEY": "Cheia brelocului",
-  "KEYRING_KEY_HINT": "Pentru o parolă a brelocului diferită de cea a sesiunii. Păstrată în ~/.config/arch-rice/keyring.key, lizibilă doar de contul tău.",
+  "KEYRING_KEY_HINT": "Pentru o parolă a brelocului diferită de cea a sesiunii. Păstrată în ~/.config/simple-arch/keyring.key, lizibilă doar de contul tău.",
   "KEYRING_KEY_REMOVED": "Cheie eliminată.",
   "KEYRING_KEY_SAVED": "Cheie salvată.",
   "KEYRING_KEY_SAVED_AUTO": "Cheie salvată: brelocul se deblochează automat la conectare.",

@@ -4,12 +4,12 @@
 # Usage: quiet-grub.sh [/etc/grub.d/10_linux]   (safe to run again; run grub-mkconfig afterwards)
 set -eu
 file=${1:-/etc/grub.d/10_linux}
-grep -q 'arch-rice: quiet' "$file" && exit 0
+grep -q 'simple-arch: quiet' "$file" && exit 0
 new=$(mktemp)
 awk '
     # First thing in the entry: black text on black, then a clean screen.
     !done && /^  if \[ x\$type != xrecovery \] ; then$/ {
-        print "  if [ \"x$type\" = xsimple ]; then   # arch-rice: quiet"
+        print "  if [ \"x$type\" = xsimple ]; then   # simple-arch: quiet"
         print "      printf \"\\tset color_normal=black/black\\n\\tclear\\n\""
         print "  fi"
         done = 1

@@ -1,0 +1,11 @@
+[Unit]
+Description=simple-arch: rename the user account queued from the settings
+After=local-fs.target
+Before=greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/simple-arch-rename-user apply
+
+[Install]
+WantedBy=greetd.service

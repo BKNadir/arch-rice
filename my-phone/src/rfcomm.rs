@@ -45,7 +45,7 @@ impl Channel {
     pub fn open(phone: &str, service: &str) -> Outcome<Self> {
         let bus = Connection::system()?;
         let (sender, opened): (_, Receiver<OwnedFd>) = channel();
-        let path = ObjectPath::try_from("/org/archrice/myphone/profile")?;
+        let path = ObjectPath::try_from("/org/simplearch/myphone/profile")?;
         bus.object_server().at(&path, Handler(Mutex::new(sender)))?;
         let options = HashMap::from([
             ("Role", Value::from("client")),

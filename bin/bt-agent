@@ -22,7 +22,7 @@ from gi.repository import Gio, GLib
 # Services: the one that carries music, and the one of the devices that send it (phones)
 MUSIC, MUSIC_SENDER = "0000110d-", "0000110a-"
 REFUSAL_DELAY = 8
-AGENT_PATH = "/org/archrice/btagent"
+AGENT_PATH = "/org/simplearch/btagent"
 CAPABILITY = "KeyboardDisplay"
 
 INTROSPECTION = """

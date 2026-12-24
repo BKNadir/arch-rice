@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Rename a local user account (login name, primary group, home directory).
 #
-#   sudo arch-rice-rename-user schedule <new-name>   queue a rename for the next boot
-#   sudo arch-rice-rename-user cancel                remove the queued rename
-#        arch-rice-rename-user pending               print "<old> <new>" if a rename is queued
-#        arch-rice-rename-user apply                 run by arch-rice-rename-user.service at boot
+#   sudo simple-arch-rename-user schedule <new-name>   queue a rename for the next boot
+#   sudo simple-arch-rename-user cancel                remove the queued rename
+#        simple-arch-rename-user pending               print "<old> <new>" if a rename is queued
+#        simple-arch-rename-user apply                 run by simple-arch-rename-user.service at boot
 #
 # The rename cannot run while the account is logged in, so it is scheduled and applied
-# by a oneshot service ordered before greetd (see arch-rice-rename-user.service).
+# by a oneshot service ordered before greetd (see simple-arch-rename-user.service).
 set -euo pipefail
 
-PENDING=/var/lib/arch-rice-rename-user
-UNIT=arch-rice-rename-user.service
+PENDING=/var/lib/simple-arch-rename-user
+UNIT=simple-arch-rename-user.service
 VALID='^[a-z_][a-z0-9_-]{0,31}$'
 
-die() { echo "arch-rice-rename-user: $*" >&2; exit 1; }
+die() { echo "simple-arch-rename-user: $*" >&2; exit 1; }
 
 is_valid_name() { [[ "$1" =~ $VALID ]]; }
 
@@ -69,7 +69,7 @@ apply() {
         systemctl disable "$UNIT" >/dev/null 2>&1 || true
     }
     if ! ( check_names "$old" "$new" ) 2>/dev/null; then
-        echo "arch-rice-rename-user: renommage annulé (vérification échouée)" >&2
+        echo "simple-arch-rename-user: renommage annulé (vérification échouée)" >&2
         cleanup
         return 0
     fi
@@ -86,7 +86,7 @@ apply() {
     fi
     if [ "$oldhome" = "/home/$old" ] && [ -d "$oldhome" ]; then
         if [ -e "$newhome" ]; then
-            echo "arch-rice-rename-user: $newhome existe déjà, dossier personnel non déplacé" >&2
+            echo "simple-arch-rename-user: $newhome existe déjà, dossier personnel non déplacé" >&2
             usermod -d "$newhome" "$new"
         else
             usermod -d "$newhome" -m "$new"
@@ -117,9 +117,9 @@ apply() {
     fi
 
     # The greeter remembers the last login name.
-    if [ -f /var/lib/arch-rice-greeter/last-user ]; then
-        if [ "$(cat /var/lib/arch-rice-greeter/last-user)" = "$old" ]; then
-            printf '%s\n' "$new" > /var/lib/arch-rice-greeter/last-user
+    if [ -f /var/lib/simple-arch-greeter/last-user ]; then
+        if [ "$(cat /var/lib/simple-arch-greeter/last-user)" = "$old" ]; then
+            printf '%s\n' "$new" > /var/lib/simple-arch-greeter/last-user
         fi
     fi
 
@@ -132,5 +132,5 @@ case "${1:-apply}" in
     cancel)   cancel ;;
     pending)  pending ;;
     apply)    apply ;;
-    *)        die "usage : arch-rice-rename-user schedule <nouveau> | cancel | pending | apply" ;;
+    *)        die "usage : simple-arch-rename-user schedule <nouveau> | cancel | pending | apply" ;;
 esac

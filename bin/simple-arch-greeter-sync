@@ -10,7 +10,7 @@
 # Called by Quickshell at startup and on every appearance change; safe to run at any time.
 set -u
 
-DST="${ARCH_RICE_GREETER_DIR:-/var/lib/arch-rice-greeter}"
+DST="${SIMPLE_ARCH_GREETER_DIR:-/var/lib/simple-arch-greeter}"
 [ -d "$DST" ] && [ -w "$DST" ] || exit 0
 
 home="${HOME:-}"

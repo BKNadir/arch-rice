@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Session wrapper for Hyprland started from the arch-rice greeter.
+# Session wrapper for Hyprland started from the simple-arch greeter.
 #
 # greetd starts the session on the login VT as soon as the greeter exits, and the VT
 # switches back to console text until Hyprland takes over the display. Instead of a
@@ -7,11 +7,11 @@
 # black and hides the cursor, then starts the session with its output redirected to a
 # log file so nothing overwrites the screen while Hyprland initializes.
 #
-# Usage (from Greeter.qml): arch-rice-greeter-session /usr/bin/start-hyprland
+# Usage (from Greeter.qml): simple-arch-greeter-session /usr/bin/start-hyprland
 import os
 import sys
 
-FAST_START = "/usr/local/lib/arch-rice/fast-start"    # see the lspci in there
+FAST_START = "/usr/local/lib/simple-arch/fast-start"    # see the lspci in there
 
 
 def clear_console():
@@ -23,7 +23,7 @@ def clear_console():
 def main():
     argv = sys.argv[1:]
     if not argv:
-        sys.stderr.write("usage: arch-rice-greeter-session COMMAND [ARGS...]\n")
+        sys.stderr.write("usage: simple-arch-greeter-session COMMAND [ARGS...]\n")
         return 2
 
     clear_console()
@@ -34,7 +34,7 @@ def main():
     # the compositor draws its first frame.
     state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
         os.path.expanduser("~"), ".local", "state")
-    log_path = os.path.join(state_home, "arch-rice", "greeter-session.log")
+    log_path = os.path.join(state_home, "simple-arch", "greeter-session.log")
     devnull = os.open(os.devnull, os.O_RDONLY)
     try:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)

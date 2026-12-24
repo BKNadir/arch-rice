@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Manage the GNOME keyring ("login" collection) from the settings UI and at session start.
 #
-#   arch-rice-keyring status            print locked=0|1 and saved=0|1
-#   arch-rice-keyring save              read a key from stdin, check it, store it for auto-unlock
-#   arch-rice-keyring forget            remove the stored key
-#   arch-rice-keyring change            read "old\nnew\n" from stdin and change the keyring password
-#   arch-rice-keyring auto              unlock the login keyring at session start with the stored key
+#   simple-arch-keyring status            print locked=0|1 and saved=0|1
+#   simple-arch-keyring save              read a key from stdin, check it, store it for auto-unlock
+#   simple-arch-keyring forget            remove the stored key
+#   simple-arch-keyring change            read "old\nnew\n" from stdin and change the keyring password
+#   simple-arch-keyring auto              unlock the login keyring at session start with the stored key
 #
-# The stored key lives in ~/.config/arch-rice/keyring.key (0600, directory 0700).
+# The stored key lives in ~/.config/simple-arch/keyring.key (0600, directory 0700).
 # Passwords are passed on stdin (one per line) so they never show up in the process list.
 import os
 import sys
@@ -25,7 +25,7 @@ TIMEOUT = 60000  # ms: re-encrypting a large keyring can take a while
 
 def key_path():
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-    return os.path.join(base, "arch-rice", "keyring.key")
+    return os.path.join(base, "simple-arch", "keyring.key")
 
 
 def bus():
@@ -171,7 +171,7 @@ def main():
     elif cmd == "auto":
         cmd_auto(conn)
     else:
-        sys.stderr.write("usage: arch-rice-keyring status|save|forget|change|auto\n")
+        sys.stderr.write("usage: simple-arch-keyring status|save|forget|change|auto\n")
         sys.exit(2)
 
 

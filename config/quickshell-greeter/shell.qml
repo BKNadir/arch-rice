@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Greetd
 
-// Entry point of the arch-rice session manager (greeter).
+// Entry point of the simple-arch session manager (greeter).
 // Preview in the current session (floating window, simulated sign-in):
 //   qs -p ~/dotfiles/config/quickshell-greeter
 // or the helper: ~/.local/bin/qs-greeter-demo
@@ -25,7 +25,7 @@ ShellRoot {
     FloatingWindow {
         id: preview
         visible: !GreeterInfo.live
-        title: "arch-rice — " + I18n.t("DEMO_PREVIEW")
+        title: "simple-arch — " + I18n.t("DEMO_PREVIEW")
         implicitWidth: 1120
         implicitHeight: 760
         minimumSize: Qt.size(860, 620)
@@ -52,7 +52,7 @@ ShellRoot {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        WlrLayershell.namespace: "arch-rice-greeter"
+        WlrLayershell.namespace: "simple-arch-greeter"
 
         Loader {
             anchors.fill: parent

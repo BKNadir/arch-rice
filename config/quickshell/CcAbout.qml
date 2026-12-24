@@ -114,6 +114,6 @@ Column {
     Row {
         spacing: 8
         CcButton { icon: "󰆏"; text: I18n.t("COPY_INFO"); onClicked: Quickshell.execDetached(["wl-copy", root.summary]) }
-        CcButton { icon: "󰊤"; text: "arch-rice"; onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/BKNadir/arch-rice"]) }
+        CcButton { icon: "󰊤"; text: "simple-arch"; onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/BKNadir/simple-arch"]) }
     }
 }

@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Ubah kata sandi gantungan kunci",
   "KEYRING_ENTER_KEY": "Masukkan kunci gantungan kunci.",
   "KEYRING_KEY": "Kunci gantungan kunci",
-  "KEYRING_KEY_HINT": "Untuk kata sandi gantungan kunci yang berbeda dari kata sandi sesi. Disimpan di ~/.config/arch-rice/keyring.key, hanya dapat dibaca oleh akunmu.",
+  "KEYRING_KEY_HINT": "Untuk kata sandi gantungan kunci yang berbeda dari kata sandi sesi. Disimpan di ~/.config/simple-arch/keyring.key, hanya dapat dibaca oleh akunmu.",
   "KEYRING_KEY_REMOVED": "Kunci dihapus.",
   "KEYRING_KEY_SAVED": "Kunci disimpan.",
   "KEYRING_KEY_SAVED_AUTO": "Kunci disimpan: gantungan kunci terbuka otomatis saat masuk.",

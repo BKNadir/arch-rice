@@ -53,20 +53,20 @@ install_links() {
         link "$f" "$HOME/.local/share/dbus-1/services/$(basename "$f")"
     done
     # Folders open in the DE's file manager
-    xdg-mime default arch-rice-folder.desktop inode/directory || true
+    xdg-mime default simple-arch-folder.desktop inode/directory || true
     # KDE, if it is installed too: its own file manager there, and it leaves the GTK theme of the DE alone
     [ -e "$HOME/.config/kde-mimeapps.list" ] ||
         printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' > "$HOME/.config/kde-mimeapps.list"
     grep -qs '^\[Module-gtkconfig\]' "$HOME/.config/kded5rc" ||      # KDE 6 still reads this name
         printf '[Module-gtkconfig]\nautoload=false\n' >> "$HOME/.config/kded5rc"
     # KDE writes its icons, cursor and buttons in the GNOME settings: give it its own database
-    mkdir -p "$HOME/.config/arch-rice" "$HOME/.config/plasma-workspace/env" "$HOME/.config/plasma-workspace/shutdown"
-    printf 'user-db:kde\nuser-db:user\n' > "$HOME/.config/arch-rice/dconf-kde.profile"
-    printf 'export DCONF_PROFILE="$HOME/.config/arch-rice/dconf-kde.profile"\n' \
-        > "$HOME/.config/plasma-workspace/env/arch-rice-dconf.sh"
+    mkdir -p "$HOME/.config/simple-arch" "$HOME/.config/plasma-workspace/env" "$HOME/.config/plasma-workspace/shutdown"
+    printf 'user-db:kde\nuser-db:user\n' > "$HOME/.config/simple-arch/dconf-kde.profile"
+    printf 'export DCONF_PROFILE="$HOME/.config/simple-arch/dconf-kde.profile"\n' \
+        > "$HOME/.config/plasma-workspace/env/simple-arch-dconf.sh"
     printf '#!/bin/sh\n# Keep the KDE database out of a session opened right after\nsystemctl --user unset-environment DCONF_PROFILE\n' \
-        > "$HOME/.config/plasma-workspace/shutdown/arch-rice-dconf.sh"
-    chmod +x "$HOME/.config/plasma-workspace/shutdown/arch-rice-dconf.sh"
+        > "$HOME/.config/plasma-workspace/shutdown/simple-arch-dconf.sh"
+    chmod +x "$HOME/.config/plasma-workspace/shutdown/simple-arch-dconf.sh"
 }
 
 # ---- Programs offered (packages/apps.txt): everything is asked first, then installed in one go
@@ -348,24 +348,24 @@ install_system() {
     # Unlock the GNOME keyring (login keyring) with the login password at session start
     sudo install -Dm644 "$DOT/system/etc/pam.d/greetd" /etc/pam.d/greetd
     # Scheduled user rename (applied before greetd on next boot, from the settings)
-    sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-rename-user" /usr/local/bin/arch-rice-rename-user
-    sudo install -Dm644 "$DOT/system/etc/systemd/system/arch-rice-rename-user.service" /etc/systemd/system/arch-rice-rename-user.service
+    sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-rename-user" /usr/local/bin/simple-arch-rename-user
+    sudo install -Dm644 "$DOT/system/etc/systemd/system/simple-arch-rename-user.service" /etc/systemd/system/simple-arch-rename-user.service
     sudo systemctl daemon-reload
-    sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter" /usr/local/bin/arch-rice-greeter
-    sudo install -Dm755 "$DOT/system/usr/local/bin/arch-rice-greeter-session" /usr/local/bin/arch-rice-greeter-session
-    sudo install -Dm755 "$DOT/system/usr/local/lib/arch-rice/fast-start/lspci" /usr/local/lib/arch-rice/fast-start/lspci
+    sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-greeter" /usr/local/bin/simple-arch-greeter
+    sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-greeter-session" /usr/local/bin/simple-arch-greeter-session
+    sudo install -Dm755 "$DOT/system/usr/local/lib/simple-arch/fast-start/lspci" /usr/local/lib/simple-arch/fast-start/lspci
     # Greeter files, outside $HOME so the `greeter` user can read them
-    sudo rm -rf /usr/share/arch-rice-greeter
-    sudo install -d -m755 /usr/share/arch-rice-greeter
-    sudo cp -r "$DOT/config/quickshell-greeter/." /usr/share/arch-rice-greeter/
-    sudo cp "$DOT/config/hypr/screens.lua" /usr/share/arch-rice-greeter/      # the same screens as the desktop
-    sudo chown -R root:root /usr/share/arch-rice-greeter
-    sudo chmod -R u=rwX,go=rX /usr/share/arch-rice-greeter
+    sudo rm -rf /usr/share/simple-arch-greeter
+    sudo install -d -m755 /usr/share/simple-arch-greeter
+    sudo cp -r "$DOT/config/quickshell-greeter/." /usr/share/simple-arch-greeter/
+    sudo cp "$DOT/config/hypr/screens.lua" /usr/share/simple-arch-greeter/      # the same screens as the desktop
+    sudo chown -R root:root /usr/share/simple-arch-greeter
+    sudo chmod -R u=rwX,go=rX /usr/share/simple-arch-greeter
     # Appearance shared with the greeter: written by the DE (this user), read by `greeter`
-    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter
-    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/arch-rice-greeter/i18n
+    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/simple-arch-greeter
+    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/simple-arch-greeter/i18n
     # Its cache, kept between two starts (greetd's package creates the `greeter` user)
-    sudo install -d -m700 -o greeter -g greeter /var/cache/arch-rice-greeter
+    sudo install -d -m700 -o greeter -g greeter /var/cache/simple-arch-greeter
 
     info "Plymouth boot screen (animated Arch logo)"
     sudo rm -rf /usr/share/plymouth/themes/arch-animated
@@ -408,8 +408,8 @@ install_system() {
     install_vpn
 
     info "Theme, wallpaper and translations of the login screen"
-    "$DOT/bin/arch-rice-greeter-sync" || true
-    printf '%s\n' "$USER" > /var/lib/arch-rice-greeter/last-user 2>/dev/null || true
+    "$DOT/bin/simple-arch-greeter-sync" || true
+    printf '%s\n' "$USER" > /var/lib/simple-arch-greeter/last-user 2>/dev/null || true
 }
 
 install_my_phone() {
@@ -439,15 +439,15 @@ install_user() {
     local wall="$HOME/Pictures/wallpaper"
     mkdir -p "$wall"
     if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
-        info "Default wallpaper: $wall/arch-rice.png"
+        info "Default wallpaper: $wall/simple-arch.png"
         mkdir -p "$wall"
         magick -size 3840x2160 -define gradient:angle=135 gradient:'#1b1f3a'-'#5b3a8c' \
             \( -size 3840x2160 radial-gradient:'#7aa2ff66'-'#00000000' \) -compose screen -composite \
-            "$wall/arch-rice.png"
+            "$wall/simple-arch.png"
     fi
 
     info "Sharing the theme with the login screen"
-    "$DOT/bin/arch-rice-greeter-sync" || true
+    "$DOT/bin/simple-arch-greeter-sync" || true
 }
 
 if [ "${1:-}" = "--links" ]; then

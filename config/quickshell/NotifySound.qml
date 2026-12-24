@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Sons de notification fournis avec arch-rice (originaux et libres) et son personnalisé.
+// Sons de notification fournis avec simple-arch (originaux et libres) et son personnalisé.
 // Settings.notifySoundFile contient l'identifiant d'un son inclus ou le chemin absolu d'un fichier.
 Singleton {
     id: root

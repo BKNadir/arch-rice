@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "कीरिंग का पासवर्ड बदलें",
   "KEYRING_ENTER_KEY": "कीरिंग की कुंजी दर्ज करें।",
   "KEYRING_KEY": "कीरिंग कुंजी",
-  "KEYRING_KEY_HINT": "सत्र के पासवर्ड से अलग कीरिंग पासवर्ड के लिए। ~/.config/arch-rice/keyring.key में सहेजी जाती है, केवल आपका खाता पढ़ सकता है।",
+  "KEYRING_KEY_HINT": "सत्र के पासवर्ड से अलग कीरिंग पासवर्ड के लिए। ~/.config/simple-arch/keyring.key में सहेजी जाती है, केवल आपका खाता पढ़ सकता है।",
   "KEYRING_KEY_REMOVED": "कुंजी हटाई गई।",
   "KEYRING_KEY_SAVED": "कुंजी सहेजी गई।",
   "KEYRING_KEY_SAVED_AUTO": "कुंजी सहेजी गई: लॉगिन पर कीरिंग अपने आप खुल जाती है।",

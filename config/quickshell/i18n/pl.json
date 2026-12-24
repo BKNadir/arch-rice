@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Zmień hasło pęku kluczy",
   "KEYRING_ENTER_KEY": "Podaj klucz pęku kluczy.",
   "KEYRING_KEY": "Klucz pęku kluczy",
-  "KEYRING_KEY_HINT": "Dla hasła pęku kluczy innego niż hasło sesji. Zapisany w ~/.config/arch-rice/keyring.key, czytelny tylko dla twojego konta.",
+  "KEYRING_KEY_HINT": "Dla hasła pęku kluczy innego niż hasło sesji. Zapisany w ~/.config/simple-arch/keyring.key, czytelny tylko dla twojego konta.",
   "KEYRING_KEY_REMOVED": "Klucz usunięty.",
   "KEYRING_KEY_SAVED": "Klucz zapisany.",
   "KEYRING_KEY_SAVED_AUTO": "Klucz zapisany: pęk kluczy odblokuje się automatycznie przy logowaniu.",

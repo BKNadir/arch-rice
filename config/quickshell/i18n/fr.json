@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Changer le mot de passe du trousseau",
   "KEYRING_ENTER_KEY": "Entre la clé du trousseau.",
   "KEYRING_KEY": "Clé du trousseau",
-  "KEYRING_KEY_HINT": "Pour un mot de passe de trousseau différent de celui de la session. Enregistrée dans ~/.config/arch-rice/keyring.key, lisible par ton compte uniquement.",
+  "KEYRING_KEY_HINT": "Pour un mot de passe de trousseau différent de celui de la session. Enregistrée dans ~/.config/simple-arch/keyring.key, lisible par ton compte uniquement.",
   "KEYRING_KEY_REMOVED": "Clé supprimée.",
   "KEYRING_KEY_SAVED": "Clé enregistrée.",
   "KEYRING_KEY_SAVED_AUTO": "Clé enregistrée : le trousseau est déverrouillé automatiquement à la connexion.",

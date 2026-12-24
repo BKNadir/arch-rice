@@ -1,6 +1,6 @@
 [Lire en français](README.fr.md)
 
-# arch-rice
+# simple-arch
 
 A Wayland desktop for **Arch Linux**: **Hyprland** (Lua configuration) with an interface written
 entirely in **Quickshell** ("liquid glass" style), and a matching Quickshell **login screen**
@@ -23,13 +23,13 @@ The interface is translated into 27 languages.
 On an installed Arch Linux (base system, network and an account with sudo):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BKNadir/simple-arch/main/bootstrap.sh | bash
 ```
 
 Or with the script, from the repository:
 
 ```sh
-git clone https://github.com/BKNadir/arch-rice.git ~/dotfiles
+git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 

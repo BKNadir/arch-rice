@@ -1,5 +1,5 @@
 #!/bin/sh
-# Launches the arch-rice session manager (greeter) preview in a floating window,
+# Launches the simple-arch session manager (greeter) preview in a floating window,
 # without logging out of the current session.
 #   qs-greeter-demo                 only the sessions really installed
 #   qs-greeter-demo --with-samples  also shows sample KDE / GNOME / Xfce entries

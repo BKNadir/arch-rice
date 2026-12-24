@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "キーリングのパスワードを変更",
   "KEYRING_ENTER_KEY": "キーリングのキーを入力してください。",
   "KEYRING_KEY": "キーリングのキー",
-  "KEYRING_KEY_HINT": "セッションと異なるキーリングのパスワード用です。~/.config/arch-rice/keyring.key に保存され、あなたのアカウントだけが読めます。",
+  "KEYRING_KEY_HINT": "セッションと異なるキーリングのパスワード用です。~/.config/simple-arch/keyring.key に保存され、あなたのアカウントだけが読めます。",
   "KEYRING_KEY_REMOVED": "キーを削除しました。",
   "KEYRING_KEY_SAVED": "キーを保存しました。",
   "KEYRING_KEY_SAVED_AUTO": "キーを保存しました: ログイン時にキーリングが自動で解除されます。",

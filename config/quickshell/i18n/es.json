@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Cambiar la contraseña del llavero",
   "KEYRING_ENTER_KEY": "Introduce la clave del llavero.",
   "KEYRING_KEY": "Clave del llavero",
-  "KEYRING_KEY_HINT": "Para una contraseña del llavero distinta de la de tu sesión. Se guarda en ~/.config/arch-rice/keyring.key, legible solo por tu cuenta.",
+  "KEYRING_KEY_HINT": "Para una contraseña del llavero distinta de la de tu sesión. Se guarda en ~/.config/simple-arch/keyring.key, legible solo por tu cuenta.",
   "KEYRING_KEY_REMOVED": "Clave eliminada.",
   "KEYRING_KEY_SAVED": "Clave guardada.",
   "KEYRING_KEY_SAVED_AUTO": "Clave guardada: el llavero se desbloquea automáticamente al iniciar sesión.",

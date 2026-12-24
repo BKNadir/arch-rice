@@ -1,4 +1,4 @@
-# arch-rice
+# simple-arch
 
 [Read in English](README.md)
 
@@ -23,13 +23,13 @@ Interface traduite en 27 langues.
 Sur un Arch Linux installé (base + réseau + un compte avec sudo) :
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BKNadir/simple-arch/main/bootstrap.sh | bash
 ```
 
 Ou avec le script, depuis le dépôt :
 
 ```sh
-git clone https://github.com/BKNadir/arch-rice.git ~/dotfiles
+git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 

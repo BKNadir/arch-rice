@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Wachtwoord van sleutelbos wijzigen",
   "KEYRING_ENTER_KEY": "Voer de sleutel van de sleutelbos in.",
   "KEYRING_KEY": "Sleutel van de sleutelbos",
-  "KEYRING_KEY_HINT": "Voor een sleutelboswachtwoord dat afwijkt van je sessiewachtwoord. Bewaard in ~/.config/arch-rice/keyring.key, alleen leesbaar voor jouw account.",
+  "KEYRING_KEY_HINT": "Voor een sleutelboswachtwoord dat afwijkt van je sessiewachtwoord. Bewaard in ~/.config/simple-arch/keyring.key, alleen leesbaar voor jouw account.",
   "KEYRING_KEY_REMOVED": "Sleutel verwijderd.",
   "KEYRING_KEY_SAVED": "Sleutel opgeslagen.",
   "KEYRING_KEY_SAVED_AUTO": "Sleutel opgeslagen: de sleutelbos wordt automatisch ontgrendeld bij het aanmelden.",

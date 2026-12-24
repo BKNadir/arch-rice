@@ -94,7 +94,7 @@ FocusScope {
         // Hyprland: go through the session wrapper, which clears the console to black
         // while the compositor starts (no terminal output flash).
         if (root.isHyprland(s))
-            argv = ["/usr/local/bin/arch-rice-greeter-session"].concat(argv);
+            argv = ["/usr/local/bin/simple-arch-greeter-session"].concat(argv);
         return argv;
     }
 

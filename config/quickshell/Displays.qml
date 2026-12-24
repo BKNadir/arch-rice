@@ -245,7 +245,7 @@ Singleton {
     }
     FileView {
         id: kept
-        path: Quickshell.env("HOME") + "/.config/arch-rice/screens.json"
+        path: Quickshell.env("HOME") + "/.config/simple-arch/screens.json"
         printErrors: false
         onLoaded: { try { root.profiles = JSON.parse(text()); } catch (e) {} root.loaded = true; }
         onLoadFailed: root.loaded = true

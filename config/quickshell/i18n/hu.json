@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Kulcstartó jelszavának módosítása",
   "KEYRING_ENTER_KEY": "Add meg a kulcstartó kulcsát.",
   "KEYRING_KEY": "Kulcstartó kulcsa",
-  "KEYRING_KEY_HINT": "A munkamenetedétől eltérő kulcstartójelszóhoz. Helye: ~/.config/arch-rice/keyring.key, csak a te fiókod olvashatja.",
+  "KEYRING_KEY_HINT": "A munkamenetedétől eltérő kulcstartójelszóhoz. Helye: ~/.config/simple-arch/keyring.key, csak a te fiókod olvashatja.",
   "KEYRING_KEY_REMOVED": "Kulcs eltávolítva.",
   "KEYRING_KEY_SAVED": "Kulcs mentve.",
   "KEYRING_KEY_SAVED_AUTO": "Kulcs mentve: a kulcstartó bejelentkezéskor automatikusan feloldódik.",

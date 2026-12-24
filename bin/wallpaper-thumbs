@@ -5,7 +5,7 @@
 set -u
 
 dir="${1:-$HOME/Pictures/wallpaper}"
-cache="${2:-${XDG_CACHE_HOME:-$HOME/.cache}/arch-rice/wallpaper-thumbs}"
+cache="${2:-${XDG_CACHE_HOME:-$HOME/.cache}/simple-arch/wallpaper-thumbs}"
 mkdir -p "$cache" || exit 1
 
 export dir cache

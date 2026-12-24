@@ -15,7 +15,7 @@ Singleton {
     property string pendingAction: ""
     readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpaper"
     readonly property string thumbDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
-        + "/arch-rice/wallpaper-thumbs"
+        + "/simple-arch/wallpaper-thumbs"
     readonly property string thumbScript: Quickshell.env("HOME") + "/.local/bin/wallpaper-thumbs"
 
     function thumb(p: string): string {

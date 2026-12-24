@@ -20,9 +20,9 @@ import tempfile
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share")
 USER_APPS = os.path.join(DATA, "applications")
-STORE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "arch-rice", "app-tags.json")
+STORE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "simple-arch", "app-tags.json")
 SYSTEM = [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
-COPY = "X-ArchRice-CopyOf"      # in our copies: the file they come from
+COPY = "X-SimpleArch-CopyOf"      # in our copies: the file they come from
 SECTION = "[Desktop Entry]"
 
 

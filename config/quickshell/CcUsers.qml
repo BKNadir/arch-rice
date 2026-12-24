@@ -9,8 +9,8 @@ Column {
     spacing: 16
     readonly property real w: Math.min(width, 760)
     readonly property string home: Quickshell.env("HOME")
-    readonly property string keyringBin: home + "/.local/bin/arch-rice-keyring"
-    readonly property string renameBin: "/usr/local/bin/arch-rice-rename-user"
+    readonly property string keyringBin: home + "/.local/bin/simple-arch-keyring"
+    readonly property string renameBin: "/usr/local/bin/simple-arch-rename-user"
 
     property var me: ({})
     property var users: []
@@ -125,7 +125,7 @@ Column {
         root.secMsg = "";
         ShellState.askConfirm(I18n.t("RENAME_ACCOUNT_ASK"),
             I18n.t("RENAME_X_TO_Y_HINT", [root.me.user, u]),
-            I18n.t("RENAME"), () => root.term(I18n.t("RENAME"), "sudo arch-rice-rename-user schedule " + u));
+            I18n.t("RENAME"), () => root.term(I18n.t("RENAME"), "sudo simple-arch-rename-user schedule " + u));
     }
 
     Component.onCompleted: { refresh(); faceCheck.run(["test", "-f", root.home + "/.face"]); refreshSecurity(); }
@@ -249,7 +249,7 @@ Column {
                     visible: root.pendingRename !== ""
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.t("CANCEL")
-                    onClicked: root.term(I18n.t("RENAME"), "sudo arch-rice-rename-user cancel")
+                    onClicked: root.term(I18n.t("RENAME"), "sudo simple-arch-rename-user cancel")
                 }
             }
         }

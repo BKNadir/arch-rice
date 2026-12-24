@@ -6,7 +6,7 @@ import Quickshell.Services.Greetd
 
 // Runtime information for the greeter: user, host name, wallpaper and power actions.
 // In preview mode it reads the live session values; under greetd it reads the files
-// prepared by arch-rice-greeter-sync in /var/lib/arch-rice-greeter/.
+// prepared by simple-arch-greeter-sync in /var/lib/simple-arch-greeter/.
 Singleton {
     id: root
 
@@ -34,7 +34,7 @@ Singleton {
         command: ["sh", "-c",
             'set -u\n' +
             'home="${HOME:-/root}"\n' +
-            'dir="${QS_GREETER_STATE_DIR:-/var/lib/arch-rice-greeter}"\n' +
+            'dir="${QS_GREETER_STATE_DIR:-/var/lib/simple-arch-greeter}"\n' +
             'live="${QS_GREETER_LIVE:-0}"\n' +
             'if [ "$live" = 1 ]; then\n' +
             '  user=""\n' +

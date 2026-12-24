@@ -8,7 +8,7 @@ import Quickshell.Io
 //   I18n.t("X_SESSIONS", [n])         -> replaces %1, %2…
 // Dictionaries: local i18n/<lang>.json first (greeter-specific strings), then the
 // DE's dictionaries: read live in preview from ~/.config/quickshell/i18n/, and under greetd
-// from /var/lib/arch-rice-greeter/i18n/ (copied by arch-rice-greeter-sync).
+// from /var/lib/simple-arch-greeter/i18n/ (copied by simple-arch-greeter-sync).
 Singleton {
     id: root
 
@@ -57,7 +57,7 @@ Singleton {
     function basePath(lang: string): string {
         const name = "i18n/" + lang + ".json";
         if (Quickshell.env("QS_GREETER_LIVE") === "1") {
-            const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/arch-rice-greeter";
+            const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/simple-arch-greeter";
             return dir + "/" + name;
         }
         return (Quickshell.env("HOME") || "") + "/.config/quickshell/" + name;

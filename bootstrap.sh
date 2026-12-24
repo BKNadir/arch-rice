@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# arch-rice: full installation in one command, on a freshly installed Arch Linux.
+# simple-arch: full installation in one command, on a freshly installed Arch Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/BKNadir/arch-rice/main/bootstrap.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/BKNadir/simple-arch/main/bootstrap.sh | bash
 #
-# Optional variables: ARCH_RICE_DIR (folder of the repository, ~/dotfiles by default),
-# ARCH_RICE_REPO (its URL), ARCH_RICE_BRANCH (branch, main by default).
+# Optional variables: SIMPLE_ARCH_DIR (folder of the repository, ~/dotfiles by default),
+# SIMPLE_ARCH_REPO (its URL), SIMPLE_ARCH_BRANCH (branch, main by default).
 # The whole script is in main(), called on the last line: an interrupted download
 # runs nothing.
 
 main() {
     set -euo pipefail
-    local repo="${ARCH_RICE_REPO:-https://github.com/BKNadir/arch-rice.git}"
-    local branch="${ARCH_RICE_BRANCH:-main}"
-    local dir="${ARCH_RICE_DIR:-$HOME/dotfiles}"
+    local repo="${SIMPLE_ARCH_REPO:-https://github.com/BKNadir/simple-arch.git}"
+    local branch="${SIMPLE_ARCH_BRANCH:-main}"
+    local dir="${SIMPLE_ARCH_DIR:-$HOME/dotfiles}"
 
     info() { printf '\033[1;34m::\033[0m %s\n' "$*"; }
     die()  { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
@@ -29,7 +29,7 @@ main() {
         info "Repository already there: updating $dir"
         git -C "$dir" pull --ff-only
     else
-        [ ! -e "$dir" ] || die "$dir already exists and is not the repository: move it or choose ARCH_RICE_DIR."
+        [ ! -e "$dir" ] || die "$dir already exists and is not the repository: move it or choose SIMPLE_ARCH_DIR."
         info "Downloading the repository to $dir"
         git clone --branch "$branch" "$repo" "$dir"
     fi

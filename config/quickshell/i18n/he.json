@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "שינוי סיסמת צרור המפתחות",
   "KEYRING_ENTER_KEY": "הזן את המפתח של הצרור.",
   "KEYRING_KEY": "המפתח של הצרור",
-  "KEYRING_KEY_HINT": "לסיסמת צרור שונה מסיסמת ההפעלה. נשמר ב-‎~/.config/arch-rice/keyring.key, קריא לחשבון שלך בלבד.",
+  "KEYRING_KEY_HINT": "לסיסמת צרור שונה מסיסמת ההפעלה. נשמר ב-‎~/.config/simple-arch/keyring.key, קריא לחשבון שלך בלבד.",
   "KEYRING_KEY_REMOVED": "המפתח הוסר.",
   "KEYRING_KEY_SAVED": "המפתח נשמר.",
   "KEYRING_KEY_SAVED_AUTO": "המפתח נשמר: צרור המפתחות נפתח אוטומטית בכניסה.",

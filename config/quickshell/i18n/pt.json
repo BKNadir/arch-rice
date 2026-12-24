@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Alterar a palavra-passe do porta-chaves",
   "KEYRING_ENTER_KEY": "Indica a chave do porta-chaves.",
   "KEYRING_KEY": "Chave do porta-chaves",
-  "KEYRING_KEY_HINT": "Para uma palavra-passe do porta-chaves diferente da da tua sessão. Guardada em ~/.config/arch-rice/keyring.key, legível apenas pela tua conta.",
+  "KEYRING_KEY_HINT": "Para uma palavra-passe do porta-chaves diferente da da tua sessão. Guardada em ~/.config/simple-arch/keyring.key, legível apenas pela tua conta.",
   "KEYRING_KEY_REMOVED": "Chave removida.",
   "KEYRING_KEY_SAVED": "Chave guardada.",
   "KEYRING_KEY_SAVED_AUTO": "Chave guardada: o porta-chaves é desbloqueado automaticamente ao iniciar sessão.",

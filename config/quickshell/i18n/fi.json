@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Vaihda avainnipun salasana",
   "KEYRING_ENTER_KEY": "Anna avainnipun avain.",
   "KEYRING_KEY": "Avainnipun avain",
-  "KEYRING_KEY_HINT": "Kun avainnipun salasana on eri kuin istunnon salasana. Tallennetaan tiedostoon ~/.config/arch-rice/keyring.key, jonka vain tilisi voi lukea.",
+  "KEYRING_KEY_HINT": "Kun avainnipun salasana on eri kuin istunnon salasana. Tallennetaan tiedostoon ~/.config/simple-arch/keyring.key, jonka vain tilisi voi lukea.",
   "KEYRING_KEY_REMOVED": "Avain poistettu.",
   "KEYRING_KEY_SAVED": "Avain tallennettu.",
   "KEYRING_KEY_SAVED_AUTO": "Avain tallennettu: avainnippu avataan automaattisesti kirjautuessa.",

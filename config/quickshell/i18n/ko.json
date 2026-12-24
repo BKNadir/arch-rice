@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "키링 암호 변경",
   "KEYRING_ENTER_KEY": "키링의 키를 입력하세요.",
   "KEYRING_KEY": "키링 키",
-  "KEYRING_KEY_HINT": "세션 암호와 다른 키링 암호용입니다. ~/.config/arch-rice/keyring.key에 저장되며 내 계정만 읽을 수 있습니다.",
+  "KEYRING_KEY_HINT": "세션 암호와 다른 키링 암호용입니다. ~/.config/simple-arch/keyring.key에 저장되며 내 계정만 읽을 수 있습니다.",
   "KEYRING_KEY_REMOVED": "키를 제거했습니다.",
   "KEYRING_KEY_SAVED": "키를 저장했습니다.",
   "KEYRING_KEY_SAVED_AUTO": "키를 저장했습니다: 로그인할 때 키링이 자동으로 풀립니다.",

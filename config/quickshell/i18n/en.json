@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Change keyring password",
   "KEYRING_ENTER_KEY": "Enter the keyring key.",
   "KEYRING_KEY": "Keyring key",
-  "KEYRING_KEY_HINT": "For a keyring password different from your session password. Stored in ~/.config/arch-rice/keyring.key, readable by your account only.",
+  "KEYRING_KEY_HINT": "For a keyring password different from your session password. Stored in ~/.config/simple-arch/keyring.key, readable by your account only.",
   "KEYRING_KEY_REMOVED": "Key removed.",
   "KEYRING_KEY_SAVED": "Key saved.",
   "KEYRING_KEY_SAVED_AUTO": "Key saved: the keyring is unlocked automatically at login.",

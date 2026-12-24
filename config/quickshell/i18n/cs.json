@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Změnit heslo klíčenky",
   "KEYRING_ENTER_KEY": "Zadej klíč klíčenky.",
   "KEYRING_KEY": "Klíč klíčenky",
-  "KEYRING_KEY_HINT": "Pro heslo klíčenky odlišné od hesla relace. Uloženo v ~/.config/arch-rice/keyring.key, čitelné jen pro tvůj účet.",
+  "KEYRING_KEY_HINT": "Pro heslo klíčenky odlišné od hesla relace. Uloženo v ~/.config/simple-arch/keyring.key, čitelné jen pro tvůj účet.",
   "KEYRING_KEY_REMOVED": "Klíč odebrán.",
   "KEYRING_KEY_SAVED": "Klíč uložen.",
   "KEYRING_KEY_SAVED_AUTO": "Klíč uložen: klíčenka se při přihlášení odemkne automaticky.",

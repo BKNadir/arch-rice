@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Schlüsselbund-Passwort ändern",
   "KEYRING_ENTER_KEY": "Gib den Schlüssel des Schlüsselbunds ein.",
   "KEYRING_KEY": "Schlüssel des Schlüsselbunds",
-  "KEYRING_KEY_HINT": "Für ein Schlüsselbund-Passwort, das vom Sitzungspasswort abweicht. Gespeichert in ~/.config/arch-rice/keyring.key, nur für dein Konto lesbar.",
+  "KEYRING_KEY_HINT": "Für ein Schlüsselbund-Passwort, das vom Sitzungspasswort abweicht. Gespeichert in ~/.config/simple-arch/keyring.key, nur für dein Konto lesbar.",
   "KEYRING_KEY_REMOVED": "Schlüssel entfernt.",
   "KEYRING_KEY_SAVED": "Schlüssel gespeichert.",
   "KEYRING_KEY_SAVED_AUTO": "Schlüssel gespeichert: Der Schlüsselbund wird beim Anmelden automatisch entsperrt.",

@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "تغيير كلمة سر حلقة المفاتيح",
   "KEYRING_ENTER_KEY": "أدخل مفتاح الحلقة.",
   "KEYRING_KEY": "مفتاح حلقة المفاتيح",
-  "KEYRING_KEY_HINT": "لكلمة سر حلقة مفاتيح مختلفة عن كلمة سر الجلسة. يُحفظ في ‎~/.config/arch-rice/keyring.key، ولا يقرؤه إلا حسابك.",
+  "KEYRING_KEY_HINT": "لكلمة سر حلقة مفاتيح مختلفة عن كلمة سر الجلسة. يُحفظ في ‎~/.config/simple-arch/keyring.key، ولا يقرؤه إلا حسابك.",
   "KEYRING_KEY_REMOVED": "أُزيل المفتاح.",
   "KEYRING_KEY_SAVED": "حُفظ المفتاح.",
   "KEYRING_KEY_SAVED_AUTO": "حُفظ المفتاح: تُفتح حلقة المفاتيح تلقائيًا عند تسجيل الدخول.",

@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "Ändra nyckelringens lösenord",
   "KEYRING_ENTER_KEY": "Ange nyckelringens nyckel.",
   "KEYRING_KEY": "Nyckelringens nyckel",
-  "KEYRING_KEY_HINT": "För ett nyckelringslösenord som skiljer sig från sessionens. Sparas i ~/.config/arch-rice/keyring.key, läsbar bara för ditt konto.",
+  "KEYRING_KEY_HINT": "För ett nyckelringslösenord som skiljer sig från sessionens. Sparas i ~/.config/simple-arch/keyring.key, läsbar bara för ditt konto.",
   "KEYRING_KEY_REMOVED": "Nyckeln togs bort.",
   "KEYRING_KEY_SAVED": "Nyckeln sparades.",
   "KEYRING_KEY_SAVED_AUTO": "Nyckeln sparades: nyckelringen låses upp automatiskt vid inloggning.",

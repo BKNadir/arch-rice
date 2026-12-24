@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Read-only mirror of the DE appearance settings (same keys as config/quickshell/settings.json).
 // In preview mode it reads the user's live settings; under greetd it reads the copy stored in
-// /var/lib/arch-rice-greeter/theme.json (written by arch-rice-greeter-sync).
+// /var/lib/simple-arch-greeter/theme.json (written by simple-arch-greeter-sync).
 Singleton {
     id: root
 
@@ -25,7 +25,7 @@ Singleton {
         if (env && env !== "") return env;
         const home = Quickshell.env("HOME") || "";
         const live = Quickshell.env("QS_GREETER_LIVE") === "1";
-        const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/arch-rice-greeter";
+        const dir = Quickshell.env("QS_GREETER_STATE_DIR") || "/var/lib/simple-arch-greeter";
         return live ? dir + "/theme.json" : home + "/.config/quickshell/settings.json";
     }
 

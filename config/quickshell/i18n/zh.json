@@ -505,7 +505,7 @@
   "KEYRING_CHANGE_PWD": "更改密钥环密码",
   "KEYRING_ENTER_KEY": "请输入密钥环的密钥。",
   "KEYRING_KEY": "密钥环密钥",
-  "KEYRING_KEY_HINT": "用于与会话密码不同的密钥环密码。保存在 ~/.config/arch-rice/keyring.key，仅你的帐户可读。",
+  "KEYRING_KEY_HINT": "用于与会话密码不同的密钥环密码。保存在 ~/.config/simple-arch/keyring.key，仅你的帐户可读。",
   "KEYRING_KEY_REMOVED": "密钥已移除。",
   "KEYRING_KEY_SAVED": "密钥已保存。",
   "KEYRING_KEY_SAVED_AUTO": "密钥已保存：登录时会自动解锁密钥环。",
