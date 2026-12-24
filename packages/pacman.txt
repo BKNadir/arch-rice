@@ -8,6 +8,7 @@ quickshell
 greetd
 plymouth
 greetd-tuigreet
+xorg-xinit
 kitty
 pipewire
 pipewire-alsa

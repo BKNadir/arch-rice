@@ -107,6 +107,8 @@ def scan(extra_roots):
                 argv = exec_argv(exec_line)
                 if not argv:
                     continue
+                if session_type == "x11":       # startx only takes a program by its full path
+                    argv[0] = shutil.which(argv[0]) or argv[0]
                 display_names = entry.get("DesktopNames", "").strip()
                 key = (session_type, desktop_id)
                 if key in sessions:
