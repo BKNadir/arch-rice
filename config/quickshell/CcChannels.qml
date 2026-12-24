@@ -307,6 +307,7 @@ Column {
                 Picks {
                     icon: "󰍬"
                     label: I18n.t("CHANNEL_INPUTS")
+                    none: channel.ch.id === Channels.micChannel && !root.inputs.some(n => Channels.list.some(c => (c.inputs ?? []).includes(n.name))) ? I18n.t("CHANNEL_USUAL_INPUT") : ""
                     items: root.devices(channel.ch, "inputs")
                     more: root.inputs.some(n => !(channel.ch.inputs ?? []).includes(n.name))
                     onAdd: root.addDevice(channel.ch, "inputs")

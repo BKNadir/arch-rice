@@ -5,7 +5,9 @@ that OBS or Discord can use as a microphone.
   qs-channels apply    start the channels of the settings, stop the others
   qs-channels route    link the apps that are playing to their channels, and the channels to their
                        devices; prints what is playing, as JSON. Followed by { auto: { kind: channel },
-                       apps: [{ match, kind }] }, apps that were put nowhere by hand go by their kind
+                       apps: [{ match, kind }], mic: channel }, apps that were put nowhere by hand go by their kind
+  qs-channels media    which players and streams belong to media apps, as JSON; followed by the same
+                       { apps }. Changes nothing, and works with the channels switched off
 
 A channel is a PipeWire client of its own: adding one does not cut the sound of the others, and they go
 on if the interface restarts. WirePlumber keeps their volumes.
@@ -13,6 +15,9 @@ on if the interface restarts. WirePlumber keeps their volumes.
   app(s) -> channel -+-> <id>.listen -> the PC's output, or the outputs chosen
                      +-> <id>.stream -> mix -> "mix" microphone
   input(s) --------------^   (never to the outputs: a microphone near the speakers would howl)
+
+No input chosen in any channel: the PC's microphone goes in the mix, through one channel only ("mic"),
+and only while something records the mix.
 """
 import fcntl
 import json
@@ -33,6 +38,7 @@ def settings():
             c = json.load(f)
     except (OSError, ValueError):
         c = {}
+    c["media"] = {x.get("id") for x in c.get("channels", []) if "media" in (x.get("auto"), x.get("kind"))}
     if c.get("off"):        # switched off: they keep their settings, nothing runs
         c["channels"] = []
     c["channels"] = [x for x in c.get("channels", []) if re.fullmatch(r"[a-z0-9]+", x.get("id", "")) and x["id"] != "mix"]
@@ -220,6 +226,9 @@ class Graph:
                                    bool(info.get("props", {}).get(TAG))))
             elif kind == "Metadata" and o.get("props", {}).get("metadata.name") == "default":
                 self.targets = {m["subject"]: str(m["value"]) for m in o.get("metadata", []) if m["key"] == "target.object"}
+        default = next((m["value"] for o in dump if o.get("props", {}).get("metadata.name") == "default"
+                        for m in o.get("metadata", []) if m["key"] == "default.audio.source"), None)
+        self.source = default.get("name") if isinstance(default, dict) else None
         # An app that speaks to PipeWire itself says who it is on its client only
         clients = {o["id"]: (o.get("info") or {}).get("props", {}) for o in dump if o.get("type", "").endswith(":Client")}
         for p in self.nodes.values():
@@ -227,6 +236,18 @@ class Graph:
                 if k in ("application.process.id", "pipewire.sec.pid", "pipewire.access.portal.app_id"):
                     p.setdefault(k, v)
         self.named = {p.get("node.name"): i for i, p in self.nodes.items()}
+
+    def microphones(self):
+        return {i for i, p in self.nodes.items() if (p.get("media.class") or "").startswith("Audio/Source") and not p.get("node.name", "").startswith(NODE)}
+
+    def usual_microphone(self):
+        """The PC's one; never our mix, which would hear itself."""
+        real = self.microphones()
+        usual = self.named.get(self.source)
+        return usual if usual in real else max(real, key=lambda i: int(self.nodes[i].get("priority.session") or 0), default=None)
+
+    def recorded(self, name):
+        return any(src == self.named.get(name) for _, src, *_ in self.links)
 
     def pairs(self, a, b):
         outs = self.ports.get((a, "output"), [])      # a virtual source only has "monitor" ones
@@ -280,18 +301,38 @@ def route(auto):
             g.send(i, [g.named[NODE + ch["id"]] for ch in c["channels"] if ch["id"] in to and NODE + ch["id"] in g.named], ours)
             playing.append({"key": key(p), "names": sorted(set().union(*names_of(p))), "auto": alone or ""})
         every = {str(g.nodes[i].get("object.serial")) for i in sinks}
+        microphones = g.microphones()
+        chosen = {ch["id"]: {g.named[n] for n in ch.get("inputs", []) if g.named.get(n) in microphones} for ch in c["channels"]}
+        if auto.get("mic") in chosen and not any(chosen.values()) and g.recorded(NODE + "mix.source"):
+            chosen[auto["mic"]] = {g.usual_microphone()} - {None}
         for ch in c["channels"]:
             listen, capture = g.named.get(f"{NODE}{ch['id']}.listen"), g.named.get(f"{NODE}{ch['id']}.capture")
             if listen is not None:      # a device unplugged is left out; none left: the usual output
                 g.send(listen, [g.named[n] for n in ch.get("outputs", []) if g.named.get(n) in sinks], every)
             if capture is not None:
-                wanted_in = {g.named[n] for n in ch.get("inputs", []) if n in g.named}
-                for i, p in g.nodes.items():
-                    if (p.get("media.class") or "").startswith("Audio/Source") and not p.get("node.name", "").startswith(NODE):
-                        others = [b for _, a, _, b, _, tag in g.links if a == i and tag and b != capture]
-                        g.link(i, set(others) | ({capture} if i in wanted_in else set()))
-                        g.links = [x for x in g.links if not (x[1] == i and x[3] == capture and x[5])] if i not in wanted_in else g.links
+                wanted_in = chosen[ch["id"]]
+                for i in microphones:
+                    others = [b for _, a, _, b, _, tag in g.links if a == i and tag and b != capture]
+                    g.link(i, set(others) | ({capture} if i in wanted_in else set()))
+                    g.links = [x for x in g.links if not (x[1] == i and x[3] == capture and x[5])] if i not in wanted_in else g.links
     print(json.dumps(playing))
+
+
+def media(catalog):
+    c = settings()
+    apps = {k: v for k, v in c.get("apps", {}).items() if isinstance(v, dict)}
+
+    def is_media(p):
+        """An app of the media category, or put by hand in a media channel. A web app counts as itself, not as its browser."""
+        app, kind = place_of(p, apps, catalog)
+        return bool(app and c["media"] & set(apps[app].get("channels", []))) or (kind or place_of(p, {}, catalog)[1]) == "media"
+    names = json.loads(subprocess.run(["busctl", "--user", "list", "--json=short"], capture_output=True, text=True).stdout or "[]")
+    print(json.dumps({
+        # with the names of the app behind each
+        "players": {n["name"]: sorted(names_of({"application.process.id": n["pid"]})[0]) for n in names if n["name"].startswith("org.mpris.MediaPlayer2.") and n.get("pid")
+                    and is_media({"application.process.id": n["pid"]})},
+        "streams": [i for i, p in Graph().nodes.items() if p.get("media.class") == "Stream/Output/Audio"
+                    and not p.get("node.name", "").startswith(NODE) and is_media(p)]}))
 
 
 if __name__ == "__main__":
@@ -299,5 +340,7 @@ if __name__ == "__main__":
         apply()
     elif sys.argv[1:2] == ["route"]:
         route(json.loads(sys.argv[2]) if len(sys.argv) > 2 else {})
+    elif sys.argv[1:2] == ["media"]:
+        media((json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}).get("apps", []))
     else:
         sys.exit(__doc__)

@@ -344,14 +344,23 @@ PanelWindow {
 
                 Rectangle { width: 1; height: 14; color: Theme.border; anchors.verticalCenter: parent.verticalCenter }
 
-                // Pochette d'album si disponible, note de musique sinon, bouton play pour une vidéo
+                // A song: its cover, or a note. A video: the icon of its app, or a play button
                 Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 24
                     height: 24
 
+                    Image {
+                        id: appImage
+                        visible: Media.isVideo && status === Image.Ready
+                        anchors.fill: parent
+                        source: Media.isVideo ? Media.appIcon : ""
+                        sourceSize: Qt.size(48, 48)
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
                     Rectangle {
-                        visible: Media.isVideo
+                        visible: Media.isVideo && appImage.status !== Image.Ready
                         anchors.fill: parent
                         radius: width / 2
                         gradient: Gradient {
@@ -400,7 +409,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, 280)
                     elide: Text.ElideRight
-                    text: Media.title + (Media.artist !== "" ? " · " + Media.artist : "")
+                    text: Media.isVideo ? Media.app?.name || Media.source : Media.title      // a video: its app, a song: its title
                     color: Media.playing || Media.fallbackActive ? Theme.fg : Theme.fgDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1

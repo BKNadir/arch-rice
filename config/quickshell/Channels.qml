@@ -59,7 +59,16 @@ Singleton {
         }
         return by;
     }
-    readonly property string auto: JSON.stringify({ auto: autoChannels, apps: installed.map(a => ({ match: a.match, kind: a.kind })) })
+    // No input chosen anywhere: the usual microphone goes in the mix, once, through this channel
+    readonly property string micChannel: autoChannels.system ?? list[0]?.id ?? ""
+    readonly property string usualMic: {
+        const mic = Pipewire.defaultAudioSource;
+        return mic && !own(mic) ? mic.name : "";
+    }
+    readonly property bool mixRecorded: Pipewire.linkGroups.values.some(l => l.source?.name === "simple-arch.mix.source")
+    onUsualMicChanged: if (on) route.restart()
+    onMixRecordedChanged: if (on) route.restart()
+    readonly property string auto: JSON.stringify({ mic: micChannel, auto: autoChannels, apps: installed.map(a => ({ match: a.match, kind: a.kind })) })
     // Where an app goes: by hand first, or by its kind
     function placeOf(app: string, kind: string): var { return apps[app]?.channels ?? [autoChannels[kind || "system"]].filter(c => c); }
 

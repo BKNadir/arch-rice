@@ -4,21 +4,41 @@ import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 
-// Détection de la lecture audio :
-//  1. MPRIS (Spotify, Firefox, VLC, mpv…) : titre, artiste, pochette, commandes.
-//  2. En secours, PipeWire : n'importe quelle application qui émet du son (nom de l'appli).
-// Fournit aussi le niveau sonore en temps réel (pour l'égaliseur animé de la barre).
+// What plays, for the central island: media apps only (their menu category, or placed by hand in a media
+// channel) and the phone. Browsers, games and chats are left out.
+//  1. MPRIS (Spotify, VLC, mpv…): title, artist, cover, controls.
+//  2. Otherwise PipeWire: a media app that makes sound without telling what (its name).
+// Also gives the live level of that sound, for the bar's equalizer.
 Singleton {
     id: root
 
     // ---- MPRIS ----
-    readonly property var players: Mpris.players.values
+    readonly property var players: Mpris.players.values.filter(p => mediaPlayers[p.dbusName] !== undefined)
     property var pinned: null    // lecteur choisi à la main dans le panneau
     readonly property var local: {
         if (pinned && players.includes(pinned)) return pinned;
         return players.find(p => p.isPlaying)
             ?? players.find(p => (p.trackTitle ?? "") !== "")
             ?? null;
+    }
+
+    // ---- Which are media apps: bin/qs-channels knows, from the program behind each player and stream
+    property var mediaPlayers: ({})     // their D-Bus names: the names of the app
+    property var mediaStreams: []       // their PipeWire ids
+    readonly property string catalog: JSON.stringify({ apps: DesktopEntries.applications.values
+        .map(e => ({ match: Channels.names(e), kind: Channels.kindOf(e.categories ?? []) })).filter(a => a.kind !== "") })
+    readonly property string present: JSON.stringify([Mpris.players.values.map(p => p.dbusName), allStreams.map(n => n.id + n.name), Channels.conf])
+    onPresentChanged: sort.restart()
+    onCatalogChanged: sort.restart()
+    Timer { id: sort; interval: 250; onTriggered: if (sorter.running) restart(); else sorter.run([Channels.helper, "media", root.catalog]) }
+    Cmd {
+        id: sorter
+        onDone: (out, code) => {
+            if (code !== 0) { console.warn("media:", err); return; }
+            const found = JSON.parse(out);
+            root.mediaPlayers = found.players;
+            root.mediaStreams = found.streams;
+        }
     }
 
     // ---- Phone ---- its player is shown when it plays and nothing here does, or when it is picked.
@@ -62,15 +82,12 @@ Singleton {
         }
         return false;
     }
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !isNotificationStream(n) && !Channels.own(n))
+    readonly property var allStreams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio !== null && !isNotificationStream(n) && !Channels.own(n))
+    // The phone's sound, when it comes out here; not its calls
+    function fromPhone(n: var): bool { return (n?.name ?? "").startsWith("bluez_input."); }
+    readonly property var streams: allStreams.filter(n => fromPhone(n) ? Phone.calls.length === 0 : mediaStreams.includes(n.id))
 
-    PwObjectTracker { objects: [root.sink].concat(root.streams) }
-
-    PwNodePeakMonitor {
-        id: sinkPeak
-        node: root.sink
-        enabled: root.sink !== null
-    }
+    PwObjectTracker { objects: [root.sink].concat(root.allStreams) }
 
     // Un moniteur par flux pour savoir quelle application joue réellement
     Variants {
@@ -83,10 +100,15 @@ Singleton {
         }
     }
 
-    readonly property real level: sinkPeak.peak ?? 0
+    readonly property real level: {
+        const inst = streamPeaks.instances ?? [];
+        let max = 0;
+        for (let i = 0; i < inst.length; i++) max = Math.max(max, inst[i]?.peak ?? 0);
+        return max;
+    }
     readonly property bool soundActive: level > 0.002
-    // What the phone plays on itself cannot be measured: its bars move at an even height.
-    readonly property bool moving: soundActive || (phone?.playing ?? false)
+    // What the phone plays on itself cannot be measured, nor a mono stream: the bars move at an even height.
+    readonly property bool moving: soundActive || (phone?.playing ?? false) || playing && streams.some(n => n.audio?.channels.length === 1)
     readonly property real shownLevel: soundActive ? level : 0.2
 
     function loudestStream() {
@@ -101,6 +123,7 @@ Singleton {
 
     function appName(n): string {
         const p = n?.properties ?? {};
+        if (fromPhone(n)) return Phone.phone?.name ?? I18n.t("PHONE");
         return p["application.name"] || p["media.name"] || n?.name || "Audio";
     }
 
@@ -143,6 +166,14 @@ Singleton {
         const browser = /(firefox|chromium|chrome|brave|zen|vivaldi|opera)/.test(id);
         return browser && (p.trackArtist ?? "") === "" && (p.trackAlbum ?? "") === "";
     }
+
+    // The app of the player, for its name and icon: a web app is itself, not its browser
+    readonly property var app: {
+        const names = mediaPlayers[player?.dbusName] ?? [];
+        return DesktopEntries.applications.values.find(e => Channels.names(e).some(n => names.includes(n)))
+            ?? (player?.desktopEntry ? DesktopEntries.heuristicLookup(player.desktopEntry) : null);
+    }
+    readonly property string appIcon: app?.icon ? Quickshell.iconPath(app.icon, true) : ""
 
     function togglePlaying(): void { if (phone) Phone.press(phone, phone.playing ? "pause" : "play"); else if (player?.canTogglePlaying) player.togglePlaying(); }
     function next(): void { if (phone) Phone.press(phone, "next"); else if (player?.canGoNext) player.next(); }

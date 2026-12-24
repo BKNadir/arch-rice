@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Turns the sound of the plugged-in screens back on (ScreenSound.qml).
+
+  qs-screen-sound        prints what it turned on, nothing when all was right
+
+The sound card has a switch for each HDMI/DisplayPort output. The sound server turns it off when the
+screen goes away and on when it is back, but a hub plugged in again can leave it off: everything seems
+to play, and the screen stays silent. Outputs without a screen are left alone.
+"""
+import ctypes as C
+import glob
+import re
+import sys
+
+try:
+    alsa = C.CDLL("libasound.so.2")
+except OSError:
+    sys.exit(0)      # no ALSA library: nothing to look at
+alsa.snd_ctl_elem_list_get_name.restype = C.c_char_p
+
+
+def new(kind):
+    p = C.c_void_p()
+    getattr(alsa, kind + "_malloc")(C.byref(p))
+    return p
+
+
+def check(card):
+    ctl = C.c_void_p()
+    if alsa.snd_ctl_open(C.byref(ctl), b"hw:%d" % card, 0) < 0:
+        return
+    items = new("snd_ctl_elem_list")
+    alsa.snd_ctl_elem_list(ctl, items)
+    alsa.snd_ctl_elem_list_alloc_space(items, alsa.snd_ctl_elem_list_get_count(items))
+    alsa.snd_ctl_elem_list(ctl, items)
+    jacks, switches = {}, {}
+    for i in range(alsa.snd_ctl_elem_list_get_used(items)):
+        name = alsa.snd_ctl_elem_list_get_name(items, i).decode(errors="replace")
+        jack = re.fullmatch(r"HDMI/DP,pcm=(\d+) Jack", name)
+        if not jack and name != "IEC958 Playback Switch":
+            continue
+        which, value = new("snd_ctl_elem_id"), new("snd_ctl_elem_value")
+        alsa.snd_ctl_elem_list_get_id(items, i, which)
+        alsa.snd_ctl_elem_value_set_id(value, which)
+        if alsa.snd_ctl_elem_read(ctl, value) < 0:
+            continue
+        if jack:
+            jacks[int(jack[1])] = bool(alsa.snd_ctl_elem_value_get_boolean(value, 0))
+        else:
+            switches[alsa.snd_ctl_elem_list_get_index(items, i)] = value
+    # The switches are numbered in the order of the outputs
+    for n, pcm in enumerate(sorted(jacks)):
+        value = switches.get(n)
+        if jacks[pcm] and value and not alsa.snd_ctl_elem_value_get_boolean(value, 0):
+            alsa.snd_ctl_elem_value_set_boolean(value, 0, 1)
+            if alsa.snd_ctl_elem_write(ctl, value) >= 0:
+                print(f"card {card}, output {pcm}: turned on")
+    alsa.snd_ctl_close(ctl)
+
+
+for path in glob.glob("/proc/asound/card[0-9]*"):
+    check(int(re.search(r"\d+$", path)[0]))
