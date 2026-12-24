@@ -13,13 +13,14 @@ import Quickshell.Io
 //   qs ipc call lock lock
 //   qs ipc call wallpaper toggle | open | close | next | prev | random | set <chemin>
 //   qs ipc call files toggle | open [chemin/uri] | close
+//   qs ipc call calculator toggle | open | close
 ShellRoot {
     id: root
     // The wallpaper and the bar show up first: loading everything took over half a second more
     property bool shown: false
     readonly property var surfaces: [
         "Launcher", "PowerMenu", "Idle", "Notifications", "PolkitDialog", "Osd",
-        "Panels", "Help", "WallpaperPicker", "FileManager", "TaskManager", "FilePicker", "Osk",
+        "Panels", "Help", "WallpaperPicker", "FileManager", "TaskManager", "Calculator", "FilePicker", "Osk",
         "OskHandle", "PhoneCare", "ScreenIdentify", "ControlCenter", "NightLight", "Calibration"
     ]
     Timer { interval: 1; running: true; onTriggered: root.shown = true }

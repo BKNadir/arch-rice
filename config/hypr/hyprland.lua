@@ -357,6 +357,8 @@ end
 bind("app.terminal", mod .. " + RETURN", hl.dsp.exec_cmd(term), "CAT_APPS|BIND_TERMINAL")
 bind("app.browser",  mod .. " + B",      hl.dsp.exec_cmd(browser), "CAT_APPS|BIND_BROWSER")
 bind("app.files",    mod .. " + E",      qs("files toggle"), "CAT_APPS|BIND_FILES")
+bind("app.calculator", mod .. " + C",    qs("calculator toggle"), "CAT_APPS|CALCULATOR")
+hl.bind("XF86Calculator", qs("calculator toggle"))      -- the key of some keyboards
 
 -- Interface Quickshell
 bind("ui.launcher",         mod .. " + D",             qs("launcher toggle"), "CAT_UI|BIND_UI_LAUNCHER")
