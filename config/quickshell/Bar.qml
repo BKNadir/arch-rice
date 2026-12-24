@@ -35,8 +35,15 @@ PanelWindow {
         }
     }
 
+    // A full screen app covers the bar: the clicks are for the app, not for the hidden islands.
+    // Read on the window itself: a maximized one leaves the bar visible.
+    readonly property bool covered: Hyprland.monitorFor(bar.screen)?.activeWorkspace?.toplevels.values.some(t => t.wayland?.fullscreen ?? false) ?? false
+    Region { id: noMask }
+
     // Seuls les îlots captent la souris ; les espaces entre eux laissent passer les clics.
-    mask: Region {
+    mask: covered ? noMask : islandsMask
+    Region {
+        id: islandsMask
         Region { item: leftIsland }
         Region { item: centerIsland }
         Region { item: rightIsland }
