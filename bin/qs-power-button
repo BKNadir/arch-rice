@@ -1,0 +1,20 @@
+#!/bin/sh
+# The power button of the PC opens the power menu instead of switching it off at once. Only while the DE runs:
+# the login screen and the other desktops keep what they do with it. Held down, it still cuts the power.
+#   qs-power-button hold     keep logind away from the button until Hyprland ends
+#   qs-power-button press    open or close the menu; the PC is switched off if the interface does not answer
+menu() { timeout 3 qs ipc call power toggle >/dev/null 2>&1; }
+case "$1" in
+hold)
+    pgrep -u "$(id -u)" -f 'who=simple-arch-power' >/dev/null && exit 0
+    read -r pid < "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.lock" || exit 1
+    exec systemd-inhibit --what=handle-power-key --mode=block --who=simple-arch-power \
+        --why="The power menu opens" tail --pid="$pid" -f /dev/null
+    ;;
+press)
+    menu && exit 0
+    sleep 3             # being loaded again, maybe
+    menu || systemctl poweroff
+    ;;
+*)  echo "usage: qs-power-button hold|press" >&2; exit 2 ;;
+esac

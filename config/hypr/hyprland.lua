@@ -489,6 +489,10 @@ bind("ui.wallpaper.next",   mod .. " + ALT + right",  qs("wallpaper next"), "CAT
 bind("ui.system",           mod .. " + S",             qs("panel toggle system"), "CAT_UI|SYSTEM")
 bind("ui.lock",             mod .. " + L",             qs("lock lock"), "CAT_UI|BIND_UI_LOCK")
 bind("ui.power",            mod .. " + CTRL + Q",      qs("power toggle"), "CAT_UI|BIND_UI_POWER")
+-- The power button of the PC: the same menu, instead of switching off at once
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("~/.local/bin/qs-power-button press"))
+hl.on("hyprland.start",  function() hl.exec_cmd("~/.local/bin/qs-power-button hold") end)
+hl.on("config.reloaded", function() hl.exec_cmd("~/.local/bin/qs-power-button hold") end)
 bind("ui.tasks",            "CTRL + SHIFT + Escape",   qs("tasks toggle"), "CAT_UI|TASK_MANAGER")
 bind("ui.restart",          mod .. " + SHIFT + B",     hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/qs-restart"),
      "CAT_UI|BIND_UI_RESTART")
