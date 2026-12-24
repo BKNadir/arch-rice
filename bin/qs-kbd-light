@@ -1,0 +1,31 @@
+#!/bin/sh
+# Keyboard backlight, off while the keyboard is folded behind the screen (called by Tablet.qml).
+#   qs-kbd-light off       turn it off, and remember how bright it was
+#   qs-kbd-light restore   give it back its brightness
+# The value is kept on disk: the PC may be shut down folded. logind sets it, so root is not needed.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/qs-kbd-light"
+mkdir -p "$state"
+exec 9>"$state/.lock"
+flock 9      # folding and unfolding quickly: one after the other
+
+set_light() {
+    busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto \
+        org.freedesktop.login1.Session SetBrightness ssu leds "$1" "$2" >/dev/null
+}
+
+for led in /sys/class/leds/*kbd_backlight*; do
+    [ -r "$led/brightness" ] || continue
+    name=${led##*/}
+    now=$(cat "$led/brightness")
+    case "$1" in
+        off)
+            [ "$now" -gt 0 ] || continue
+            echo "$now" > "$state/$name"
+            set_light "$name" 0 ;;
+        restore)
+            [ -s "$state/$name" ] || continue
+            [ "$now" -gt 0 ] || set_light "$name" "$(cat "$state/$name")"
+            rm -f "${state:?}/${name:?}" ;;
+        *) echo "usage: qs-kbd-light off|restore" >&2; exit 2 ;;
+    esac
+done

@@ -1,12 +1,12 @@
 import QtQuick
 import Quickshell
 
-// Network page: VPN profiles (every NetworkManager VPN type), Tailscale, NetBird and ZeroTier.
+// Network page: VPN profiles (every NetworkManager VPN type) and ZeroTier; Tailscale and NetBird have their own files.
 // Profiles are created by bin/qs-vpn. Only what is installed is shown (install.sh --apps adds the rest).
 Column {
     id: root
     spacing: 16
-    visible: plugins.length > 0 || vpns.length > 0 || tailShown || birdShown || zeroShown
+    visible: plugins.length > 0 || vpns.length > 0 || tailscale.shown || netbird.shown || zeroShown
 
     property var vpns: []           // [{ uuid, name, type, service, active }]
     property var plugins: []        // installed NetworkManager plugins ("openvpn", "l2tp"…)
@@ -75,18 +75,13 @@ Column {
         list.run(["sh", "-c", "ls /usr/lib/NetworkManager/VPN 2>/dev/null | sed -n 's/^nm-\\(.*\\)-service\\.name$/\\1/p'; command -v wg >/dev/null && echo wireguard; echo ---; "
             + "nmcli -t -f UUID,TYPE,ACTIVE,NAME connection show | grep -E '^[^:]*:(vpn|wireguard):' | while IFS= read -r l; do "
             + "case $l in *:vpn:*) s=$(nmcli -g vpn.service-type connection show \"${l%%:*}\");; *) s=wireguard;; esac; printf '%s:%s\\n' \"${s##*.}\" \"$l\"; done"]);
-        ts.run(["sh", "-c", "command -v tailscale >/dev/null || { echo '{\"missing\":true}'; exit; }; "
-            + "s=$(tailscale status --json 2>/dev/null) && p=$(tailscale debug prefs 2>/dev/null) || { echo '{\"stopped\":true}'; exit; }; "
-            + "printf '{\"status\":%s,\"prefs\":%s}' \"$s\" \"$p\""]);
-        nb.run(["sh", "-c", "command -v netbird >/dev/null || { echo '{\"missing\":true}'; exit; }; "
-            + "systemctl is-active -q netbird@main netbird && timeout 3 netbird status --json 2>/dev/null || echo '{\"stopped\":true}'"]);
         zt.run(["sh", "-c", "command -v zerotier-cli >/dev/null || { echo '{\"missing\":true}'; exit; }; "
             + "systemctl is-active -q zerotier-one || { echo '{\"stopped\":true}'; exit; }; "
             + "i=$(zerotier-cli -j info 2>/dev/null) && n=$(zerotier-cli -j listnetworks 2>/dev/null) || { echo '{\"denied\":true}'; exit; }; "
             + "printf '{\"info\":%s,\"networks\":%s}' \"$i\" \"$n\""]);
     }
     Component.onCompleted: refresh()
-    Timer { interval: 4000; running: root.parent?.visible ?? false; repeat: true; onTriggered: if (!list.running && !ts.running && !nb.running && !zt.running) root.refresh() }
+    Timer { interval: 4000; running: root.parent?.visible ?? false; repeat: true; onTriggered: if (!list.running && !zt.running) root.refresh() }
 
     Cmd {
         id: list
@@ -128,9 +123,35 @@ Column {
     }
     Cmd { id: del; onDone: (out, code) => { root.msg = code === 0 ? "" : err.trim(); root.refresh(); } }
 
+    // ---- Change a profile
+    property var edited: null          // what qs-vpn show tells of it
+    property var edits: ({})           // what was changed
+    readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-vpn"
+    function change(key: string, value: var): void {
+        const e = Object.assign({}, root.edits);
+        e[key] = value;
+        root.edits = e;
+    }
+    function closeEdit(): void { root.edited = null; root.edits = {}; root.msg = ""; }
+    function saveEdit(): void {
+        if (save.running) return;
+        root.msg = "";
+        save.run([root.helper, "edit"], JSON.stringify(Object.assign({ uuid: root.edited.uuid }, root.edits)) + "\n");
+    }
+    Cmd {
+        id: showOne
+        onDone: (out, code) => {
+            if (code !== 0) { root.msg = err.trim(); return; }
+            root.form = null;
+            root.edits = {};
+            root.edited = JSON.parse(out);
+        }
+    }
+    Cmd { id: save; onDone: (out, code) => { if (code === 0) root.closeEdit(); else root.msg = err.trim(); root.refresh(); } }
+
     // ---- Add
     function choose(id: string): void {
-        root.msg = "";
+        root.closeEdit();
         root.values = {};
         root.form = root.types.find(t => t.id === id);
     }
@@ -190,9 +211,15 @@ Column {
                     spacing: 10
                     CcButton {
                         anchors.verticalCenter: parent.verticalCenter
+                        icon: "󰏫"
+                        onClicked: if (root.edited?.uuid === vpnRow.modelData.uuid) root.closeEdit();
+                            else if (!showOne.running) showOne.run([root.helper, "show", vpnRow.modelData.uuid])
+                    }
+                    CcButton {
+                        anchors.verticalCenter: parent.verticalCenter
                         icon: "󰩹"
                         onClicked: ShellState.askConfirm(I18n.t("VPN_DELETE_ASK"), vpnRow.modelData.name, I18n.t("DELETE"),
-                            () => del.run(["nmcli", "connection", "delete", "uuid", vpnRow.modelData.uuid]))
+                            () => { root.closeEdit(); del.run(["nmcli", "connection", "delete", "uuid", vpnRow.modelData.uuid]); })
                     }
                     Toggle {
                         anchors.verticalCenter: parent.verticalCenter
@@ -211,6 +238,55 @@ Column {
             onClicked: ShellState.askPick(I18n.t("VPN_TYPE"),
                 root.types.filter(t => root.plugins.includes(t.plugin)).map(t => ({ value: t.id, label: t.label, hint: t.hint })),
                 "", id => root.choose(id))
+        }
+    }
+
+    // ---- Profile being changed
+    CcCard {
+        width: root.width
+        visible: root.edited !== null
+        title: root.edited ? I18n.t("EDIT") + " · " + root.edited.name : ""
+        Repeater {
+            model: !root.edited ? [] : [
+                { key: "name", label: I18n.t("NAME") },
+                { key: "server", label: I18n.t("SERVER") },
+                { key: "user", label: I18n.t("USERNAME") },
+                { key: "allowedIps", label: I18n.t("VPN_ALLOWED_NETS") }].filter(f => root.edited[f.key] !== undefined)
+                .concat(root.edited.password ? [{ key: "password", label: I18n.t("PWD"), secret: true, hint: I18n.t("VPN_PWD_KEEP_HINT") }] : [])
+            CcRow {
+                id: editRow
+                required property var modelData
+                label: modelData.label
+                CcField {
+                    width: 300
+                    placeholder: editRow.modelData.hint ?? ""
+                    password: editRow.modelData.secret ?? false
+                    revealable: password
+                    Component.onCompleted: text = root.edited[editRow.modelData.key] === true ? "" : root.edited[editRow.modelData.key]
+                    input.onTextEdited: root.change(editRow.modelData.key, text)
+                    onAccepted: root.saveEdit()
+                }
+            }
+        }
+        CcRow {
+            visible: root.edited?.canAuto ?? false
+            label: I18n.t("VPN_AUTO")
+            Toggle { checked: root.edits.auto ?? root.edited?.auto ?? false; onToggled: root.change("auto", !checked) }
+        }
+        CcRow {
+            visible: root.edited?.split !== undefined
+            label: I18n.t("VPN_SPLIT")
+            hint: I18n.t("VPN_SPLIT_HINT")
+            Toggle { checked: root.edits.split ?? root.edited?.split ?? false; onToggled: root.change("split", !checked) }
+        }
+        CcRow {
+            separator: false
+            label: ""
+            Row {
+                spacing: 8
+                CcButton { text: I18n.t("CANCEL"); onClicked: root.closeEdit() }
+                CcButton { primary: true; busy: save.running; text: I18n.t("SAVE"); onClicked: root.saveEdit() }
+            }
         }
     }
 
@@ -257,248 +333,8 @@ Column {
         }
     }
 
-    // ---- Tailscale
-    property var tail: ({})            // { missing } | { stopped } | { status, prefs }
-    property string tailMsg: ""
-    readonly property bool tailShown: tail.status !== undefined || tail.stopped === true
-    readonly property string tailState: tail.status?.BackendState ?? ""
-    readonly property bool tailSigned: tailState === "Running" || tailState === "Stopped" || tailState === "Starting"
-    readonly property var exitNodes: Object.values(tail.status?.Peer ?? {}).filter(p => p.ExitNodeOption)
-    readonly property var exitNode: exitNodes.find(p => p.ExitNode)
-    readonly property string operatorCmd: "sudo tailscale set --operator=\"$(id -un)\""
-
-    Cmd {
-        id: ts
-        onDone: out => { try { root.tail = JSON.parse(out); } catch (e) { root.tail = { stopped: true }; } }
-    }
-    function tailscale(args: var): void {
-        if (tsAct.running) return;
-        root.tailMsg = "";
-        tsAct.run(["tailscale"].concat(args));
-    }
-    Cmd {
-        id: tsAct
-        onDone: (out, code) => {
-            if (code !== 0) {
-                // Changing settings without root needs this user to be the Tailscale operator
-                if (/access denied|operator/i.test(err)) {
-                    root.tailMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["Tailscale"]);
-                    Terminal.run("Tailscale", root.operatorCmd);
-                } else root.tailMsg = err.trim();
-            }
-            root.refresh();
-        }
-    }
-    function login(): void {
-        if (tsLogin.running) return;
-        const server = loginServer.text.trim();
-        root.tailMsg = I18n.t("TS_FINISH_IN_BROWSER");
-        tsLogin.run([Quickshell.env("HOME") + "/.local/bin/qs-vpn", "tailscale-login"].concat(server ? [server] : []));
-    }
-    Cmd {
-        id: tsLogin
-        onDone: (out, code) => {
-            root.tailMsg = code === 0 ? "" : err.trim();
-            if (code !== 0 && /access denied|operator/i.test(err)) {
-                root.tailMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["Tailscale"]);
-                Terminal.run("Tailscale", root.operatorCmd);
-            }
-            root.refresh();
-        }
-    }
-
-    CcCard {
-        width: root.width
-        visible: root.tailShown
-        title: "Tailscale"
-        hint: root.tailMsg
-
-        CcRow {
-            visible: root.tail.stopped === true
-            icon: "󰖂"
-            label: I18n.t("ERR_VPN_SERVICE_STOPPED_X", ["Tailscale"])
-            separator: false
-            CcButton {
-                primary: true
-                text: I18n.t("START")
-                onClicked: Terminal.run("Tailscale", "sudo systemctl enable --now tailscaled && " + root.operatorCmd)
-            }
-        }
-
-        // Signed out
-        CcRow {
-            visible: root.tail.status !== undefined && !root.tailSigned
-            icon: "󰒍"
-            label: I18n.t("TS_CUSTOM_SERVER")
-            hint: I18n.t("TS_CUSTOM_SERVER_HINT")
-            CcField { id: loginServer; width: 300; placeholder: "https://headscale.example.com" }
-        }
-        CcRow {
-            visible: root.tail.status !== undefined && !root.tailSigned
-            icon: "󰖂"
-            label: I18n.t("TS_NO_ACCOUNT")
-            separator: false
-            CcButton { primary: true; busy: tsLogin.running; text: I18n.t("SIGN_IN"); onClicked: root.login() }
-        }
-
-        // Signed in
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰖂"
-            label: root.tail.status?.CurrentTailnet?.Name ?? "Tailscale"
-            hint: root.tailState === "Running" ? (root.tail.status?.Self?.TailscaleIPs ?? []).join(" · ") : I18n.t("DISABLED")
-            Toggle {
-                checked: root.tailState !== "Stopped"
-                onToggled: root.tailscale([root.tailState === "Stopped" ? "up" : "down"])
-            }
-        }
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰩠"
-            label: I18n.t("TS_EXIT_NODE")
-            hint: I18n.t("TS_EXIT_NODE_HINT")
-            value: root.exitNode?.HostName ?? I18n.t("NONE_MASC")
-            clickable: true
-            onClicked: ShellState.askPick(I18n.t("TS_EXIT_NODE"),
-                [{ value: "", label: I18n.t("NONE_MASC") }].concat(root.exitNodes.map(p => ({
-                    value: p.TailscaleIPs[0], label: p.HostName, hint: p.Online ? p.TailscaleIPs[0] : I18n.t("OFFLINE") }))),
-                root.exitNode?.TailscaleIPs[0] ?? "", ip => root.tailscale(["set", "--exit-node=" + ip]))
-        }
-        CcRow {
-            visible: root.tailSigned && root.exitNode !== undefined
-            icon: "󰈀"
-            label: I18n.t("TS_KEEP_LAN_ACCESS")
-            Toggle {
-                checked: root.tail.prefs?.ExitNodeAllowLANAccess ?? false
-                onToggled: root.tailscale(["set", "--exit-node-allow-lan-access=" + !checked])
-            }
-        }
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰑩"
-            label: I18n.t("TS_ACCEPT_ROUTES")
-            Toggle {
-                checked: root.tail.prefs?.RouteAll ?? false
-                onToggled: root.tailscale(["set", "--accept-routes=" + !checked])
-            }
-        }
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰇖"
-            label: I18n.t("TS_USE_DNS")
-            Toggle {
-                checked: root.tail.prefs?.CorpDNS ?? false
-                onToggled: root.tailscale(["set", "--accept-dns=" + !checked])
-            }
-        }
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰒃"
-            label: I18n.t("TS_BLOCK_INCOMING")
-            Toggle {
-                checked: root.tail.prefs?.ShieldsUp ?? false
-                onToggled: root.tailscale(["set", "--shields-up=" + !checked])
-            }
-        }
-        CcRow {
-            visible: root.tailSigned
-            icon: "󰍃"
-            label: I18n.t("SIGN_OUT")
-            clickable: true
-            separator: false
-            onClicked: ShellState.askConfirm(I18n.t("VPN_SIGN_OUT_ASK_X", ["Tailscale"]),
-                I18n.t("VPN_SIGN_OUT_HINT_X", ["Tailscale"]),
-                I18n.t("SIGN_OUT_CONFIRM"), () => root.tailscale(["logout"]))
-        }
-    }
-
-    // ---- NetBird
-    property var bird: ({})            // { missing } | { stopped } | what `netbird status` tells
-    property string birdMsg: ""
-    readonly property string birdState: bird.daemonStatus ?? ""
-    readonly property bool birdShown: birdState !== "" || bird.stopped === true
-    readonly property bool birdSigned: birdState === "Connected" || birdState === "Connecting" || birdState === "Idle"
-    readonly property string birdSetup: "\"$HOME/.local/bin/qs-vpn\" netbird-setup"
-
-    Cmd {
-        id: nb
-        onDone: out => { try { root.bird = JSON.parse(out); } catch (e) { root.bird = { stopped: true }; } }
-    }
-    function netbird(args: var): void {
-        if (nbAct.running) return;
-        root.birdMsg = "";
-        nbAct.run(args);
-    }
-    function birdUp(server: string): void {
-        root.netbird([Quickshell.env("HOME") + "/.local/bin/qs-vpn", "netbird-up"].concat(server ? [server] : []));
-        if (!root.birdSigned) root.birdMsg = I18n.t("TS_FINISH_IN_BROWSER");
-    }
-    Cmd {
-        id: nbAct
-        onDone: (out, code) => {
-            const said = err.trim() || out.trim();
-            root.birdMsg = code === 0 ? "" : said.split("\n")[0];
-            // Only the owner of the profile controls it
-            if (code !== 0 && /owner|another user/i.test(said)) {
-                root.birdMsg = I18n.t("ERR_VPN_NOT_ALLOWED_X", ["NetBird"]);
-                Terminal.run("NetBird", root.birdSetup);
-            }
-            root.refresh();
-        }
-    }
-
-    CcCard {
-        width: root.width
-        visible: root.birdShown
-        title: "NetBird"
-        hint: root.birdMsg
-
-        CcRow {
-            visible: root.bird.stopped === true
-            icon: "󰖂"
-            label: I18n.t("ERR_VPN_SERVICE_STOPPED_X", ["NetBird"])
-            separator: false
-            CcButton { primary: true; text: I18n.t("START"); onClicked: Terminal.run("NetBird", root.birdSetup) }
-        }
-
-        // Signed out
-        CcRow {
-            visible: root.birdState !== "" && !root.birdSigned
-            icon: "󰒍"
-            label: I18n.t("TS_CUSTOM_SERVER")
-            hint: I18n.t("OPTIONAL")
-            CcField { id: birdServer; width: 300; placeholder: "https://netbird.example.com" }
-        }
-        CcRow {
-            visible: root.birdState !== "" && !root.birdSigned
-            icon: "󰖂"
-            label: I18n.t("TS_NO_ACCOUNT")
-            separator: false
-            CcButton { primary: true; busy: nbAct.running; text: I18n.t("SIGN_IN"); onClicked: root.birdUp(birdServer.text.trim()) }
-        }
-
-        // Signed in
-        CcRow {
-            visible: root.birdSigned
-            icon: "󰖂"
-            label: root.bird.fqdn || "NetBird"
-            hint: root.birdState === "Idle" ? I18n.t("DISABLED")
-                : root.birdState === "Connecting" ? I18n.t("CONNECTING") : (root.bird.netbirdIp ?? "").split("/")[0]
-            Toggle {
-                checked: root.birdState !== "Idle"
-                onToggled: if (checked) root.netbird(["netbird", "down"]); else root.birdUp("")
-            }
-        }
-        CcRow {
-            visible: root.birdSigned
-            icon: "󰍃"
-            label: I18n.t("SIGN_OUT")
-            clickable: true
-            separator: false
-            onClicked: ShellState.askConfirm(I18n.t("VPN_SIGN_OUT_ASK_X", ["NetBird"]), I18n.t("VPN_SIGN_OUT_HINT_X", ["NetBird"]),
-                I18n.t("SIGN_OUT_CONFIRM"), () => root.netbird(["netbird", "logout"]))
-        }
-    }
+    CcTailscale { id: tailscale; width: root.width; live: root.parent?.visible ?? false }
+    CcNetBird { id: netbird; width: root.width; live: root.parent?.visible ?? false }
 
     // ---- ZeroTier
     property var zero: ({})            // { missing } | { stopped } | { denied } | { info, networks }
@@ -514,7 +350,7 @@ Column {
         onDone: out => {
             try { root.zero = JSON.parse(out); } catch (e) { root.zero = { stopped: true }; }
             const nets = (root.zero.networks ?? []).map(n => ({ id: n.id, name: n.name, status: n.status,
-                ips: n.assignedAddresses, dns: n.allowDNS, all: n.allowDefault }));
+                ips: n.assignedAddresses, dns: n.allowDNS, all: n.allowDefault, managed: n.allowManaged, global: n.allowGlobal }));
             if (JSON.stringify(nets) !== JSON.stringify(root.zeroNets)) root.zeroNets = nets;
         }
     }
@@ -589,6 +425,23 @@ Column {
                     Toggle {
                         checked: net.modelData.dns
                         onToggled: root.zerotier(["zerotier-cli", "set", net.modelData.id, "allowDNS=" + (checked ? 0 : 1)])
+                    }
+                }
+                CcRow {
+                    icon: "󰑩"
+                    label: I18n.t("ZT_MANAGED")
+                    Toggle {
+                        checked: net.modelData.managed
+                        onToggled: root.zerotier(["zerotier-cli", "set", net.modelData.id, "allowManaged=" + (checked ? 0 : 1)])
+                    }
+                }
+                CcRow {
+                    visible: net.modelData.managed
+                    icon: "󰖟"
+                    label: I18n.t("ZT_GLOBAL")
+                    Toggle {
+                        checked: net.modelData.global
+                        onToggled: root.zerotier(["zerotier-cli", "set", net.modelData.id, "allowGlobal=" + (checked ? 0 : 1)])
                     }
                 }
                 CcRow {

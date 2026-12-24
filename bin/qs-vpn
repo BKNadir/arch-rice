@@ -3,15 +3,22 @@
 
   qs-vpn add              create a NetworkManager VPN profile from one line of JSON on stdin
                           (stdin, so that passwords and keys never show up in the process list)
+  qs-vpn show <uuid>      print what can be changed in a profile, as JSON (never the passwords)
+  qs-vpn edit             change a profile, from one line of JSON on stdin
+  qs-vpn auto             connect the profiles that connect automatically (run at session start)
   qs-vpn tailscale-login [server]
                           sign in to Tailscale (or a Headscale server) through the browser
-  qs-vpn netbird-up [server]
+  qs-vpn forwarding       let this PC pass on the traffic of other devices (uses sudo)
+  qs-vpn netbird-state    print the state, options, networks and accounts of NetBird, as JSON
+  qs-vpn netbird-up [options of `netbird up`]
                           connect NetBird, signing in through the browser when it is needed
+  qs-vpn netbird-exit [network]
+                          send all the traffic through this network, or none
   qs-vpn netbird-setup    start the NetBird service, and let this user control it (uses sudo)
   qs-vpn zerotier-setup   install and start ZeroTier, and let this user control it (uses sudo)
 
 `add` prints {"uuid": ..., "publicKey": ...} on success; errors go to stderr with exit code 1.
-Profiles never connect on their own: autoconnect is off.
+Profiles do not connect on their own unless it is asked in `edit`.
 """
 import ipaddress
 import json
@@ -276,6 +283,114 @@ def add_wireguard(f):
     return out
 
 
+# ---- Change a profile. Where each plugin keeps the server, the user and the password:
+KEYS = {"openvpn": ("remote", "username", "password"), "strongswan": ("address", "user", "password"),
+        "vpnc": ("IPSec gateway", "Xauth username", "Xauth password"), "openconnect": ("gateway", None, None)}
+
+
+def profile(NM, uid):
+    client = NM.Client.new(None)       # given back too: the profile only lives as long as it does
+    con = client.get_connection_by_uuid(uid)
+    if not con:
+        raise VpnError("profile not found")
+    vpn = con.get_setting_vpn()
+    service = vpn.get_service_type().rsplit(".", 1)[-1] if vpn else "wireguard"
+    return client, con, vpn, service, KEYS.get(service, ("gateway", "user", "password"))
+
+
+def show(uid):
+    NM, _ = libnm()
+    _client, con, vpn, service, (server, user, password) = profile(NM, uid)
+    s = con.get_setting_connection()
+    out = {"uuid": uid, "service": service, "name": s.get_id(), "auto": s.get_autoconnect()}
+    if vpn:
+        out["server"] = vpn.get_data_item(server) or ""
+        if user:
+            out["user"] = vpn.get_data_item(user) or ""
+        out["password"] = password is not None
+        out["split"] = con.get_setting_ip4_config().get_never_default()
+        out["canAuto"] = service != "openconnect"      # asks for a code every time
+    else:
+        wg = con.get_setting_by_name("wireguard")
+        if wg.get_peers_len():
+            peer = wg.get_peer(0)
+            out["server"] = peer.get_endpoint() or ""
+            out["allowedIps"] = ", ".join(peer.get_allowed_ip(i, None) for i in range(peer.get_allowed_ips_len()))
+        out["canAuto"] = True
+    return out
+
+
+def edit(f):
+    NM, GLib = libnm()
+    _client, con, vpn, service, (server, user, password) = profile(NM, f["uuid"])
+    setting = "vpn" if vpn else "wireguard"
+    if not vpn or f.get("password"):
+        # NetworkManager keeps the secrets when none is sent, and replaces them all otherwise
+        try:
+            known = wait(GLib, lambda cb: con.get_secrets_async(setting, None, cb), lambda c, r: c.get_secrets_finish(r))
+            con.update_secrets(setting, known)
+        except VpnError:
+            if not vpn:
+                raise
+    s = con.get_setting_connection()
+    if f.get("name"):
+        s.props.id = f["name"]
+    if "auto" in f:
+        s.props.autoconnect = bool(f["auto"])
+    if vpn:
+        if "auto" in f:
+            vpn.props.persistent = bool(f["auto"])
+        if f.get("server"):
+            vpn.add_data_item(server, f["server"])
+        if user and "user" in f:
+            if f["user"]:
+                vpn.add_data_item(user, f["user"])
+            else:
+                vpn.remove_data_item(user)
+        if password and f.get("password"):
+            vpn.add_data_item(password + "-flags", "0")
+            vpn.add_secret(password, f["password"])
+        if "split" in f:
+            for ip in (con.get_setting_ip4_config(), con.get_setting_ip6_config()):
+                if ip:
+                    ip.props.never_default = bool(f["split"])
+    else:
+        wg = con.get_setting_by_name("wireguard")
+        if wg.get_peers_len() and (f.get("server") or f.get("allowedIps")):
+            peer = wg.get_peer(0).new_clone(True)
+            if f.get("server") and not peer.set_endpoint(f["server"], False):
+                raise VpnError("invalid server (host:port): " + f["server"])
+            if f.get("allowedIps"):
+                peer.clear_allowed_ips()
+                for ip in split(f["allowedIps"]):
+                    if not peer.append_allowed_ip(ip, False):
+                        raise VpnError("invalid address: " + ip)
+            wg.set_peer(peer, 0)
+    wait(GLib, lambda cb: con.commit_changes_async(True, None, cb), lambda c, r: c.commit_changes_finish(r))
+    return {"uuid": f["uuid"]}
+
+
+def auto():
+    """NetworkManager only does it by itself for WireGuard: the plugins' profiles are connected here."""
+    NM, _ = libnm()
+    wanted = [c.get_uuid() for c in NM.Client.new(None).get_connections()
+              if c.get_setting_vpn() and c.get_setting_connection().get_autoconnect()]
+    if not wanted:
+        return
+    subprocess.run(["nm-online", "-q", "-t", "120"])
+    active = subprocess.run(["nmcli", "-g", "UUID", "connection", "show", "--active"], capture_output=True, text=True).stdout.split()
+    for uid in wanted:
+        if uid not in active:
+            subprocess.run(["nmcli", "connection", "up", "uuid", uid], stdout=subprocess.DEVNULL)
+
+
+def forwarding():
+    conf = "net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n"
+    path = "/etc/sysctl.d/70-vpn-forwarding.conf"
+    subprocess.run(["sudo", "tee", path], input=conf, text=True, stdout=subprocess.DEVNULL, check=True)
+    subprocess.run(["sudo", "sysctl", "-q", "-p", path], check=True)
+
+
 def tailscale_login(server):
     cmd = ["tailscale", "login", "--timeout=5m"]
     if server:
@@ -292,10 +407,57 @@ def tailscale_login(server):
         raise VpnError(last)
 
 
-def netbird_up(server):
-    cmd = ["timeout", "300", "netbird", "up", "--no-browser"]
-    if server:
-        cmd.append("--management-url=" + server)
+def netbird(*args):
+    r = subprocess.run(["timeout", "4", "netbird", *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def netbird_networks(text):
+    nets = []
+    for line in text.splitlines():
+        k, _, v = (x.strip() for x in line.partition(":"))
+        if k == "- ID":
+            nets.append({"id": v, "range": "", "on": False})
+        elif nets and k in ("Network", "Domains"):
+            nets[-1]["range"] = v
+        elif nets and k == "Status":
+            nets[-1]["on"] = v == "Selected"
+    for n in nets:
+        n["exit"] = "0.0.0.0/0" in n["range"] or "::/0" in n["range"].split(", ")
+    return nets
+
+
+def netbird_state():
+    try:
+        state = json.loads(netbird("status", "--json"))
+    except ValueError:
+        return {"stopped": True}
+    out = {"state": state["daemonStatus"], "name": state["fqdn"], "ip": state["netbirdIp"].split("/")[0],
+           "peers": [{"name": p["fqdn"].split(".")[0], "ip": p["netbirdIp"].split("/")[0], "on": p["status"] == "Connected"}
+                     for p in state["peers"]["details"] or []]}
+    # The rest is only told to the owner of the profile
+    conf = json.loads(netbird("debug", "config") or "{}")
+    out["options"] = {k: conf[k] for k in ("blockInbound", "disableDns", "disableClientRoutes") if k in conf}
+    out["networks"] = netbird_networks(netbird("networks", "list")) if out["state"] == "Connected" else []
+    out["accounts"] = []
+    for line in netbird("profile", "list", "--show-id").splitlines()[1:]:
+        m = re.match(r"(\S+)\s+(.*?)\s*(\*?)$", line)
+        if m:
+            out["accounts"].append({"id": m[1], "name": m[2], "on": m[3] == "*"})
+    return out
+
+
+def netbird_exit(network):
+    nets = [n for n in netbird_networks(netbird("networks", "list")) if n["exit"]]
+    others = [n["id"] for n in nets if n["on"] and n["id"] != network]
+    if others:
+        subprocess.run(["netbird", "networks", "deselect", *others], check=True, stdout=subprocess.DEVNULL)
+    if network:
+        subprocess.run(["netbird", "networks", "select", "-a", network], check=True, stdout=subprocess.DEVNULL)
+
+
+def netbird_up(options):
+    cmd = ["timeout", "300", "netbird", "up", "--no-browser", *options]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     said, opened = [], False
     for line in p.stdout:
@@ -343,10 +505,23 @@ def main():
             f = {k: v.strip() if k not in ("password", "psk") else v for k, v in json.loads(sys.stdin.readline()).items()}
             add = {"openvpn": add_openvpn, "wireguard": add_wireguard}.get(f["type"], add_plugin)
             print(json.dumps(add(f)))
+        elif len(args) == 2 and args[0] == "show":
+            print(json.dumps(show(args[1])))
+        elif args == ["edit"]:
+            f = json.loads(sys.stdin.readline())
+            print(json.dumps(edit({k: v.strip() if isinstance(v, str) and k != "password" else v for k, v in f.items()})))
+        elif args == ["auto"]:
+            auto()
+        elif args == ["forwarding"]:
+            forwarding()
         elif args and args[0] == "tailscale-login":
             tailscale_login(args[1] if len(args) > 1 else "")
         elif args and args[0] == "netbird-up":
-            netbird_up(args[1] if len(args) > 1 else "")
+            netbird_up(args[1:])
+        elif args == ["netbird-state"]:
+            print(json.dumps(netbird_state()))
+        elif args and args[0] == "netbird-exit":
+            netbird_exit(args[1] if len(args) > 1 else "")
         elif args == ["netbird-setup"]:
             netbird_setup()
         elif args == ["zerotier-setup"]:

@@ -117,6 +117,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("pgrep -f '^python3 .*/bt-agent$' >/dev/null || ~/.local/bin/bt-agent")   -- Bluetooth pairing agent
     hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("~/.local/bin/arch-rice-keyring auto")   -- unlock the keyring with the saved key (if any)
+    hl.exec_cmd("~/.local/bin/qs-vpn auto")              -- VPNs that connect automatically
     hl.exec_cmd("~/.local/bin/qs-battery-limit")         -- applique la limite de charge de la batterie
     hl.exec_cmd("~/.local/bin/qs-kitty-theme")           -- thème kitty aux couleurs du DE
     hl.exec_cmd("~/.local/bin/qs-window-state")          -- mémorise/restaure l'état des fenêtres

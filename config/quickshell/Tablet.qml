@@ -88,7 +88,11 @@ Singleton {
     readonly property bool inputsOff: folded && s.tabletMode !== "pc" && s.tabletDisableInputs && !calibrating
 
     onTransformChanged: applyTimer.restart()
-    onInputsOffChanged: applyTimer.restart()
+    onInputsOffChanged: { applyTimer.restart(); applyLight(); }
+    // Its backlight goes with it, and comes back as it was
+    function applyLight(): void {
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/qs-kbd-light", inputsOff ? "off" : "restore"]);
+    }
     onActiveChanged: {
         if (!active) ShellState.oskOpen = false;
         // Première utilisation en tablette sans étalonnage : proposer l'assistant (une seule fois)
@@ -144,8 +148,10 @@ Singleton {
         stdout: SplitParser {
             onRead: line => {
                 if (line.startsWith("tablet ")) {
+                    const first = root.switchStatus !== "ok";
                     root.switchStatus = "ok";
                     root.folded = line.trim().endsWith("1");
+                    if (first && !root.inputsOff) root.applyLight();      // shut down folded, started open
                 } else if (line === "noaccess" || line === "absent") {
                     root.switchStatus = line;
                 }
