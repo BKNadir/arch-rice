@@ -56,6 +56,38 @@ end
 local screensOk, screensError = pcall(qs_screens)
 if not screensOk then io.stderr:write("screens: " .. tostring(screensError) .. "\n") end
 
+-- A screen plugged in shows a desktop that is already open rather than a new empty one: the one it had the last time,
+-- whatever its socket, else the first that no screen shows. With none left to show, the new one stays.
+local lastScreen = {}      -- desktop -> the screen it was last looked at on
+local function noted(ws)
+    if ws and ws.id and not ws.special and ws.monitor then lastScreen[ws.id] = ws.monitor.description end
+end
+function qs_fill_screen(name)
+    local screen
+    for _, m in ipairs(hl.get_monitors()) do if m.name == name then screen = m end end
+    local shown = screen and screen.active_workspace
+    if not shown or screen.is_mirror or shown.windows > 0 then return end
+    local best
+    for _, ws in ipairs(hl.get_workspaces()) do
+        if ws.id and ws.id > 0 and not ws.special and not ws.visible and ws.windows > 0 then
+            local mine, his = lastScreen[ws.id] == screen.description, best and lastScreen[best.id] == screen.description
+            if not best or (mine and not his) or (mine == his and ws.id < best.id) then best = ws end
+        end
+    end
+    if not best then return end
+    local before, id = hl.get_active_monitor(), best.id
+    hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = name }))
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(id) }))
+    if before and before.name ~= name then hl.dispatch(hl.dsp.focus({ monitor = before.name })) end
+end
+hl.on("workspace.active", noted)
+hl.on("monitor.added", function(m)
+    if not m or m.name:find("^HEADLESS") or m.name:find("^FALLBACK") then return end
+    local name = m.name
+    -- Once Hyprland has given it back its own desktops, and Displays.qml its place
+    hl.timer(function() qs_fill_screen(name) end, { timeout = 1200, type = "oneshot" })
+end)
+
 -- Le mode tablette (ASUS ZenBook Flip : écran interne, tactile, rotation, capot) est dans
 -- ~/.config/hypr/custom/zenbook_flip_ux363ea.lua.
 
