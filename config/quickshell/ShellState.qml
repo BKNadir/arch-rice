@@ -15,8 +15,25 @@ Singleton {
     property string fileClipMode: ""       // "" | "copy" | "cut"
     property int filesVersion: 0           // goes up when one of them changed files
     property bool oskOpen: false           // clavier tactile (mode tablette)
-    // Coffee in the bar: no lock or suspend from inactivity, and the screen rests on its own (Idle.qml). Starts off with every session.
+    // Coffee in the bar: no lock or suspend from inactivity, and the screen rests on its own (Idle.qml). Starts off with
+    // every session, and lasts until its end: kept in a file, or a reload of the interface would silently turn it off.
+    //   qs ipc call awake on | off | toggle | status
     property bool stayAwake: false
+    onStayAwakeChanged: if ((awakeFile.text() === "1") !== stayAwake) awakeFile.setText(stayAwake ? "1" : "0")
+    Component.onCompleted: stayAwake = awakeFile.text() === "1"
+    FileView {
+        id: awakeFile
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/simple-arch-awake"
+        blockLoading: true
+        printErrors: false
+    }
+    IpcHandler {
+        target: "awake"
+        function on(): void { stayAwake = true; }
+        function off(): void { stayAwake = false; }
+        function toggle(): void { stayAwake = !stayAwake; }
+        function status(): string { return stayAwake ? "on" : "off"; }
+    }
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
     property real oskDrag: 0               // 0..1 : clavier tiré par la barre du bas (suit le doigt)
