@@ -333,6 +333,28 @@ PanelWindow {
                 font.pixelSize: Theme.fontSize
             }
 
+            // The weather outside
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                visible: Weather.ready
+                WeatherIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 24
+                    kind: Weather.kind(Weather.now?.code ?? 0)
+                    day: Weather.now?.day ?? true
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Weather.degrees(Weather.now?.temperature ?? 0)
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize
+                    font.weight: Font.DemiBold
+                }
+            }
+
             // Média en lecture : égaliseur animé + titre
             Row {
                 id: media

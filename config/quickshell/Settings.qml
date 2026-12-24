@@ -106,6 +106,11 @@ Singleton {
             // Barre
             property bool showMedia: true
             property bool clockSeconds: false
+            property bool showWeather: true
+            property string weatherCity: ""        // empty: the city of the time zone
+            property string weatherUnit: "auto"    // auto | c | f
+            property bool weatherColor: true       // false: shades of the theme's colors, never moving
+            property bool weatherAnimated: true    // in color only
             property bool batteryPercent: true
 
             // Écran OLED
@@ -283,6 +288,9 @@ Singleton {
         adapter.gaps = 8;
         adapter.showMedia = true;
         adapter.clockSeconds = false;
+        adapter.showWeather = true;
+        adapter.weatherColor = true;
+        adapter.weatherAnimated = true;
         adapter.batteryPercent = true;
         adapter.oled = false;
         adapter.oledScreens = ({});

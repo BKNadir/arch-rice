@@ -369,6 +369,52 @@ Column {
                 onToggled: root.s.showMedia = !root.s.showMedia
             }
             SwitchRow {
+                icon: "󰖕"
+                label: I18n.t("WEATHER")
+                checked: root.s.showWeather
+                onToggled: root.s.showWeather = !root.s.showWeather
+            }
+            Column {
+                visible: root.s.showWeather
+                width: parent.width
+                spacing: 10
+                leftPadding: 36
+                CcRow {
+                    width: parent.width - 36
+                    label: I18n.t("WEATHER_CITY")
+                    hint: Weather.unknown ? I18n.t("WEATHER_CITY_UNKNOWN") : I18n.t("WEATHER_CITY_HINT")
+                    separator: false
+                    CcField {
+                        width: Math.min(200, root.width * 0.42)
+                        placeholder: Weather.place?.name ?? ""
+                        Component.onCompleted: text = root.s.weatherCity
+                        onAccepted: city => root.s.weatherCity = city.trim()
+                        input.onActiveFocusChanged: if (!input.activeFocus) root.s.weatherCity = text.trim()
+                    }
+                }
+                Segmented {
+                    width: parent.width - 36
+                    readonly property var units: ["auto", "c", "f"]
+                    options: [{ icon: "󰔏", label: I18n.t("AUTO") }, { icon: "󰔄", label: "Celsius" }, { icon: "󰔅", label: "Fahrenheit" }]
+                    currentIndex: Math.max(0, units.indexOf(root.s.weatherUnit))
+                    onSelected: i => root.s.weatherUnit = units[i]
+                }
+                Segmented {
+                    width: parent.width - 36
+                    options: [{ icon: "󰏘", label: I18n.t("WEATHER_COLOR") }, { icon: "󰌁", label: I18n.t("WEATHER_MONO") }]
+                    currentIndex: root.s.weatherColor ? 0 : 1
+                    onSelected: i => root.s.weatherColor = i === 0
+                }
+                SwitchRow {
+                    width: parent.width - 36
+                    visible: root.s.weatherColor
+                    icon: "󰐊"
+                    label: I18n.t("WEATHER_ANIMATED")
+                    checked: root.s.weatherAnimated
+                    onToggled: root.s.weatherAnimated = !root.s.weatherAnimated
+                }
+            }
+            SwitchRow {
                 icon: "󰥔"
                 label: I18n.t("CLOCK_SECONDS")
                 checked: root.s.clockSeconds

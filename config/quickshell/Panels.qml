@@ -292,7 +292,7 @@ PanelWindow {
         id: mediaCard
         readonly property bool active: win.open && win.current === "media"
         readonly property real finalW: 704
-        readonly property real innerH: Math.min(win.height - 32, mediaRow.implicitHeight)
+        readonly property real innerH: Math.min(win.height - 32, mediaMenu.implicitHeight)
         readonly property real finalH: innerH + 32
         readonly property real islandW: ShellState.barCenterWidth > 1 ? ShellState.barCenterWidth : 260
         readonly property real islandH: Theme.barHeight
@@ -363,19 +363,28 @@ PanelWindow {
 
             Flickable {
                 anchors.fill: parent
-                contentWidth: mediaRow.width
-                contentHeight: mediaRow.implicitHeight
+                contentWidth: mediaMenu.width
+                contentHeight: mediaMenu.implicitHeight
                 clip: true
                 focus: true
                 boundsBehavior: Flickable.StopAtBounds
                 Keys.onEscapePressed: ShellState.panel = ""
 
-                Row {
-                    id: mediaRow
+                Column {
+                    id: mediaMenu
                     width: 672
-                    spacing: 24
-                    CalendarPanel { width: 288 }
-                    MediaPanel { width: 360 }
+                    spacing: 18
+                    Row {
+                        id: mediaRow
+                        width: parent.width
+                        spacing: 24
+                        CalendarPanel { width: 288 }
+                        MediaPanel { width: 360 }
+                    }
+                    WeatherStrip {
+                        width: parent.width
+                        visible: Weather.ready
+                    }
                 }
             }
         }
