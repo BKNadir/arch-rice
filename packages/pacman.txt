@@ -14,6 +14,7 @@ pipewire-alsa
 pipewire-pulse
 pipewire-jack
 wireplumber
+sof-firmware
 bluez
 bluez-utils
 bluez-obex
@@ -38,6 +39,7 @@ jq
 python
 libnotify
 imagemagick
+ffmpeg
 pacman-contrib
 qt6ct
 breeze
