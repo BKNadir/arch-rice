@@ -145,6 +145,14 @@ Row {
         }
     }
 
+    // Sleep: Zzz when the PC may go to sleep, a cup of coffee when it is kept awake
+    BarItem {
+        anchors.verticalCenter: parent.verticalCenter
+        icon: ShellState.stayAwake ? "󰅶" : "󰒲"
+        iconColor: ShellState.stayAwake ? Theme.accent : Theme.fg
+        onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("energie") : ShellState.stayAwake = !ShellState.stayAwake
+    }
+
     // Batterie
     BarItem {
         anchors.verticalCenter: parent.verticalCenter

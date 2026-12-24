@@ -9,21 +9,21 @@ Scope {
     readonly property var s: Settings.data
 
     IdleMonitor {
-        enabled: s.idleLock > 0
+        enabled: s.idleLock > 0 && !ShellState.stayAwake
         timeout: Math.max(1, s.idleLock) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) ShellState.lock()
     }
 
     IdleMonitor {
-        enabled: s.idleScreenOff > 0
+        enabled: s.idleScreenOff > 0 && !ShellState.stayAwake
         timeout: Math.max(1, s.idleScreenOff) * 60
         respectInhibitors: true
         onIsIdleChanged: Hyprland.dispatch(`hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`)
     }
 
     IdleMonitor {
-        enabled: s.idleSuspend > 0
+        enabled: s.idleSuspend > 0 && !ShellState.stayAwake
         timeout: Math.max(1, s.idleSuspend) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) {

@@ -15,6 +15,8 @@ Singleton {
     property string fileClipMode: ""       // "" | "copy" | "cut"
     property int filesVersion: 0           // goes up when one of them changed files
     property bool oskOpen: false           // clavier tactile (mode tablette)
+    // Coffee in the bar: no lock, screen off or suspend from inactivity. Starts off with every session.
+    property bool stayAwake: false
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
     property real oskDrag: 0               // 0..1 : clavier tiré par la barre du bas (suit le doigt)
