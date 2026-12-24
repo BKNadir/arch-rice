@@ -46,6 +46,14 @@ La liste proposée est dans `packages/apps.txt`.
 
 Redémarrer une fois l'installation terminée.
 
+## Mises à jour
+
+Une icône apparaît dans la barre quand il y a des mises à jour (pacman, l'AUR avec yay, Flatpak). Un
+clic demande d'abord confirmation, puis installe tout : un paquet qui ne peut pas être mis à jour est
+mis de côté, et une notification en donne la liste avec la raison. Une autre icône prévient quand il
+faut redémarrer le PC ou fermer la session. Le mot de passe administrateur n'est demandé que si `sudo`
+le demande sur cet ordinateur.
+
 ## Raccourcis utiles
 
 | Touches | Action |

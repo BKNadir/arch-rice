@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Updates of every package manager, for the bar and the settings (Updates.qml).
+
+  qs-updates check   print what can be updated, as JSON
+  qs-updates run     update all that can be, without a question. A package that blocks the others is
+                     set aside with the reason, and the rest goes on.
+  qs-updates told    the result was shown to the user
+
+The state of a run is in $XDG_RUNTIME_DIR/qs-updates.json, its full output in
+~/.local/state/qs-updates.log. No password when sudo asks for none; the system's window otherwise.
+"""
+import fcntl
+import json
+import os
+import pty
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+STATE = os.path.join(RUNTIME, "qs-updates.json")
+LOCK = os.path.join(RUNTIME, "qs-updates.lock")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "qs-updates.json")
+LOG = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "qs-updates.log")
+ENV = {**os.environ, "LC_ALL": "C"}      # the messages are read below
+TEST = os.environ.get("QS_UPDATES_PACMAN", "").split()      # another pacman, for the tests
+
+state = {"state": "running", "done": 0, "total": 0, "updated": [], "failed": [], "restart": {"what": "", "names": []}, "told": False}
+
+
+def save():
+    with open(STATE + ".new", "w") as f:
+        json.dump(state, f)
+    os.replace(STATE + ".new", STATE)
+
+
+def quiet(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True, env=ENV, stdin=subprocess.DEVNULL)
+    return r.stdout
+
+
+def run(cmd, progress=False):
+    """Run a command, follow it line by line, and return (code, output)."""
+    # A terminal for its output, so that lines come as they are written; nothing to answer its questions
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 1000, 0, 0))
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave, env=ENV)
+    os.close(slave)
+    out, rest = [], b""
+    with open(LOG, "a") as log:
+        log.write("\n$ " + " ".join(cmd) + "\n")
+        while True:
+            try:
+                data = os.read(master, 65536)
+            except OSError:
+                break
+            if not data:
+                break
+            *lines, rest = (rest + data).split(b"\n")
+            for raw in lines:
+                line = re.sub(r"\x1b(\[[0-9;?]*[A-Za-z]|\(B)", "", raw.decode(errors="replace")).split("\r")
+                line = next((x for x in reversed(line) if x.strip()), "")
+                log.write(line + "\n")
+                out.append(line)
+                if progress and re.match(r"(\(\s*\d+/\d+\) )?(upgrading|installing|reinstalling) \S+\.\.\.", line):
+                    state["done"] += 1
+                    save()
+            log.flush()
+        out.append(rest.decode(errors="replace"))
+    os.close(master)
+    return p.wait(), "\n".join(out)
+
+
+def fail(name, why, detail=""):
+    if name and not any(f["name"] == name for f in state["failed"]):
+        state["failed"].append({"name": name, "why": why, "detail": detail})
+        save()
+
+
+# ---- pacman
+def outdated(pacman):
+    todo = {}
+    for line in quiet(*pacman, "-Qu").splitlines():
+        m = re.match(r"(\S+) (\S+) -> (\S+)$", line)      # those the user ignores end with [ignored]
+        if m:
+            todo[m[1]] = (m[2], m[3])
+    return todo
+
+
+def in_file(path):
+    """The package in a file name: name-version-release-arch.pkg.tar.zst"""
+    return re.sub(r"-[^-]+-[^-]+-[^-]+\.pkg\.tar.*$", "", os.path.basename(path))
+
+
+def general(out):
+    """A reason that has nothing to do with one package."""
+    for pattern, why in ((r"unable to lock database", "LOCKED"),
+                         (r"not enough free disk space|No space left on device", "SPACE"),
+                         (r"a password is required|Not authorized|dismissed", "REFUSED"),
+                         (r"failed to synchronize|failed to retrieve some files|failed retrieving file|Could not resolve host", "DOWNLOAD")):
+        if re.search(pattern, out):
+            return why, ""
+    lines = [x.strip() for x in out.splitlines() if re.match(r"\s*(==> ERROR|error|fatal)\b", x, re.I)]
+    return "OTHER", re.sub(r"^(==> ERROR|error)\s*:\s*", "", lines[-1], flags=re.I) if lines else ""
+
+
+def blame(out, todo, pacman):
+    """The packages to set aside after a refusal: {name: (why, detail)}"""
+    found = {}
+
+    def add(name, why, detail):
+        if name in todo:
+            found.setdefault(name, (why, detail))
+            return
+        # Not an update but something new: those that ask for it are the ones to set aside
+        info = quiet(*pacman, "-Si", *todo) if todo else ""
+        for block in re.split(r"\n(?=Repository)", info):
+            n = re.search(r"^Name\s*: (\S+)", block, re.M)
+            deps = re.search(r"^Depends On\s*: (.*)", block, re.M)
+            if n and deps and name in re.split(r"[<>=]\S*\s*|\s+", deps[1]):
+                found.setdefault(n[1], (why, detail))
+
+    for line in out.splitlines():
+        m = re.search(r"installing (\S+) \(\S+\) breaks dependency '[^']+' required by (\S+)", line)
+        if m:
+            add(m[1], "NEEDED", m[2])
+        m = re.search(r"unable to satisfy dependency '([^']+)' required by (\S+)", line)
+        if m:
+            add(m[2], "WAITS", re.split(r"[<>=]", m[1])[0])
+        m = re.search(r":: (\S+)-[^-\s]+-[^-\s]+ and (\S+)-[^-\s]+-[^-\s:]+ are in conflict", line)
+        if m:
+            name, other = (m[1], m[2]) if m[1] in todo or m[2] not in todo else (m[2], m[1])
+            add(name, "CONFLICT", other)
+        m = re.match(r"\s*(\S+): (/.*) exists in filesystem", line)
+        if m:
+            add(m[1], "FILES", m[2])
+        m = re.search(r"'?(/\S+?)'? exists in both '([^']+)' and '([^']+)'", line)
+        if m:
+            add(m[3] if m[3] in todo else m[2], "FILES", m[1])
+        m = re.match(r"error: ([^:\s]+): (signature from|key .* is|missing required signature|invalid or corrupted)", line)
+        if m:
+            add(m[1], "SIGNATURE", "")
+        m = re.search(r":: File (\S+) is corrupted", line)
+        if m:
+            add(in_file(m[1]), "SIGNATURE", "")
+    return found
+
+
+def hooks(out):
+    """Everything is installed, but a step after it failed: worth knowing before a restart."""
+    step = ""
+    for line in out.splitlines():
+        m = re.match(r"\(\s*\d+/\d+\) (.+?)(\.\.\.)?$", line)
+        if m:
+            step = m[1]
+        if re.match(r"error: command failed to execute correctly", line):
+            fail(step or "pacman", "STEP", "")
+
+
+def update_pacman(pacman):
+    code, out = run([*pacman, "-Sy", "--noconfirm"])
+    if code:
+        why, detail = general(out)
+        fail("pacman", why, detail)
+        return
+    # Newer signing keys first, or everything they sign is refused
+    if "archlinux-keyring" in outdated(pacman):
+        run([*pacman, "-S", "--noconfirm", "--noprogressbar", "archlinux-keyring"], True)
+    todo = outdated(pacman)
+    aside, waits, last, again = {}, {}, ("OTHER", ""), True
+    # --ask 17: do not bring back a package set aside, and leave those that need it for another time
+    upgrade = [*pacman, "-Su", "--noconfirm", "--noprogressbar", "--ask", "17"]
+    for _ in range(len(todo) + 3):
+        code, out = run(upgrade + (["--ignore", ",".join(aside)] if aside else []), True)
+        hooks(out)
+        for line in out.splitlines():
+            m = re.search(r"cannot resolve \"([^\"]+)\", a dependency of \"([^\"]+)\"", line)
+            if m:
+                waits.setdefault(m[2], ("WAITS", re.split(r"[<>=]", m[1])[0]))
+        if code == 0:
+            break
+        found = {k: v for k, v in blame(out, todo, pacman).items() if k not in aside}
+        if not found and "failed retrieving file" in out:
+            if again:      # another try: a server may have been busy
+                again = False
+                continue
+            for m in re.finditer(r"failed retrieving file '([^']+)'", out):
+                name = in_file(m[1])
+                if name in todo and name not in aside:
+                    found[name] = ("DOWNLOAD", "")
+        if not found:
+            last = general(out)
+            break
+        aside.update(found)
+    left = outdated(pacman)
+    for name in left:
+        fail(name, *(aside.get(name) or waits.get(name) or last))
+    state["updated"] += [n for n in todo if n not in left]
+
+
+# ---- AUR
+def update_aur(root):
+    def pending():
+        return {m[1]: m[2] for m in re.finditer(r"^(\S+) \S+ -> (\S+)(?!.*\[ignored)", quiet("yay", "-Qua"), re.M)}
+    sudo = ["--sudo", "pkexec"] if root == "pkexec" else ["--sudoflags", "-n"]
+    todo = pending()
+    # One by one: a program that does not build stops no other
+    for name in todo:
+        if name not in pending():
+            state["updated"].append(name)      # came along with another one
+            continue
+        code, out = run(["yay", "-S", "--aur", "--noconfirm", "--noprogressbar", "--removemake", "--answerclean", "None",
+                         "--answerdiff", "None", "--answeredit", "None", *sudo, name])
+        if code or name in pending():
+            found = blame(out, {name: 1}, ["pacman"])
+            why, detail = found.get(name) or general(out)
+            fail(name, "BUILD" if why == "OTHER" else why, detail)
+        else:
+            state["updated"].append(name)
+        state["done"] += 1
+        save()
+
+
+# ---- Flatpak
+def apps(out):
+    return list(dict.fromkeys(x.strip() for x in out.splitlines() if re.match(r"\s*[\w-]+(\.[\w-]+)+\s*$", x)))
+
+
+def flatpaks():
+    return apps(quiet("flatpak", "remote-ls", "--updates", "--columns=application"))
+
+
+def update_flatpak():
+    todo = flatpaks()
+    if not todo:
+        return
+    _, out = run(["flatpak", "update", "-y", "--noninteractive"])
+    left = flatpaks()
+    for name in left:
+        m = re.search(r"(?:error|warning):.*" + re.escape(name) + r"[^:]*: (.*)", out, re.I)
+        fail(name, *(("OTHER", m[1].strip()) if m else general(out)))
+    state["updated"] += [n for n in todo if n not in left]
+    state["done"] += len(todo)
+
+
+# ---- Restart: what is replaced on the disk while the old one still runs, wherever the update came from
+WHOLE = r"systemd|systemd-libs|glibc|dbus|dbus-broker|(amd|intel)-ucode|nvidia-(?!prime|settings).*"
+SESSION = r"hyprland|aquamarine|quickshell|qt6-(base|declarative|wayland)|mesa|wayland"
+
+
+def needs_restart(db="/var/lib/pacman/local", modules="/usr/lib/modules"):
+    with open("/proc/stat") as f:
+        boot = int(re.search(r"^btime (\d+)", f.read(), re.M)[1])
+    age = quiet("ps", "-o", "etimes=", "-C", "Hyprland").split()
+    session = time.time() - int(age[0]) if age else boot
+    found = {"reboot": [], "session": []}
+    # The modules of the running kernel are gone: nothing new can be plugged in
+    if not os.path.isdir(os.path.join(modules, os.uname().release)):
+        found["reboot"].append("linux")
+    for d in os.listdir(db):
+        name = d.rsplit("-", 2)[0]
+        what, since = ("reboot", boot) if re.fullmatch(WHOLE, name) else ("session", session)
+        if what == "session" and not re.fullmatch(SESSION, name):
+            continue
+        try:
+            with open(os.path.join(db, d, "desc")) as f:
+                date = re.search(r"%INSTALLDATE%\n(\d+)", f.read())
+        except OSError:
+            continue
+        if date and int(date[1]) > since:
+            found[what].append(name)
+    what = "reboot" if found["reboot"] else "session" if found["session"] else ""
+    return {"what": what, "names": sorted(found[what]) if what else []}
+
+
+def check():
+    """What can be updated. Without the network, what was known stays, and "offline" asks for another look."""
+    try:
+        with open(CACHE) as f:
+            known = json.load(f)
+    except (OSError, ValueError):
+        known = {}
+    asked = {"repo": ["checkupdates"], "aur": ["yay", "-Qua"], "flat": ["flatpak", "remote-ls", "--updates", "--columns=application"]}
+    procs = {k: subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=ENV)
+             for k, c in asked.items() if shutil.which(c[0])}
+    lists = {"repo": [], "aur": [], "flat": [], "offline": False}
+    for k, p in procs.items():
+        out, err = p.communicate()
+        # checkupdates and yay also end with an error code when there is nothing
+        if re.search(r"Cannot fetch|request failed|error: |Could not resolve", err):
+            lists[k], lists["offline"] = known.get(k, []), True
+        elif k == "flat":
+            lists[k] = apps(out)
+        else:
+            lists[k] = [" ".join(x.split()[:4]) for x in out.splitlines() if " -> " in x and "[ignored" not in x]
+    lists["restart"] = needs_restart()
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    with open(CACHE + ".new", "w") as f:
+        json.dump(lists, f)
+    os.replace(CACHE + ".new", CACHE)
+    return lists
+
+
+def locked():
+    f = open(LOCK, "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("already running")
+    return f
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["check"]:
+        # A run cut short (power, crash) must not leave the icon spinning
+        with open(LOCK, "w") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with open(STATE) as s:
+                    if json.load(s)["state"] == "running":
+                        os.unlink(STATE)
+            except (OSError, ValueError, KeyError):
+                pass
+        print(json.dumps(check()))
+    elif args == ["told"]:
+        with open(STATE) as f:
+            state.update(json.load(f))
+        state["told"] = True
+        save()
+    elif args == ["run"]:
+        _lock = locked()
+        save()
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "w") as log:
+            log.write(time.strftime("%F %T") + "\n")
+        awake = subprocess.Popen(["systemd-inhibit", "--what=shutdown:sleep", "--who=simple-arch", "--why=Updates", "sleep", "infinity"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            if TEST:
+                state["total"] = len(outdated(TEST))
+                update_pacman(TEST)
+            else:
+                lists = check()
+                state["total"] = sum(len(lists[k]) for k in ("repo", "aur", "flat"))
+                save()
+                root = "sudo" if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0 else "pkexec"
+                if lists["repo"] or lists["offline"]:
+                    update_pacman([root, *(["-n"] if root == "sudo" else []), "pacman"])
+                if lists["aur"]:
+                    update_aur(root)
+                if lists["flat"]:
+                    update_flatpak()
+        except Exception as e:      # whatever happens, the user is told
+            fail("qs-updates", "OTHER", str(e))
+        finally:
+            awake.terminate()
+        state["restart"] = needs_restart()
+        state["state"] = "done"
+        save()
+        print(json.dumps(state))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

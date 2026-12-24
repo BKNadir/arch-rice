@@ -8,32 +8,14 @@ Column {
     spacing: 16
     readonly property real w: Math.min(width, 760)
 
-    property var repo: []
-    property var aur: []
-    property var flat: []
-    property bool checking: false
-    property string lastCheck: ""
+    readonly property var repo: Updates.repo
+    readonly property var aur: Updates.aur
+    readonly property var flat: Updates.flat
+    readonly property bool checking: Updates.checking
     property bool fwupd: false
 
-    function check(): void {
-        checking = true;
-        upd.run(["sh", "-c", "checkupdates 2>/dev/null; echo ---; command -v yay >/dev/null && yay -Qua 2>/dev/null; echo ---; "
-            + "command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=application 2>/dev/null; echo ---; command -v fwupdmgr"]);
-    }
-    Cmd {
-        id: upd
-        onDone: out => {
-            const [r, a, f, fw] = out.split("---\n");
-            const lines = x => (x ?? "").split("\n").filter(l => l.trim());
-            root.repo = lines(r);
-            root.aur = lines(a);
-            root.flat = lines(f);
-            root.fwupd = (fw ?? "").trim() !== "";
-            root.checking = false;
-            root.lastCheck = new Date().toLocaleTimeString(Qt.locale(I18n.locale), Locale.ShortFormat);
-        }
-    }
-    Component.onCompleted: check()
+    Cmd { id: firmware; onDone: (out, code) => root.fwupd = code === 0 }
+    Component.onCompleted: { Updates.check(); firmware.run(["sh", "-c", "command -v fwupdmgr"]); }
 
     // Ouvre la commande dans le mini terminal intégré aux réglages
     function term(title: string, cmd: string): void {
@@ -42,28 +24,60 @@ Column {
     // Rafraîchit la liste dès qu'une mise à jour se termine
     Connections {
         target: Terminal
-        function onFinishedChanged() { if (Terminal.finished) root.check(); }
+        function onFinishedChanged() { if (Terminal.finished) { Updates.check(); firmware.run(["sh", "-c", "command -v fwupdmgr"]); } }
     }
     readonly property int total: repo.length + aur.length + flat.length
 
     CcCard {
         width: root.w
         CcRow {
-            icon: root.checking ? "󰑓" : root.total > 0 ? "󰚰" : "󰄬"
-            label: root.checking ? I18n.t("CHECKING_UPDATES")
+            icon: root.checking || Updates.running ? "󰑓" : root.total > 0 ? "󰚰" : "󰄬"
+            label: Updates.running ? I18n.t("UPD_RUNNING") + (Updates.last.total > 0 ? "  " + Math.min(Updates.last.done, Updates.last.total) + " / " + Updates.last.total : "")
+                 : root.checking ? I18n.t("CHECKING_UPDATES")
                  : root.total > 0 ? I18n.t("X_UPDATES_AVAILABLE", [root.total]) : I18n.t("SYSTEM_UP_TO_DATE")
-            hint: root.lastCheck ? I18n.t("LAST_CHECK_X", [root.lastCheck]) : ""
+            hint: Updates.lastCheck ? I18n.t("LAST_CHECK_X", [Updates.lastCheck]) : ""
             separator: false
             Row {
                 spacing: 8
-                CcButton { text: I18n.t("CHECK"); busy: root.checking; onClicked: root.check() }
+                CcButton { visible: !Updates.running; text: I18n.t("CHECK"); busy: root.checking; onClicked: Updates.check() }
                 CcButton {
-                    visible: root.total > 0
+                    visible: root.total > 0 || Updates.running
+                    busy: Updates.running
                     primary: true
                     icon: "󰚰"
                     text: I18n.t("UPDATE_ALL")
-                    onClicked: root.term(I18n.t("UPDATES"), "if command -v yay >/dev/null; then yay -Syu; else sudo pacman -Syu; fi" + (root.flat.length > 0 ? " && flatpak update -y" : ""))
+                    onClicked: Updates.start()
                 }
+            }
+        }
+    }
+
+    CcCard {
+        width: root.w
+        visible: Updates.restartText !== "" && !Updates.running
+        CcRow {
+            icon: "󰜉"
+            label: Updates.restartText
+            hint: Updates.restart.names.join(", ")
+            separator: false
+            CcButton { text: I18n.t(Updates.restart.what === "reboot" ? "RESTART" : "LOGOUT"); onClicked: Updates.askRestart() }
+        }
+    }
+
+    // What the last run could not update
+    CcCard {
+        width: root.w
+        visible: !Updates.running && Updates.failed.length > 0
+        title: I18n.t("UPD_FAILED_X", [Updates.failed.length])
+        Repeater {
+            model: Updates.running ? [] : Updates.failed
+            CcRow {
+                required property var modelData
+                required property int index
+                icon: "󰀦"
+                label: modelData.name
+                hint: Updates.why(modelData)
+                separator: index < Updates.failed.length - 1
             }
         }
     }

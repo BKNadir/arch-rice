@@ -29,6 +29,33 @@ Row {
         color: Theme.border
     }
 
+    // Updates: only there when there are some, or while they are installed
+    BarItem {
+        id: updates
+        anchors.verticalCenter: parent.verticalCenter
+        visible: Updates.total > 0 || Updates.running
+        icon: Updates.running ? "󰑓" : "󰚰"
+        iconColor: Theme.accent
+        label: Updates.running ? (Updates.last.total > 0 ? Math.min(Updates.last.done, Updates.last.total) + "/" + Updates.last.total : "") : Updates.total
+        onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("majs") : Updates.ask()
+        SequentialAnimation on opacity {
+            running: Updates.running && updates.visible
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.45; duration: 800; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 800; easing.type: Easing.InOutSine }
+            onRunningChanged: if (!running) updates.opacity = 1
+        }
+    }
+
+    // Updates that wait for a restart
+    BarItem {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: Updates.restart.what !== "" && !Updates.running
+        icon: "󰜉"
+        iconColor: Theme.warn
+        onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("majs") : Updates.askRestart()
+    }
+
     // Mode tablette : clavier tactile
     BarItem {
         anchors.verticalCenter: parent.verticalCenter

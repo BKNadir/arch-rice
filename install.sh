@@ -137,7 +137,7 @@ choose_apps() {
     info "Programs to install (press Enter to skip any question)"
     if command -v yay >/dev/null; then
         info "yay is already installed"; WANT_YAY=1
-    elif ask_yes "Install yay? It gives access to the programs of the AUR (Brave, ONLYOFFICE…) and updates them."; then
+    elif ask_yes "Install yay? It gives access to the programs of the AUR (Brave, ONLYOFFICE…), and the updates icon of the bar needs it to update them."; then
         WANT_YAY=1
     fi
     if command -v flatpak >/dev/null; then
@@ -470,5 +470,6 @@ else
     install_user
     install_my_phone || warn "My Phone could not be installed"
     info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
+    info "Updates: an icon appears in the bar when there are some (pacman$(! command -v yay >/dev/null || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak'))."
     info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

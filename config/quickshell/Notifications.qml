@@ -39,7 +39,17 @@ Scope {
         implicitWidth: 400
         implicitHeight: 760
         color: "transparent"
-        mask: Region { item: list.contentItem }
+        // Clickable: as far down as the cards go. The list's own height lags behind theirs (text, buttons).
+        property real bottom: 0
+        function measure(): void {
+            let b = 0;
+            for (let i = 0; i < list.count; i++) {
+                const card = list.itemAtIndex(i);
+                if (card) b = Math.max(b, card.y + card.height);
+            }
+            bottom = b;
+        }
+        mask: Region { width: win.width; height: Math.ceil(win.bottom) }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "qs-notifications"
 
@@ -48,17 +58,15 @@ Scope {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: Math.min(parent.height, contentHeight)
+            height: parent.height
+            onCountChanged: Qt.callLater(win.measure)
+            // A card that grows while it is being placed is missed by the list, and the next one covers it:
+            // only a changed setting makes it place them again
+            function again(): void { spacing = spacing === Theme.gap ? Theme.gap + 0.01 : Theme.gap; }
             interactive: false
             spacing: Theme.gap
             model: server.trackedNotifications
 
-            add: Transition {
-                ParallelAnimation {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.med; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "x"; from: 420; to: 0; duration: Theme.slow * 1.4; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
-                }
-            }
             remove: Transition {
                 ParallelAnimation {
                     NumberAnimation { property: "opacity"; to: 0; duration: Theme.med; easing.type: Easing.InCubic }
@@ -71,6 +79,13 @@ Scope {
 
             delegate: MouseArea {
                 id: notif
+                // It slides in by itself: as a transition of the list, this would stop the card halfway to its place
+                transform: Translate { id: slide }
+                ParallelAnimation {
+                    running: true
+                    NumberAnimation { target: notif; property: "opacity"; from: 0; to: 1; duration: Theme.med; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: slide; property: "x"; from: 420; to: 0; duration: Theme.slow * 1.4; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+                }
                 required property var modelData
                 readonly property bool critical: modelData.urgency === NotificationUrgency.Critical
                 readonly property bool hidden: ShellState.dnd && !critical
@@ -79,6 +94,8 @@ Scope {
 
                 width: list.width
                 height: hidden ? 0 : card.height
+                onHeightChanged: { Qt.callLater(list.again); Qt.callLater(win.measure); }
+                onYChanged: Qt.callLater(win.measure)
                 visible: !hidden
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
