@@ -13,7 +13,8 @@ Singleton {
     property string path: ""
     property var files: []
     property string pendingAction: ""
-    readonly property string dir: Quickshell.env("HOME") + "/Pictures/wallpaper"
+    property string dir: ""          // "wallpaper" in the pictures folder, given by the script
+    property bool scanWanted: false
     readonly property string thumbDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache"))
         + "/simple-arch/wallpaper-thumbs"
     readonly property string thumbScript: Quickshell.env("HOME") + "/.local/bin/wallpaper-thumbs"
@@ -30,6 +31,7 @@ Singleton {
     }
 
     function scan(): void {
+        if (root.dir === "") { root.scanWanted = true; return; }
         if (!finder.running) finder.running = true;
         if (!thumbs.running) thumbs.running = true;
     }
@@ -82,6 +84,17 @@ Singleton {
         onLoadFailed: {
             root.pendingAction = "random";
             root.scan();
+        }
+    }
+
+    Process {
+        running: true
+        command: [root.thumbScript, "--dir"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.dir = text.trim() || Quickshell.env("HOME") + "/Pictures/wallpaper";
+                if (root.scanWanted) root.scan();
+            }
         }
     }
 

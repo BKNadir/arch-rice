@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Control center: wallpaper gallery (~/Pictures/wallpaper), random pick, add images from Pictures.
+// Control center: wallpaper gallery, random pick, add images from Pictures.
 Column {
     id: root
     width: parent ? parent.width : 800
@@ -35,7 +35,7 @@ Column {
         id: pics
         onDone: out => ShellState.askPick(I18n.t("ADD_WALLPAPER"),
             out.split("\n").filter(f => f).map(f => ({ value: f, label: f.split("/").pop(), hint: f })), "",
-            f => { copy.run(["sh", "-c", "mkdir -p \"$HOME/Pictures/wallpaper\" && cp -n \"$1\" \"$HOME/Pictures/wallpaper/\"", "sh", f]); WallpaperState.set(f.replace(/.*\//, WallpaperState.dir + "/")); })
+            f => { copy.run(["sh", "-c", "mkdir -p \"$2\" && cp -n \"$1\" \"$2/\"", "sh", f, WallpaperState.dir]); WallpaperState.set(f.replace(/.*\//, WallpaperState.dir + "/")); })
     }
 
     Text {

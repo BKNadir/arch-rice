@@ -70,7 +70,7 @@ install_links() {
 }
 
 # ---- Programs offered (packages/apps.txt): everything is asked first, then installed in one go
-APPS_REPO=() APPS_AUR=() WANT_YAY="" WANT_FLATPAK="" WANT_MULTILIB=""
+FLATPAKS="" APPS_REPO=() APPS_AUR=() WANT_YAY="" WANT_FLATPAK="" WANT_MULTILIB=""
 has_aur() { command -v yay >/dev/null || command -v paru >/dev/null; }
 installed() { pacman -T "$@" >/dev/null 2>&1; }
 
@@ -90,6 +90,7 @@ language_pack() {   # <prefix>
 
 choose_category() {   # <category> <lines of apps.txt>…
     local title="$1" line source pkgs name text n=0 answer a ok; shift
+    [ -n "$FLATPAKS" ] || FLATPAKS="$(printf '\n'; flatpak list --app --columns=name 2>/dev/null; printf '\n.')"
     local -a choice=() found=()
     printf '\n\033[1m%s\033[0m\n' "$title"
     for line; do
@@ -97,9 +98,14 @@ choose_category() {   # <category> <lines of apps.txt>…
         # shellcheck disable=SC2086
         if installed $pkgs; then
             printf '   \033[1;32m✓\033[0m %s — already installed\n' "$name"
+        elif [[ "${FLATPAKS,,}" == *$'\n'"${name,,}"$'\n'* ]]; then
+            printf '   \033[1;32m✓\033[0m %s — already installed (Flatpak)\n' "$name"
         elif [ "$source" = aur ] && [ -z "$WANT_YAY" ]; then
             found+=("$name")
         else
+            # There, but without what usually goes with it (VLC without its plugins)
+            # shellcheck disable=SC2086
+            if [[ "$pkgs" == *" "* ]] && installed ${pkgs%% *}; then text="installed, to add: ${pkgs#* }"; fi
             choice+=("$source|$pkgs"); n=$((n + 1))
             printf '  %2d) %s — %s%s\n' "$n" "$name" "$text" "$([ "$source" != aur ] || echo ' (AUR)')"
         fi
@@ -460,8 +466,8 @@ install_user() {
             git clone -q --depth 1 "https://github.com/$plug.git" "$omz/custom/plugins/${plug#*/}" || warn "$plug could not be downloaded"
     done
 
-    # Wallpaper: pictures in ~/Pictures/wallpaper
-    local wall="$HOME/Pictures/wallpaper"
+    # Wallpapers: a folder in the pictures of the user
+    local wall; wall="$("$DOT/bin/wallpaper-thumbs" --dir)"
     mkdir -p "$wall"
     if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
         info "Default wallpaper: $wall/simple-arch.png"

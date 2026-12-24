@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Maintains cached JPEG thumbnails of the wallpapers in ~/Pictures/wallpaper
-# (or the directory given as $1) so the wallpaper picker opens instantly.
+# Maintains cached JPEG thumbnails of the wallpapers (or of the directory given as $1)
+# so the wallpaper picker opens instantly.
 # Usage: wallpaper-thumbs [wallpaper-dir] [cache-dir]
+#        wallpaper-thumbs --dir    only prints where the wallpapers are
 set -u
 
-dir="${1:-$HOME/Pictures/wallpaper}"
+# "wallpaper" in the user's pictures folder, whatever its name is (Images, Bilder…). One already in
+# ~/Pictures stays where it is.
+wallpapers() {
+    local pictures; pictures="$(xdg-user-dir PICTURES 2>/dev/null)"
+    if [ -d "$HOME/Pictures/wallpaper" ] || [ -z "$pictures" ] || [ "${pictures%/}" = "${HOME%/}" ]; then
+        pictures="$HOME/Pictures"
+    fi
+    printf '%s\n' "${pictures%/}/wallpaper"
+}
+if [ "${1:-}" = --dir ]; then wallpapers; exit; fi
+
+dir="${1:-$(wallpapers)}"
 cache="${2:-${XDG_CACHE_HOME:-$HOME/.cache}/simple-arch/wallpaper-thumbs}"
 mkdir -p "$cache" || exit 1
 
