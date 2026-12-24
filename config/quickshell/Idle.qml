@@ -8,6 +8,9 @@ import Quickshell.Hyprland
 Scope {
     readonly property var s: Settings.data
 
+    // Loaded again while the screens are off, nothing here remembers having put them out: light them, they rest again later.
+    Component.onCompleted: Hyprland.dispatch('hl.dsp.dpms({ action = "enable" })')
+
     IdleMonitor {
         enabled: s.idleLock > 0 && !ShellState.stayAwake
         timeout: Math.max(1, s.idleLock) * 60

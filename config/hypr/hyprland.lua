@@ -293,6 +293,10 @@ hl.config({
         background_color = "rgb(000000)",
         -- Si Quickshell plante pendant le verrouillage, le relancer suffit à récupérer la session.
         allow_session_lock_restore = true,
+        -- Screens put out for being idle come back by themselves, also when the interface that put them out has
+        -- been loaded again since, or does not answer any more.
+        mouse_move_enables_dpms = true,
+        key_press_enables_dpms  = true,
     },
 
     cursor = {
