@@ -77,7 +77,7 @@ Column {
                 anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
                 spacing: 8
                 CcButton { text: I18n.t("SCREENS_IDENTIFY"); onClicked: Displays.identify() }
-                CcButton { text: I18n.t("SCREENS_DETECT"); onClicked: Displays.refresh() }
+                CcButton { text: I18n.t("SCREENS_DETECT"); onClicked: Displays.detect() }
             }
         }
         CcRow {

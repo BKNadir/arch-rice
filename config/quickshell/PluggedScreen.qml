@@ -14,7 +14,7 @@ Scope {
         function onRawEvent(event: var): void {
             if (event.name !== "monitoraddedv2") return;
             const name = event.data.split(",")[1] ?? "";
-            if (!/^(DP|HDMI|DVI)[A-Z0-9-]*$/.test(name)) return;
+            if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(name) || /^(eDP|DSI|LVDS|HEADLESS|FALLBACK|Virtual)/.test(name)) return;
             root.fresh = root.fresh.filter(n => n !== name).concat([name]);
             settled.restart();
         }

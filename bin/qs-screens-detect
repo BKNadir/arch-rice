@@ -1,0 +1,5 @@
+#!/bin/sh
+# Looks again at every screen socket: a screen, a hub or an adapter that did not say it was plugged in is found then.
+# Asks the graphics card itself, which takes the administrator; Hyprland is told by the kernel if anything changed.
+look='for s in /sys/class/drm/card*-*/status; do echo detect > "$s"; done 2>/dev/null; :'
+if sudo -n true 2>/dev/null; then sudo -n sh -c "$look"; else pkexec sh -c "$look"; fi

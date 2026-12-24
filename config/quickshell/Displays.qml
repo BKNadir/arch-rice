@@ -215,6 +215,9 @@ Singleton {
     onPluggedChanged: if (plugged !== "") send()
 
     function refresh(): void { list.run(["hyprctl", "monitors", "all", "-j"]); }
+    // The sockets themselves, for a screen that did not say it was plugged in.
+    function detect(): void { if (!sockets.running) sockets.run([Quickshell.env("HOME") + "/.local/bin/qs-screens-detect"]); }
+    Cmd { id: sockets; onDone: look.restart() }
     Cmd { id: list; onDone: out => { root.parse(out); root.rescue(); root.copyAgain(); } }
     // A screen cannot be copied while it is still coming back on: asked once more.
     property int copies: 0
@@ -255,7 +258,7 @@ Singleton {
     Timer { id: hide; interval: 3000; onTriggered: root.identifying = false }
     function identify(): void { identifying = true; hide.restart(); }
 
-    // qs ipc call screens use extend | mirror | internal | external | auto,  identify,  status
+    // qs ipc call screens use extend | mirror | internal | external | auto,  identify,  detect,  status
     IpcHandler {
         target: "screens"
         function use(mode: string): void {
@@ -264,6 +267,7 @@ Singleton {
             root.apply(root.withUse(["internal", "external"].includes(mode) && one ? "only " + one.id : mode === "mirror" ? "mirror" : "extend"));
         }
         function identify(): void { root.identify(); }
+        function detect(): void { root.detect(); }
         function status(): string { return JSON.stringify({ key: root.key, layout: root.layout, kept: root.profile !== null }); }
     }
 }

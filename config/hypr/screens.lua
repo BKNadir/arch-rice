@@ -6,15 +6,18 @@
 -- use: on, off, or the output it copies. Width and height are what the screen takes on the desktop.
 local M = {}
 
+-- Every kind of socket the kernel names. A screen behind an adapter takes the name of the socket it ends in; a hub
+-- adds DP ones as it is plugged again, and "DVI-I" is also what a USB graphics adapter gives.
 local OUTPUTS = {}
-for _, kind in ipairs({ "eDP", "DP", "HDMI-A", "DVI-D", "DVI-I", "DSI", "LVDS", "VGA" }) do
-    for n = 1, kind == "DP" and 12 or 4 do OUTPUTS[#OUTPUTS + 1] = kind .. "-" .. n end
+for _, kind in ipairs({ "eDP", "DP", "HDMI-A", "HDMI-B", "DVI-D", "DVI-I", "DVI-A", "VGA", "DSI", "LVDS", "USB", "DPI", "SPI",
+                        "TV", "Composite", "SVIDEO", "Component", "DIN", "Virtual", "Unknown" }) do
+    for n = 1, kind == "DP" and 32 or 8 do OUTPUTS[#OUTPUTS + 1] = kind .. "-" .. n end
 end
 
 local function built_in(output) return output:find("^eDP") or output:find("^DSI") or output:find("^LVDS") end
 
 local function read(output, name, mode)
-    for card = 0, 3 do
+    for card = 0, 7 do
         local file = io.open("/sys/class/drm/card" .. card .. "-" .. output .. "/" .. name, "rb")
         if file then
             local data = file:read(mode)
@@ -88,7 +91,9 @@ function M.apply(path, first, turned)
             if not s.scale then
                 local w, h, mm = own(output)
                 if s.mode then w, h = s.mode:match("(%d+)x(%d+)") end
-                if w then s.scale = M.fitting(tonumber(w), tonumber(h), mm or 0, built_in(output)) end
+                if w then s.scale = M.fitting(tonumber(w), tonumber(h), mm or 0, built_in(output))
+                -- A cheap adapter tells nothing of its screen: small modes only, that "auto" would double.
+                elseif not built_in(output) then s.scale = 1 end
             end
             all[#all + 1] = s
         end
