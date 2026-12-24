@@ -29,6 +29,11 @@ end
 
 local function plugged(output) return read(output, "status", "l") == "connected" end
 
+-- The screen of a laptop or a tablet, if there is one
+function M.built_in()
+    for _, output in ipairs(OUTPUTS) do if built_in(output) and plugged(output) then return output end end
+end
+
 -- The screen's own resolution and its width in millimetres, from the first timing of its EDID.
 local function own(output)
     local edid = read(output, "edid", "a")

@@ -132,6 +132,39 @@ hl.on("monitor.added", function(m)
     hl.timer(function() qs_fill_screen(name) end, { timeout = 1200, type = "oneshot" })
 end)
 
+-- Tablet mode, for any convertible: Quickshell (Tablet.qml) gives the way the PC is held and whether its keyboard is
+-- folded away. The built-in screen turns with what touches it. A script of the custom folder may bring its own.
+local function built_in_inputs()      -- the keyboard and the touchpad of the PC itself, never those plugged into it
+    local f, names, bus, seen = io.open("/proc/bus/input/devices"), {}, nil, {}
+    for line in f and f:lines() or function() end do
+        bus = line:match("^I: Bus=(%x+)") or bus
+        local name = line:match('^N: Name="(.*)"$')
+        if name and (bus == "0011" or bus == "0018") then       -- inside the PC: i8042, I2C
+            local low = name:lower()
+            if low:find("keyboard") or low:find("touchpad") or low:find("mouse") or low:find("trackpoint") then
+                low = low:gsub(" ", "-")                        -- as Hyprland names them
+                if not seen[low] then names[#names + 1] = low end
+                seen[low] = true
+            end
+        end
+    end
+    if f then f:close() end
+    return names
+end
+local function any_tablet(st)
+    local output = dofile(hypr .. "screens.lua").built_in()
+    if not output then return end
+    local t = st.transform or 0
+    qs_screens(t)
+    hl.config({ input = { touchdevice = { output = output, transform = t }, tablet = { output = output, transform = t } } })
+    for _, name in ipairs(built_in_inputs()) do
+        local device = { name = name, enabled = not st.inputs_off }
+        if name:find("touchpad", 1, true) then device.sensitivity = ui.touchpad_speed end
+        hl.device(device)
+    end
+end
+qs_tablet = any_tablet
+
 -- Le mode tablette (ASUS ZenBook Flip : écran interne, tactile, rotation, capot) est dans
 -- ~/.config/hypr/custom/zenbook_flip_ux363ea.lua.
 
@@ -667,6 +700,11 @@ do
         end
         p:close()
     end
+end
+-- Kept through a reload (a custom script that has its own sees to it itself)
+if qs_tablet == any_tablet then
+    local ok, st = pcall(dofile, hypr .. "qs-tablet-state.lua")
+    if ok and type(st) == "table" then qs_tablet(st) end
 end
 
 -- Exporte les actions (id, libellé, description, touche, défaut, catégorie) pour la page
