@@ -94,7 +94,16 @@ functions!(Scale {
     sws_freeContext: fn(Any);
 });
 
+/// Whether this holds a picture, and not only the settings of the ones to come: phones may send
+/// those alone, ahead of the first picture.
+fn has_picture(data: &[u8], hevc: bool) -> bool {
+    data.windows(4).filter(|bytes| bytes[..3] == [0, 0, 1]).any(|bytes| {
+        if hevc { (bytes[3] >> 1) & 0x3f < 32 } else { matches!(bytes[3] & 0x1f, 1..=5) }
+    })
+}
+
 pub struct Video {
+    hevc: bool,
     codec: Codec,
     util: Util,
     scale: Scale,
@@ -122,7 +131,7 @@ impl Video {
             let (packet, picture) = ((codec.av_packet_alloc)(), (util.av_frame_alloc)());
             let output = (util.av_get_pix_fmt)(c"bgr0".as_ptr());
             // From here on dropping it frees everything.
-            let video = Self { codec, util, scale, context, packet, picture, scaler: null_mut(), output };
+            let video = Self { hevc: name == c"hevc", codec, util, scale, context, packet, picture, scaler: null_mut(), output };
             if context.is_null() || packet.is_null() || picture.is_null() || output < 0 {
                 return Err("the decoder did not start".into());
             }
@@ -149,6 +158,10 @@ impl Video {
             let sent = (self.codec.avcodec_send_packet)(self.context, self.packet);
             (self.codec.av_packet_unref)(self.packet);
             if sent < 0 {
+                // The decoder complains about settings alone, but keeps them.
+                if !has_picture(data, self.hevc) {
+                    return Ok(None);
+                }
                 return Err("the picture is damaged".into());
             }
             let mut size = None;
@@ -259,6 +272,26 @@ mod tests {
         assert_eq!(size, Some((64, 48)));
         let point = &memory[..3];
         assert!(point[0] < 10 && point[1] < 10 && point[2] > 245, "{point:?}");
+    }
+
+    /// Some phones send the settings alone first, and wait for them to be taken.
+    #[test]
+    fn settings_alone_are_kept_for_the_picture_after_them() {
+        for (codec, encoder) in [(c"h264", "libx264"), (c"hevc", "libx265")] {
+            let picture = Command::new("ffmpeg")
+                .args(["-v", "quiet", "-f", "lavfi", "-i", "color=c=red:s=64x64:r=1:d=1", "-pix_fmt", "yuv420p"])
+                .args(["-c:v", encoder, "-tune", "zerolatency", "-f", codec.to_str().unwrap(), "-"])
+                .output();
+            let Some(picture) = picture.ok().filter(|output| output.status.success()) else { continue };
+            let data = picture.stdout;
+            let hevc = codec == c"hevc";
+            let first = (0..data.len() - 3).find(|at| has_picture(&data[*at..*at + 4], hevc)).unwrap();
+            let (settings, picture) = data.split_at(first);
+            let mut video = Video::new(codec).unwrap();
+            assert_eq!(video.decode(settings, |_, _| None).unwrap(), None);
+            let mut memory = vec![0u8; 64 * 64 * 4];
+            assert_eq!(video.decode(picture, |_, _| Some(&mut memory[..])).unwrap(), Some((64, 64)));
+        }
     }
 
     #[test]
