@@ -68,7 +68,7 @@ Item {
     function activeLayout(): string {
         const choice = Settings.data.oskLayout || "auto";
         if (choice !== "auto") return choice;
-        const kb = (Settings.data.kbLayout || "").toLowerCase();
+        const kb = Layouts.current.layout.toLowerCase();
         const byKeymap = ({
             be: "be", fr: "azerty", de: "qwertz", ch: "qwertz", at: "qwertz",
             us: "qwerty", gb: "qwerty", ru: "ru", ua: "uk", gr: "el", il: "he", ara: "ar"

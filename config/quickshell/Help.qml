@@ -36,8 +36,6 @@ PanelWindow {
         "left": "←", "right": "→", "up": "↑", "down": "↓",
         "mouse:272": "KEY_CLICK_LEFT", "mouse:273": "KEY_CLICK_RIGHT",
         "mouse_down": "KEY_WHEEL_DOWN", "mouse_up": "KEY_WHEEL_UP",
-        "ampersand": "&", "eacute": "é", "quotedbl": "\"", "apostrophe": "'", "parenleft": "(",
-        "section": "§", "egrave": "è", "exclam": "!", "ccedilla": "ç", "agrave": "à",
         "XF86AudioRaiseVolume": "KEY_VOL_UP", "XF86AudioLowerVolume": "KEY_VOL_DOWN", "XF86AudioMute": "KEY_MUTE",
         "XF86AudioMicMute": "KEY_MIC", "XF86MonBrightnessUp": "KEY_BRIGHT_UP", "XF86MonBrightnessDown": "KEY_BRIGHT_DOWN",
         "XF86AudioPlay": "PLAYBACK", "XF86AudioPause": "PAUSE",
@@ -50,7 +48,9 @@ PanelWindow {
         if (b.modmask & 4) out.push("Ctrl");
         if (b.modmask & 8) out.push("Alt");
         if (b.modmask & 1) out.push("Shift");
-        const k = b.key;
+        const k = b.keycode > 0 ? "code:" + b.keycode : b.key;
+        const printed = Layouts.printed(k);
+        if (printed !== "") return out.concat([printed]);
         out.push(I18n.t(keyNames[k] ?? (k.length === 1 ? k.toUpperCase() : k)));
         return out;
     }
@@ -64,7 +64,9 @@ PanelWindow {
             const parts = b.description.split("|");
             const cat = parts.length > 1 ? parts[0] : "MISC";
             const rawText = parts.length > 1 ? parts[1] : parts[0];
-            const keys = parts.length > 2 ? I18n.t(parts[2]).split(" + ") : caps(b);
+            // "& … à": the ends of the number row, as they are on this keyboard
+            const keys = parts.length > 2 ? I18n.t(parts[2]).split(" + ").map(k => /^& … /.test(k)
+                ? Layouts.printed("code:10") + " … " + Layouts.printed("code:19") : k) : caps(b);
             const hy = I18n.parts(b.description);
             if (!byName[cat]) {
                 byName[cat] = { name: hy.cat, icon: icons[cat] ?? "󰌌", rows: [] };
@@ -111,6 +113,11 @@ PanelWindow {
         id: binds
         command: ["hyprctl", "binds", "-j"]
         stdout: StdioCollector { onStreamFinished: win.parse(text) }
+    }
+    // Another layout while it is open
+    Connections {
+        target: Layouts
+        function onKeysChanged(): void { if (win.open) binds.running = true; }
     }
 
     onOpenChanged: {

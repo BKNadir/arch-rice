@@ -49,6 +49,8 @@ local function system_keyboard(what)
 end
 local kblayout = read_theme("kbLayout", system_keyboard("LAYOUT"))
 local kbvariant = read_theme("kbVariant", system_keyboard("VARIANT"))
+-- Only the first one: nothing here goes to the next
+kblayout, kbvariant = kblayout:match("^[^,]*"), kbvariant:match("^[^,]*")
 if kblayout == "" then kblayout = "us" end
 
 -- Display: the screens as arranged in the DE (synced by simple-arch-greeter-sync), else fitted to each screen

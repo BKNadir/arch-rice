@@ -229,6 +229,17 @@ Scope {
                     font.pixelSize: Theme.fontSize
                 }
 
+                // A password typed with another layout is a wrong one
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: Layouts.several
+                    text: "󰌌  " + Layouts.nameOf(Layouts.current)
+                    color: Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Layouts.next() }
+                }
+
                 // What can open the screen besides the password; it keeps its place while the face is looked for
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter

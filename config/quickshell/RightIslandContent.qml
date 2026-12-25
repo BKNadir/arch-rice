@@ -29,6 +29,40 @@ Row {
         color: Theme.border
     }
 
+    // The layout of the keyboard, when there are several: a click goes to the next one
+    MouseArea {
+        id: layoutChip
+        anchors.verticalCenter: parent.verticalCenter
+        visible: Layouts.several
+        implicitWidth: chip.width + 10
+        implicitHeight: Theme.barHeight - 10
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("clavier") : Layouts.next()
+        onWheel: wheel => { if (Math.abs(wheel.angleDelta.y) >= 120) Layouts.next(); }
+        Rectangle {
+            id: chip
+            anchors.centerIn: parent
+            width: Math.max(28, chipText.implicitWidth + 12)
+            height: 20
+            radius: 6
+            color: layoutChip.containsMouse ? Theme.accentSoft : Theme.surfaceHi
+            border.width: 1
+            border.color: layoutChip.containsMouse ? Theme.accentLine : Theme.borderHi
+            Behavior on color { ColorAnimation { duration: Theme.med } }
+            Text {
+                id: chipText
+                anchors.centerIn: parent
+                text: Layouts.shortOf(Layouts.index)
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
+                font.weight: Font.Bold
+            }
+        }
+    }
+
     // Updates: only there when there are some, or while they are installed
     BarItem {
         id: updates

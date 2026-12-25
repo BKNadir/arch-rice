@@ -283,10 +283,13 @@ For example: turning on a touchpad's illuminated number pad.
 | `Super + Q` | Close the window |
 | `Super + Shift + S` | Capture an area |
 | `Super + L` | Lock |
+| `Super + Space` | Next keyboard layout |
 | `Super + Ctrl + Q` | Power menu |
 | `Ctrl + Shift + Esc` | Task manager |
 
 They can be changed in *Settings → Shortcuts*.
+
+Several keyboards can be set up in *Settings → Keyboard*, from the list or by pressing a few keys to recognise them. The shortcuts keep their place on all of them (the number row stays the workspaces on AZERTY as on QWERTY), only the letters follow the layout, and the help shows the right keys.
 
 ## Known limits
 

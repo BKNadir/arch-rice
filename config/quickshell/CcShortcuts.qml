@@ -57,6 +57,8 @@ Column {
             if (up === "CTRL" || up === "CONTROL") return "Ctrl";
             if (up === "ALT") return "Alt";
             if (up === "SHIFT") return "Shift";
+            const printed = Layouts.printed(part);
+            if (printed !== "") return printed;
             const n = root.keyNames[part] ?? root.keyNames[up] ?? root.keyNames[part.toLowerCase()];
             if (n) return I18n.t(n);
             if (part.length === 1) return part.toUpperCase();
@@ -247,7 +249,7 @@ Column {
             if (Qt["Key_F" + i] !== undefined) special[Qt["Key_F" + i]] = "F" + i;
         }
 
-        let key = special[k] ?? "";
+        let key = special[k] ?? Layouts.placeOf(event.nativeScanCode);
         if (!key && k >= Qt.Key_A && k <= Qt.Key_Z) key = String.fromCharCode(k).toUpperCase();
         if (!key && k >= Qt.Key_0 && k <= Qt.Key_9) key = root.symbolKey(event.text) || String.fromCharCode(k);
         if (!key) key = root.symbolKey(event.text || "");

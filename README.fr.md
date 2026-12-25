@@ -283,10 +283,13 @@ Par exemple : activer le pavé numérique lumineux d'un touchpad.
 | `Super + Q` | Fermer la fenêtre |
 | `Super + Shift + S` | Capturer une zone |
 | `Super + L` | Verrouiller |
+| `Super + Espace` | Changer de disposition de clavier |
 | `Super + Ctrl + Q` | Menu d'alimentation |
 | `Ctrl + Shift + Échap` | Gestionnaire des tâches |
 
 Ils se changent dans *Réglages → Raccourcis*.
+
+On peut configurer plusieurs claviers dans *Réglages → Clavier*, depuis la liste ou en pressant quelques touches pour les reconnaître. Les raccourcis gardent leur place sur tous (la rangée des chiffres reste celle des espaces, en AZERTY comme en QWERTY), seules les lettres suivent la disposition, et l'aide affiche les bonnes touches.
 
 ## Limites connues
 

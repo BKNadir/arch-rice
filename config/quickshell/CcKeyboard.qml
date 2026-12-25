@@ -9,59 +9,75 @@ Column {
     readonly property real w: Math.min(width, 760)
     readonly property var s: Settings.data
 
-    property var layouts: []     // [{ value, label }]
-    property var variants: []    // variants of the current layout
     property string consoleMap: ""
-
-    // xkb rules list: "! layout" and "! variant" sections ("  name  description" / "  name  layout: description")
-    Cmd {
-        id: rules
-        Component.onCompleted: run(["cat", "/usr/share/X11/xkb/rules/base.lst"])
-        onDone: out => {
-            let section = "";
-            const lay = [], vars = [];
-            for (const line of out.split("\n")) {
-                if (line.startsWith("! ")) { section = line.slice(2).trim(); continue; }
-                const m = line.match(/^\s+(\S+)\s+(.*)$/);
-                if (!m) continue;
-                if (section === "layout") lay.push({ value: m[1], label: m[2], hint: m[1] });
-                else if (section === "variant") {
-                    const v = m[2].match(/^(\S+):\s*(.*)$/);
-                    if (v) vars.push({ layout: v[1], value: m[1], label: v[2], hint: m[1] });
-                }
-            }
-            root.layouts = lay.sort((a, b) => a.label.localeCompare(b.label));
-            root.allVariants = vars;
-        }
-    }
-    property var allVariants: []
-    readonly property var layoutVariants: [{ value: "", label: I18n.t("DEFAULT") }]
-        .concat(allVariants.filter(v => v.layout === s.kbLayout))
-    readonly property string layoutName: layouts.find(l => l.value === s.kbLayout)?.label ?? s.kbLayout
-    readonly property string variantName: layoutVariants.find(v => v.value === s.kbVariant)?.label ?? s.kbVariant
 
     Cmd { id: vc; onDone: out => { const m = out.match(/VC Keymap:\s*(\S+)/); root.consoleMap = m ? m[1] : ""; } }
     Cmd { id: setConsole; onDone: vc.run(["localectl"]) }
     Component.onCompleted: vc.run(["localectl"])
 
+    function variantsOf(layout: string): var {
+        return [{ value: "", label: I18n.t("DEFAULT") }].concat(Layouts.variants.filter(v => v.layout === layout));
+    }
+
     CcCard {
         width: root.w
         title: I18n.t("LAYOUT")
-        CcRow {
-            icon: "󰌌"
-            label: I18n.t("KBD_LAYOUT")
-            value: root.layoutName
-            clickable: true
-            onClicked: ShellState.askPick(I18n.t("KBD_LAYOUT"), root.layouts, root.s.kbLayout,
-                                          v => { root.s.kbLayout = v; root.s.kbVariant = ""; })
+        Repeater {
+            model: Layouts.list
+            CcRow {
+                id: kbd
+                required property var modelData
+                required property int index
+                readonly property bool used: index === Layouts.index
+                icon: "󰌌"
+                label: Layouts.layouts.find(l => l.value === modelData.layout)?.label ?? modelData.layout
+                hint: (modelData.variant === "" ? "" : Layouts.nameOf(modelData)) + (used && Layouts.several ? (modelData.variant === "" ? "" : " · ") + I18n.t("KBD_IN_USE") : "")
+                clickable: true
+                onClicked: ShellState.askPick(I18n.t("KBD_LAYOUT"), Layouts.layouts, modelData.layout, v => Layouts.change(index, v, ""))
+                Row {
+                    spacing: 8
+                    CcButton {
+                        visible: Layouts.several && !kbd.used
+                        text: I18n.t("KBD_USE")
+                        onClicked: Layouts.use(kbd.index)
+                    }
+                    CcButton {
+                        visible: root.variantsOf(kbd.modelData.layout).length > 1
+                        text: I18n.t("VARIANT")
+                        onClicked: ShellState.askPick(I18n.t("VARIANT"), root.variantsOf(kbd.modelData.layout), kbd.modelData.variant,
+                                                      v => Layouts.change(kbd.index, kbd.modelData.layout, v))
+                    }
+                    CcButton {
+                        visible: Layouts.several && kbd.index > 0
+                        icon: "󰁝"
+                        onClicked: Layouts.first(kbd.index)
+                    }
+                    CcButton {
+                        visible: Layouts.several
+                        icon: "󰍴"
+                        onClicked: Layouts.remove(kbd.index)
+                    }
+                }
+            }
         }
         CcRow {
-            icon: "󰘳"
-            label: I18n.t("VARIANT")
-            value: root.variantName || I18n.t("DEFAULT")
-            clickable: root.layoutVariants.length > 1
-            onClicked: ShellState.askPick(I18n.t("VARIANT"), root.layoutVariants, root.s.kbVariant, v => root.s.kbVariant = v)
+            visible: Layouts.list.length < Layouts.most
+            icon: "󰐕"
+            label: I18n.t("KBD_ADD")
+            hint: Layouts.several ? I18n.t("KBD_SWITCH_HINT") : I18n.t("KBD_ADD_HINT")
+            Row {
+                spacing: 8
+                CcButton {
+                    text: I18n.t("KBD_FROM_LIST")
+                    onClicked: ShellState.askPick(I18n.t("KBD_ADD"), Layouts.layouts.filter(l => !Layouts.has(l.value, "")), "", v => Layouts.add(v, ""))
+                }
+                CcButton {
+                    text: I18n.t("KBD_RECOGNISE")
+                    onClicked: guess.begin(false)
+                }
+            }
         }
+        KeyboardGuess { id: guess }
         CcRow {
             icon: "󱊷"
             label: I18n.t("KBD_APPLY_CONSOLE_LOGIN")

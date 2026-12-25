@@ -416,6 +416,36 @@ end
 
 local actions = {}
 
+-- Several keyboards (layouts): the letters of the shortcuts follow the letter, all other keys keep their place ("code:10"
+-- is the first key of the number row). A keyboard with another alphabet has no such letters: they keep their place too.
+local other_alphabets = " af am ara bd bg bt by eg et ge gr il in iq ir kg kh kz la lk ma mk mm mn mv my np pk rs ru sy th tj tz ua uz gn "
+local function has_latin(layout, variant)
+    return not other_alphabets:find(" " .. layout .. " ", 1, true) or (variant or ""):find("latin") ~= nil
+end
+local kb_layouts, kb_variants = {}, {}
+for name in ui.kb_layout:gmatch("[^,]+") do kb_layouts[#kb_layouts + 1] = name end
+for name in (ui.kb_variant .. ","):gmatch("([^,]*),") do kb_variants[#kb_variants + 1] = name end
+local first_latin, all_latin = has_latin(kb_layouts[1] or "us", kb_variants[1]), true
+for i, name in ipairs(kb_layouts) do all_latin = all_latin and has_latin(name, kb_variants[i]) end
+hl.config({ input = { resolve_binds_by_sym = #kb_layouts > 1 and all_latin } })
+
+local letter_places = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" }      -- from 24, 38 and 52
+local belgian_places = { ampersand = 10, eacute = 11, quotedbl = 12, apostrophe = 13, parenleft = 14,
+                         section = 15, egrave = 16, exclam = 17, ccedilla = 18, agrave = 19 }
+local function placed(key)
+    local mods, last = key:match("^(.*%+%s*)([^%+%s]+)%s*$")
+    if not last then mods, last = "", key end
+    if not first_latin and #last == 1 then
+        for row, letters in ipairs(letter_places) do
+            local at = letters:find(last:upper(), 1, true)
+            if at then return mods .. "code:" .. (({ 24, 38, 52 })[row] + at - 1) end
+        end
+    end
+    -- How the shortcuts of the number row used to be written
+    if kb_layouts[1] == "be" and belgian_places[last] then return mods .. "code:" .. belgian_places[last] end
+    return key
+end
+
 local function with_description(desc, opts)
     if not desc then return opts end
     local copy = {}
@@ -457,6 +487,7 @@ function qs_bind(a)
         label = lab or a.id,
     })
     if key ~= "" then
+        key = placed(key)
         local opts = with_description(desc, a.opts)
         if opts then
             hl.bind(key, a.dispatcher, opts)
@@ -639,11 +670,9 @@ end
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   d("CAT_WIN|BIND_WIN_MOVE_MOUSE", { mouse = true }))
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), d("CAT_WIN|BIND_WIN_RESIZE_MOUSE", { mouse = true }))
 
--- Workspaces (rangée de chiffres AZERTY belge)
-local wsKeys = { "ampersand", "eacute", "quotedbl", "apostrophe", "parenleft",
-                 "section", "egrave", "exclam", "ccedilla", "agrave" }
-
-for i, key in ipairs(wsKeys) do
+-- Workspaces: the number row, whatever its keys type
+for i = 1, 10 do
+    local key = "code:" .. (9 + i)
     bind("ws.focus." .. i, mod .. " + " .. key, hl.dsp.focus({ workspace = tostring(i) }),
          i == 1 and "CAT_WS|BIND_WS_GO_TO|BIND_WS_GO_TO_KEYS" or nil,
          nil, "BIND_WS_GO_TO", "CAT_WS")
@@ -663,6 +692,7 @@ bind("ws.empty", mod .. " + Home", hl.dsp.focus({ workspace = "empty" }), "CAT_W
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
+bind("ui.keyboard", mod .. " + SPACE", qs("keyboard next"), "CAT_UI|KBD_SWITCH", lck)
 -- The lid of a laptop (Lid.qml), whatever its maker calls it: the kernel tells which device has one
 local function lids(path)
     local names, name, f = {}, nil, io.open(path or "/proc/bus/input/devices")

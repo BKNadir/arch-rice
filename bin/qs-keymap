@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""What each key of a keyboard types, by its place: the DE names the keys of the shortcuts and recognises keyboards with it.
+
+  qs-keymap show <layouts> [variants]   JSON list, one entry per layout ("be,us" as in XKB): { "24": "a", … }
+  qs-keymap all                         JSON list of every layout known, for the recognition
+
+A key is its XKB code (evdev + 8), the same number as "code:10" in the shortcuts.
+"""
+import ctypes
+import json
+import re
+import sys
+
+RULES = "/usr/share/X11/xkb/rules/base.lst"
+KEYS = list(range(10, 22)) + list(range(24, 36)) + list(range(38, 50)) + [51] + list(range(52, 62)) + [94]
+# Variants that are keyboards of their own, printed on the keys or taught as such
+OWN = {"us": ("dvorak", "colemak", "workman"), "fr": ("bepo", "ergol"), "ch": ("fr",), "ca": ("eng", "multix"), "de": ("neo",),
+       "gb": ("dvorak", "colemak"), "tr": ("f",), "be": (), "rs": ("latin",)}
+
+
+class Names(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_char_p) for n in ("rules", "model", "layout", "variant", "options")]
+
+
+lib = ctypes.CDLL("libxkbcommon.so.0")
+lib.xkb_context_new.restype = lib.xkb_keymap_new_from_names.restype = ctypes.c_void_p
+lib.xkb_keymap_new_from_names.argtypes = [ctypes.c_void_p, ctypes.POINTER(Names), ctypes.c_int]
+lib.xkb_keymap_key_get_syms_by_level.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
+                                                 ctypes.POINTER(ctypes.POINTER(ctypes.c_uint32))]
+lib.xkb_keysym_to_utf32.argtypes = [ctypes.c_uint32]
+lib.xkb_keysym_to_utf32.restype = ctypes.c_uint32
+lib.xkb_keysym_get_name.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_size_t]
+lib.xkb_keymap_unref.argtypes = [ctypes.c_void_p]
+lib.xkb_context_set_log_level.argtypes = [ctypes.c_void_p, ctypes.c_int]
+context = lib.xkb_context_new(0)
+lib.xkb_context_set_log_level(context, 0)
+# Dead keys type nothing by themselves: what is printed on them
+DEAD = {"circumflex": "^", "diaeresis": "¨", "acute": "´", "grave": "`", "tilde": "~", "cedilla": "¸", "caron": "ˇ", "breve": "˘",
+        "abovedot": "˙", "abovering": "°", "ogonek": "˛", "doubleacute": "˝", "macron": "¯", "greek": "µ", "stroke": "/"}
+
+
+def printed(sym):
+    char = lib.xkb_keysym_to_utf32(sym)
+    if char > 32 and char != 127:
+        return chr(char)
+    name = ctypes.create_string_buffer(64)
+    lib.xkb_keysym_get_name(sym, name, 64)
+    return DEAD.get(name.value.decode().removeprefix("dead_"), "") if name.value.startswith(b"dead_") else ""
+
+
+def keymap(layout, variant="", levels=1):
+    """What the keys type, by level: alone, with Shift, with AltGr, with both."""
+    names = Names(None, None, layout.encode(), variant.encode(), None)
+    made = lib.xkb_keymap_new_from_names(context, ctypes.byref(names), 0)
+    if not made:
+        return None
+    found, syms = [{} for _ in range(levels)], ctypes.POINTER(ctypes.c_uint32)()
+    for level, keys in enumerate(found):
+        for code in KEYS:
+            if lib.xkb_keymap_key_get_syms_by_level(made, code, 0, level, ctypes.byref(syms)) == 1:
+                text = printed(syms[0])
+                if text:
+                    keys[code] = text
+    lib.xkb_keymap_unref(made)
+    return found
+
+
+def show(layouts, variants=""):
+    variants = variants.split(",")
+    return [(keymap(name, variants[i] if i < len(variants) else "") or [{}])[0] for i, name in enumerate(layouts.split(","))]
+
+
+def everything():
+    section, names = "", []
+    for line in open(RULES, encoding="utf-8"):
+        if line.startswith("! "):
+            section = line[2:].strip()
+            continue
+        if section == "layout" and (m := re.match(r"\s+(\S+)\s+(.*)", line)) and m[1] != "custom":
+            names.append((m[1], "", m[2].strip()))
+        elif section == "variant" and (m := re.match(r"\s+(\S+)\s+(\S+):\s*(.*)", line)) and m[1] in OWN.get(m[2], ()):
+            names.append((m[2], m[1], m[3].strip()))
+    out = []
+    for layout, variant, label in names:
+        found = keymap(layout, variant, 4)
+        if found and found[0]:
+            out.append({"layout": layout, "variant": variant, "label": label, "keys": found[0], "shift": found[1],
+                        "alt": "".join(sorted({*found[2].values(), *found[3].values()}))})
+    return out
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["show"] and len(args) > 1:
+        result = show(*args[1:3])
+    elif args == ["all"]:
+        result = everything()
+    else:
+        sys.exit(__doc__)
+    json.dump(result, sys.stdout, ensure_ascii=False)
