@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Removes what yay or paru downloaded and built since a moment, once it is installed: sources and packages.
+#
+#   qs-aur-clean <seconds since 1970>      as "date +%s" gave it before the installation
+#
+# The build files (PKGBUILD) stay, with the changes of the user, and so does everything older.
+set -u
+since="${1:?}"; cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+for dir in "$cache"/yay/*/ "$cache"/paru/clone/*/; do
+    [ -d "$dir/.git" ] || continue
+    [ -n "$(find "$dir" -maxdepth 1 \( -name src -o -name '*.pkg.tar*' \) -newermt "@$since" -print -quit)" ] || continue
+    chmod -R u+rwX "$dir/src" "$dir/pkg" 2>/dev/null      # some sources are read-only
+    git -C "$dir" clean -ffdxq
+done
+exit 0

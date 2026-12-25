@@ -225,6 +225,7 @@ def update_aur(root):
             state["updated"].append(name)      # came along with another one
             continue
         quietly = ["--skipreview", "--nosudoloop"] if AUR == "paru" else ["--answerclean", "None", "--answerdiff", "None", "--answeredit", "None"]
+        start = int(time.time())
         code, out = run([AUR, "-S", "--aur", "--noconfirm", "--noprogressbar", "--removemake", *quietly, *sudo, name])
         if code or name in pending():
             found = blame(out, {name: 1}, ["pacman"])
@@ -232,6 +233,7 @@ def update_aur(root):
             fail(name, "BUILD" if why == "OTHER" else why, detail)
         else:
             state["updated"].append(name)
+            subprocess.run([os.path.join(os.path.dirname(os.path.realpath(__file__)), "qs-aur-clean"), str(start)], capture_output=True)
         state["done"] += 1
         save()
 

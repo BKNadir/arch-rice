@@ -252,9 +252,12 @@ get_yay() {
         trap "rm -rf '$tmp'" EXIT
     fi
 }
+# What was built is removed once installed; the rest of the user's cache is left alone
 from_aur() {
     get_yay || return
-    if [ "$YAY" = paru ]; then paru -S --needed --noconfirm --skipreview "$@"; else "$YAY" -S --needed --noconfirm --answerdiff None --answerclean None "$@"; fi
+    local start; start="$(date +%s)"
+    if [ "$YAY" = paru ]; then paru -S --needed --noconfirm --skipreview "$@"; else "$YAY" -S --needed --noconfirm --answerdiff None --answerclean None "$@"; fi || return
+    "$DOT/bin/qs-aur-clean" "$start"
 }
 
 # On their own: a program that fails does not stop the desktop
@@ -572,8 +575,13 @@ install_my_phone() {
     info "My Phone: the phone service"
     # rustup kept in place of the rust package, with no version of Rust chosen yet
     if command -v rustup >/dev/null && ! cargo --version >/dev/null 2>&1; then rustup default stable || return; fi
-    (cd "$DOT/my-phone" && cargo build --release --locked)
-    install -Dm755 "$DOT/my-phone/target/release/my-phone" "$HOME/.local/bin/my-phone"
+    # Built aside, and removed once installed: about 550 MB. After a failure it stays, for the next try to go on
+    local build="${XDG_CACHE_HOME:-$HOME/.cache}/simple-arch/my-phone" old="$DOT/my-phone/target"
+    (cd "$DOT/my-phone" && CARGO_TARGET_DIR="$build" cargo build --release --locked) || return
+    install -Dm755 "$build/release/my-phone" "$HOME/.local/bin/my-phone" || return
+    rm -rf "$build"
+    # Left by the versions before; with a "debug" folder, it belongs to somebody who works on it
+    [ -d "$old/debug" ] || rm -rf "$old"
 }
 
 install_user() {

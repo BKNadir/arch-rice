@@ -73,8 +73,10 @@ prepare() {   # <old>
     if [ ${#aur[@]} -gt 0 ]; then
         info "New AUR packages: ${aur[*]}"
         helper="$(command -v yay || command -v paru)" || fail SYSTEM "${aur[*]}" "yay or paru is needed for: ${aur[*]}"
+        local start; start="$(date +%s)"
         local -a rights=(); [ -t 0 ] || sudo -n true 2>/dev/null || rights=(--sudo pkexec)
         "$helper" -S --needed --noconfirm "${rights[@]}" "${aur[@]}" || fail SYSTEM "${aur[*]}" "Some AUR packages could not be built."
+        "$copy/bin/qs-aur-clean" "$start"
     fi
 }
 

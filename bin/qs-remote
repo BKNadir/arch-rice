@@ -17,7 +17,7 @@
 The desktop has a password of its own: the one of the account never leaves for the network, and a wrong guess from
 outside cannot lock the account. It is shown in the settings, and kept in a file only the user can read.
 """
-import json, os, re, secrets, shutil, subprocess, sys
+import json, os, re, secrets, shutil, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "simple-arch", "remote")
@@ -192,7 +192,10 @@ def install():
         where = tempfile.mkdtemp(dir=os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache")
         subprocess.run(["git", "clone", "-q", "https://aur.archlinux.org/hypr-rdp.git", where], check=True)
         cmd = ["makepkg", "-sir", "--noconfirm", "--needed"]
+    start = int(time.time())
     code = subprocess.run(cmd, cwd=where, env=env).returncode
+    if not code:
+        subprocess.run([os.path.join(os.path.dirname(os.path.realpath(__file__)), "qs-aur-clean"), str(start)])
     if where:
         shutil.rmtree(where, ignore_errors=True)
     return code
