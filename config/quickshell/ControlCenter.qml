@@ -38,6 +38,7 @@ FloatingWindow {
         { group: "SYSTEM", id: "comptes", icon: "󰀄", label: "USERS", file: "CcUsers", kw: "KW_USERS" },
         { group: "SYSTEM", id: "identite", icon: "󰈷", label: "FACE_FINGERPRINT", file: "CcIdentity", kw: "KW_FACE_FINGER", needsIdentity: true },
         { group: "SYSTEM", id: "securite", icon: "󰒃", label: "SECURITY_PRIVACY", file: "CcPrivacy", kw: "KW_SECURITY" },
+        { group: "SYSTEM", id: "distance", icon: "󰢹", label: "REMOTE_ACCESS", file: "CcRemote", kw: "KW_REMOTE" },
         { group: "SYSTEM", id: "stockage", icon: "󰋊", label: "STORAGE", file: "CcStorage", kw: "KW_STORAGE" },
         { group: "SYSTEM", id: "majs", icon: "󰚰", label: "UPDATES", file: "CcUpdates", kw: "KW_UPDATES" },
         { group: "SYSTEM", id: "accessibilite", icon: "󰖽", label: "ACCESSIBILITY", file: "CcAccessibility", kw: "KW_ACCESSIBILITY" },

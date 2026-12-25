@@ -42,6 +42,7 @@ Text and code editors|repo|neovim|Neovim|in the terminal
 Text and code editors|repo|vim|Vim|in the terminal
 Tools|repo|bitwarden|Bitwarden|passwords, online
 Tools|repo|keepassxc|KeePassXC|passwords, in a file
+Tools|repo|remmina freerdp libvncserver|Remmina|remote desktop client: RDP, VNC and SSH
 Tools|repo|qbittorrent|qBittorrent|torrent downloads
 Tools|repo|filezilla|FileZilla|FTP and SFTP transfers
 Tools|repo|syncthing|Syncthing|keeps folders in sync between devices

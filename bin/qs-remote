@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""This PC from another one: a terminal (SSH), or the whole desktop (RDP, through hypr-rdp).
+
+  qs-remote status            what is there and what is on, as JSON
+  qs-remote ssh on|off        the SSH server, now and at every start (asks for administrator rights)
+  qs-remote keys              the SSH keys that open this PC and the ones it has, as JSON
+  qs-remote key-allow         lets a key in: the public key is read on the standard input
+  qs-remote key-forbid <id>   takes it away again
+  qs-remote key-new           makes the key of this PC; its passphrase, or an empty line, is read on the standard input
+  qs-remote key-delete <file> puts a key of this PC in the trash
+  qs-remote desktop on|off    the desktop, now and at every session of this user
+  qs-remote install           installs what the desktop needs (in a terminal: it is built here, from the AUR)
+  qs-remote password          a new password for the desktop
+  qs-remote kick              disconnects the other PC
+  qs-remote auto              run at session start: opens the desktop to the network again if it is on
+
+The desktop has a password of its own: the one of the account never leaves for the network, and a wrong guess from
+outside cannot lock the account. It is shown in the settings, and kept in a file only the user can read.
+"""
+import json, os, re, secrets, shutil, subprocess, sys
+
+HOME = os.path.expanduser("~")
+DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "simple-arch", "remote")
+ENABLED, PASSWORD, CONFIG = (os.path.join(DIR, x) for x in ("enabled", "password", "config.toml"))
+UNIT, AWAKE = "simple-arch-remote-desktop", "simple-arch-remote-awake"
+RDP = 3389
+FONT_SAFE = "abcdefghijkmnpqrstuvwxyz23456789"      # nothing that looks like something else
+ME = os.path.realpath(__file__)
+
+
+def out(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.strip()
+
+
+def ok(*cmd):
+    return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL).returncode == 0
+
+
+def write(path, text):
+    """For this user only, and never half written."""
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(text)
+    os.replace(path + ".new", path)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def addresses():
+    """Where this PC can be reached: the network first, then the VPNs. Not the inner networks of containers and VMs."""
+    try:
+        links = json.loads(out("ip", "-j", "-4", "addr", "show", "up"))
+    except ValueError:
+        return []
+    found = []
+    for link in links:
+        name = link.get("ifname", "")
+        if name == "lo" or re.match(r"(docker|br-|veth|virbr|vnet|podman)", name):
+            continue
+        real = os.path.exists(f"/sys/class/net/{name}/device")
+        found += [(not real, a["local"]) for a in link.get("addr_info", []) if a.get("scope") == "global"]
+    return [a for _, a in sorted(found, key=lambda x: x[0])]
+
+
+def status():
+    return {
+        "user": out("id", "-un"),
+        "addresses": addresses(),
+        "ssh": {"installed": os.path.exists("/usr/bin/sshd"), "on": ok("systemctl", "is-active", "-q", "sshd")},
+        "desktop": {"installed": bool(shutil.which("hypr-rdp")), "on": os.path.exists(ENABLED),
+                    "running": ok("systemctl", "--user", "is-active", "-q", UNIT),
+                    "connected": connected(), "password": read(PASSWORD)},
+    }
+
+
+# ---- Administrator part: this file started again as root
+def as_root(*args):
+    root = ["sudo", "-n"] if ok("sudo", "-n", "true") else ["pkexec"]
+    return subprocess.run([*root, ME, "root", *args]).returncode
+
+
+def door(port, name, is_open):
+    """Lets a port through the firewall that is running, if there is one."""
+    if shutil.which("ufw") and "Status: active" in out("env", "LC_ALL=C", "ufw", "status"):
+        rule = ["allow", f"{port}/tcp"]
+        ok("ufw", *rule, "comment", "simple-arch: " + name) if is_open else ok("ufw", "delete", *rule)
+    if ok("systemctl", "is-active", "-q", "firewalld"):
+        for extra in ([], ["--permanent"]):
+            ok("firewall-cmd", *extra, f"--{'add' if is_open else 'remove'}-port={port}/tcp")
+
+
+def firewall():
+    return ok("systemctl", "is-active", "-q", "ufw") or ok("systemctl", "is-active", "-q", "firewalld")
+
+
+def root(what, state):
+    is_open = state == "on"
+    if what == "ssh":
+        if is_open and not os.path.exists("/usr/bin/sshd"):
+            subprocess.run(["pacman", "-S", "--needed", "--noconfirm", "openssh"], check=True)
+        subprocess.run(["systemctl", "enable" if is_open else "disable", "--now", "sshd"], check=True)
+        door(22, "ssh", is_open)
+    elif what == "desktop":
+        door(RDP, "desktop", is_open)
+
+
+# ---- The desktop: hypr-rdp, kept by systemd for the time of the session
+def unit(name, *cmd, keep=False):
+    env = [f"--setenv={k}={os.environ[k]}" for k in ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "XDG_RUNTIME_DIR", "PATH") if k in os.environ]
+    again = ["-p", "Restart=on-failure", "-p", "RestartSec=3", "-p", "StartLimitIntervalSec=0"] if keep else []
+    ok("systemctl", "--user", "reset-failed", name)
+    return ok("systemd-run", "--user", "--collect", "--unit=" + name, *env, *again, *cmd)
+
+
+def connected():
+    return ok("systemctl", "--user", "is-active", "-q", AWAKE)
+
+
+def stop():
+    ok("systemctl", "--user", "stop", UNIT)
+    left()
+
+
+def start():
+    stop()
+    return unit(UNIT, ME, "serve", keep=True)
+
+
+def new_password():
+    write(PASSWORD, "-".join("".join(secrets.choice(FONT_SAFE) for _ in range(4)) for _ in range(4)))
+
+
+def screen():
+    """The one to share: the PC's own screen when it is on, or else the one in use."""
+    try:
+        screens = [m for m in json.loads(out("hyprctl", "monitors", "-j")) if not m.get("disabled")]
+    except ValueError:
+        return None
+    screens.sort(key=lambda m: (not re.match(r"(eDP|LVDS|DSI)", m["name"]), not m.get("focused")))
+    return screens[0]["name"] if screens else None
+
+
+def serve():
+    name = screen()
+    if not name:
+        sys.exit(0 if not out("hyprctl", "version") else 1)
+    lines = {
+        "bind": f"0.0.0.0:{RDP}", "username": out("id", "-un"), "password_file": PASSWORD, "output": name, "fps": 60,
+        "audio_mode": "mirror",      # the sound also stays here: the outputs of the PC are left alone
+        "on_session_start": f"'{ME}' came", "on_session_end": f"'{ME}' left",
+    }
+    write(CONFIG, "".join(f"{k} = {json.dumps(v)}\n" for k, v in lines.items()))
+    code = subprocess.run(["hypr-rdp", "--config", CONFIG]).returncode
+    left()
+    # The session is over: nothing to start again
+    sys.exit(0 if not screen() and not out("hyprctl", "version") else code or 1)
+
+
+def came():
+    ok("hyprctl", "dispatch", 'hl.dsp.dpms({ action = "on" })')
+    # The PC does not fall asleep under the hands of the other one
+    unit(AWAKE, "systemd-inhibit", "--what=sleep:idle", "--who=simple-arch", "--why=Remote desktop", "sleep", "infinity")
+    ok("qs", "ipc", "call", "remote", "came")
+
+
+def left():
+    """However it ended: the other PC went away, was sent away, or the server stopped."""
+    if not connected():
+        return
+    ok("systemctl", "--user", "stop", AWAKE)
+    ok("qs", "ipc", "call", "lock", "lock")      # nobody may be in front of it
+    ok("qs", "ipc", "call", "remote", "left")
+
+
+def install():
+    packages = ["hypr-rdp"]
+    if "0x8086" in "".join(read(f"/sys/class/drm/{c}/device/vendor") for c in os.listdir("/sys/class/drm") if re.fullmatch(r"card\d+", c)):
+        subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "intel-media-driver"])      # the graphics card compresses the picture
+    env = {**os.environ, "PACMAN_AUTH": "sudo"}
+    if shutil.which("yay"):
+        cmd, where = ["yay", "-S", "--needed", "--noconfirm", "--removemake", "--answerdiff", "None", "--answerclean", "None", *packages], None
+    elif shutil.which("paru"):
+        cmd, where = ["paru", "-S", "--needed", "--noconfirm", "--removemake", "--skipreview", *packages], None
+    else:
+        import tempfile
+        where = tempfile.mkdtemp(dir=os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache")
+        subprocess.run(["git", "clone", "-q", "https://aur.archlinux.org/hypr-rdp.git", where], check=True)
+        cmd = ["makepkg", "-sir", "--noconfirm", "--needed"]
+    code = subprocess.run(cmd, cwd=where, env=env).returncode
+    if where:
+        shutil.rmtree(where, ignore_errors=True)
+    return code
+
+
+def desktop(is_on):
+    if is_on:
+        if firewall() and as_root("desktop", "on"):
+            return 1
+        if not read(PASSWORD):
+            new_password()
+        write(ENABLED, "")
+        return 0 if start() else 1
+    if os.path.exists(ENABLED):
+        os.remove(ENABLED)
+    stop()      # first of all: closing the port may need a password that never comes
+    return as_root("desktop", "off") if firewall() else 0
+
+
+# ---- SSH keys: who may come in, and what this PC shows to the others
+SSH = HOME + "/.ssh"
+ALLOWED, OWN = SSH + "/authorized_keys", SSH + "/id_ed25519"
+KIND = re.compile(r"(?:^|\s)((?:ssh-|ecdsa-|sk-)[\w@.-]+)\s+([A-Za-z0-9+/]+=*)(?:\s+(.*))?$")
+
+
+def lines_of(path):
+    try:
+        with open(path, errors="surrogateescape") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+def describe(line):
+    """A public key, as it is written in the files: {id, type, name}, or None when it is not one."""
+    found = KIND.search(line.strip())
+    if not found or line.lstrip().startswith("#"):
+        return None
+    r = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=f"{found[1]} {found[2]}\n", capture_output=True, text=True)
+    parts = r.stdout.split()
+    return {"id": parts[1], "type": parts[-1].strip("()"), "name": found[3] or ""} if r.returncode == 0 and len(parts) > 2 else None
+
+
+def own_keys():
+    keys = []
+    for name in sorted(os.listdir(SSH)) if os.path.isdir(SSH) else []:
+        path = os.path.join(SSH, name)
+        if not os.path.isfile(path) or "PRIVATE KEY-----" not in (lines_of(path) or [""])[0]:
+            continue
+        opened = out("ssh-keygen", "-y", "-P", "", "-f", path)      # nothing comes out when it has a passphrase
+        public = read(path + ".pub") or opened
+        keys.append({**(describe(public) or {"id": "", "type": "", "name": ""}), "file": name, "public": public, "locked": not opened})
+    return keys
+
+
+def write_allowed(lines):
+    """sshd ignores this file when others can write to it."""
+    os.makedirs(SSH, mode=0o700, exist_ok=True)
+    os.chmod(SSH, 0o700)
+    path = os.path.realpath(ALLOWED)
+    with open(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", errors="surrogateescape") as f:
+        f.write("".join(l + "\n" for l in lines))
+    os.replace(path + ".new", path)
+
+
+def key_allow(line):
+    # Only a bare key: options in front of it could run commands
+    key = describe(line) if re.match(r"(ssh-|ecdsa-|sk-)", line) else None
+    if not key:
+        return 3
+    lines = lines_of(ALLOWED)
+    if key["id"] not in [(describe(l) or {}).get("id") for l in lines]:
+        write_allowed(lines + [line])
+    return 0
+
+
+def key_forbid(which):
+    lines = lines_of(ALLOWED)
+    kept = [l for l in lines if (describe(l) or {}).get("id") != which]
+    if len(kept) == len(lines):
+        return 1
+    write_allowed(kept)
+    return 0
+
+
+def key_new(passphrase):
+    if os.path.exists(OWN):
+        return 1
+    os.makedirs(SSH, mode=0o700, exist_ok=True)
+    # ssh-keygen asks this file for it (see main): on its command line, every program of the PC could read it
+    env = {**os.environ, "SSH_ASKPASS": ME, "SSH_ASKPASS_REQUIRE": "force", "QS_REMOTE_PASSPHRASE": passphrase}
+    code = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-f", OWN, "-C", f"{out('id', '-un')}@{os.uname().nodename}"],
+                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode
+    if code == 0 and passphrase and out("ssh-keygen", "-y", "-P", "", "-f", OWN):
+        # Never a key that opens without the passphrase that was asked for
+        os.remove(OWN)
+        os.remove(OWN + ".pub")
+        return 1
+    return code
+
+
+def key_delete(name):
+    if name not in [k["file"] for k in own_keys()]:
+        return 1
+    files = [p for p in (os.path.join(SSH, name), os.path.join(SSH, name + ".pub")) if os.path.exists(p)]
+    return subprocess.run(["gio", "trash", *files]).returncode
+
+
+def main():
+    if "QS_REMOTE_PASSPHRASE" in os.environ:      # started by ssh-keygen, from key_new()
+        print(os.environ["QS_REMOTE_PASSPHRASE"])
+        return
+    args = sys.argv[1:]
+    if args == ["status"]:
+        print(json.dumps(status()))
+    elif len(args) == 3 and args[0] == "root" and args[1] in ("ssh", "desktop") and args[2] in ("on", "off") and os.geteuid() == 0:
+        root(*args[1:])
+    elif len(args) == 2 and args[0] == "ssh" and args[1] in ("on", "off"):
+        sys.exit(as_root(*args))
+    elif len(args) == 2 and args[0] == "desktop" and args[1] in ("on", "off"):
+        sys.exit(desktop(args[1] == "on"))
+    elif args == ["keys"]:
+        print(json.dumps({"allowed": [k for k in map(describe, lines_of(ALLOWED)) if k], "own": own_keys(), "canCreate": not os.path.exists(OWN)}))
+    elif args == ["key-allow"]:
+        sys.exit(key_allow(sys.stdin.readline().strip()))
+    elif args == ["key-new"]:
+        sys.exit(key_new(sys.stdin.readline().rstrip("\n")))
+    elif len(args) == 2 and args[0] == "key-forbid":
+        sys.exit(key_forbid(args[1]))
+    elif len(args) == 2 and args[0] == "key-delete":
+        sys.exit(key_delete(args[1]))
+    elif args == ["password"]:
+        new_password()
+        if os.path.exists(ENABLED):
+            start()
+    elif args == ["kick"]:
+        start()
+    elif args == ["auto"]:
+        if os.path.exists(ENABLED) and shutil.which("hypr-rdp"):
+            start()
+    elif args == ["install"]:
+        sys.exit(install())
+    elif args and args[0] in ("serve", "came", "left"):      # called by the service
+        {"serve": serve, "came": came, "left": left}[args[0]]()
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

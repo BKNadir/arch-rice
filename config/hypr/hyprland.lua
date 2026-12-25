@@ -227,6 +227,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.local/bin/qs-autostart")   -- XDG autostart entries (~/.config/autostart)
     hl.exec_cmd("~/.local/bin/simple-arch-keyring auto")   -- unlock the keyring with the saved key (if any)
     hl.exec_cmd("~/.local/bin/qs-vpn auto")              -- VPNs that connect automatically
+    hl.exec_cmd("~/.local/bin/qs-remote auto")           -- remote desktop, when it is turned on
     hl.exec_cmd("~/.local/bin/qs-battery-limit")         -- applique la limite de charge de la batterie
     hl.exec_cmd("~/.local/bin/qs-kitty-theme")           -- thème kitty aux couleurs du DE
     hl.exec_cmd("~/.local/bin/qs-window-state")          -- mémorise/restaure l'état des fenêtres

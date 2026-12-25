@@ -135,7 +135,7 @@ Everything is set in a single window: network and VPN, Bluetooth, printers, scre
 ![Settings](docs/screenshots/settings-appearance.webp)
 
 <details>
-<summary><b>All 28 settings pages</b></summary>
+<summary><b>All 29 settings pages</b></summary>
 
 | ![Network and Internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
 |:---:|:---:|
@@ -166,6 +166,8 @@ Everything is set in a single window: network and VPN, Bluetooth, printers, scre
 | *Shortcuts* | *Custom* |
 | ![System](docs/screenshots/settings-system.webp) | ![Face and fingerprint](docs/screenshots/settings-identity.webp) |
 | *System* | *Face and fingerprint* |
+| ![Remote access](docs/screenshots/settings-remote.webp) | |
+| *Remote access* | |
 
 </details>
 
@@ -176,6 +178,15 @@ Common settings are also in the menus of the bar:
 | *Wi-Fi* | *Sound* |
 | ![System](docs/screenshots/system.webp) | ![Quick settings](docs/screenshots/quick-settings.webp) |
 | *System* | *Quick settings* |
+
+### Remote access
+
+**Settings > Remote access** opens the PC to your other machines, and everything is off until you turn it on:
+
+- **SSH**: a terminal on this PC. The keys that open it are listed there, to add or remove, and so are the ones this PC uses.
+- **Remote desktop (RDP)**: the screen, with the keyboard, the mouse, the sound and the clipboard, from the client that comes with Windows or from any other. It has its own password, a message says when somebody is connected, and the screen locks when they leave. It uses [hypr-rdp](https://github.com/MuNeNICK/hypr-rdp), a young project built on the PC when you ask for it, which takes several minutes. Keep it to your own network, and go through a VPN from outside.
+
+To go the other way, Remmina (RDP, VNC and SSH) is offered at installation. Once connected, the shortcuts of the desktop go to the other PC; the right Ctrl key gives them back.
 
 ### Sound
 

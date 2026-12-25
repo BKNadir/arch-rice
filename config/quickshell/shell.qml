@@ -76,6 +76,14 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "remote"
+        function came(): void { root.tellRemote("REMOTE_CAME", "critical"); }
+        function left(): void { root.tellRemote("REMOTE_LEFT", "normal"); }
+    }
+    function tellRemote(key: string, urgency: string): void {
+        Quickshell.execDetached(["notify-send", "-a", I18n.t("REMOTE_DESKTOP"), "-i", "preferences-desktop-remote-desktop", "-u", urgency, I18n.t(key)]);
+    }
+    IpcHandler {
         target: "lock"
         function lock(): void { ShellState.lock(); }
     }

@@ -121,6 +121,8 @@ set_up() {   # <old>
     local changed; changed="$(git diff --name-only --no-renames "$1" HEAD)"
     touches() { grep -qE "$1" <<<"$changed"; }
 
+    # git removes a file before writing the new one: Hyprland reads its configuration in between, and keeps saying it is missing
+    ! touches '^config/hypr/' || hyprctl reload >/dev/null 2>&1 || true
     "$DOT/install.sh" --refresh-links
     # Links to programs that are gone
     find "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/dbus-1/services" \

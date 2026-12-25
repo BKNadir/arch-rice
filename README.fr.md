@@ -135,7 +135,7 @@ Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes,
 ![Réglages](docs/screenshots/settings-appearance.webp)
 
 <details>
-<summary><b>Les 28 pages de réglages</b></summary>
+<summary><b>Les 29 pages de réglages</b></summary>
 
 | ![Réseau et internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
 |:---:|:---:|
@@ -166,6 +166,8 @@ Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes,
 | *Raccourcis* | *Custom* |
 | ![Système](docs/screenshots/settings-system.webp) | ![Visage et empreinte](docs/screenshots/settings-identity.webp) |
 | *Système* | *Visage et empreinte* |
+| ![Accès à distance](docs/screenshots/settings-remote.webp) | |
+| *Accès à distance* | |
 
 </details>
 
@@ -176,6 +178,15 @@ Les réglages courants sont aussi dans les menus de la barre :
 | *Wi-Fi* | *Son* |
 | ![Système](docs/screenshots/system.webp) | ![Réglages rapides](docs/screenshots/quick-settings.webp) |
 | *Système* | *Réglages rapides* |
+
+### L'accès à distance
+
+**Réglages > Accès à distance** ouvre le PC à tes autres machines, et tout est éteint tant que tu ne l'allumes pas :
+
+- **SSH** : un terminal de ce PC. Les clés qui l'ouvrent y sont listées, à ajouter ou à retirer, tout comme celles que ce PC utilise.
+- **Bureau à distance (RDP)** : l'écran, avec le clavier, la souris, le son et le presse-papiers, depuis le client fourni avec Windows ou n'importe quel autre. Il a son propre mot de passe, un message prévient quand quelqu'un est connecté, et l'écran se verrouille à son départ. Il utilise [hypr-rdp](https://github.com/MuNeNICK/hypr-rdp), un projet jeune, compilé sur le PC quand tu le demandes, ce qui prend plusieurs minutes. Garde-le sur ton propre réseau, et passe par un VPN de l'extérieur.
+
+Dans l'autre sens, Remmina (RDP, VNC et SSH) est proposé à l'installation. Une fois connecté, les raccourcis du bureau vont à l'autre PC ; la touche Ctrl de droite les rend.
 
 ### Le son
 
