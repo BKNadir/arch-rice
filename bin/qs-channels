@@ -70,7 +70,8 @@ def voice(name):
         "aec.args": {"webrtc.noise_suppression": True, "webrtc.high_pass_filter": True, "webrtc.gain_control": False},
         "capture.props": {"node.name": node + ".capture", "node.passive": True},
         "sink.props": {"node.name": node + ".heard", "node.passive": True},
-        "source.props": {"node.name": node, "node.description": name, "media.class": "Audio/Source",
+        "source.props": {"node.name": node, "node.description": name,
+                         "media.class": "Audio/Source/Internal",      # in no list of microphones, the usual one stands for it
                          "priority.session": 1, "priority.driver": 1, "filter.smart": True, "filter.smart.name": node}}}
 
 

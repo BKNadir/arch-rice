@@ -130,6 +130,7 @@ Column {
             icon: "󰍬"
             label: I18n.t("MIC_NOISE")
             hint: I18n.t("MIC_NOISE_HINT")
+            value: root.source ? root.nodeName(root.source) : ""      // the only one it is for
             separator: false
             Toggle { checked: Channels.micFilter; onToggled: Channels.filterMic(!Channels.micFilter) }
         }
