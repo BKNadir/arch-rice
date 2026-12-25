@@ -124,8 +124,14 @@ Column {
                 label: root.nodeName(modelData)
                 icon: root.meterIcon(modelData)
                 active: root.pageActive
-                separator: index < root.sources.length - 1
             }
+        }
+        CcRow {
+            icon: "󰍬"
+            label: I18n.t("MIC_NOISE")
+            hint: I18n.t("MIC_NOISE_HINT")
+            separator: false
+            Toggle { checked: Channels.micFilter; onToggled: Channels.filterMic(!Channels.micFilter) }
         }
     }
 

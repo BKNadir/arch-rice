@@ -193,6 +193,8 @@ To go the other way, Remmina (RDP, VNC and SSH) is offered at installation. Once
 
 **Virtual channels** group applications together (media, browser, chat, games…). Each channel has two volumes: what you hear, and what others hear in the mix, for a stream for example.
 
+A microphone **noise reduction** (Settings → Sound) removes the noise around you and what the PC plays, for every app that uses the usual microphone. It is off at first.
+
 ![Sound channels](docs/screenshots/sound-channels.webp)
 
 ### Built-in tools

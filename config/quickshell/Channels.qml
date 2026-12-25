@@ -9,11 +9,14 @@ Singleton {
     id: root
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-channels"
-    property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName, off }
+    property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName, off, micFilter }
     readonly property var list: conf.channels ?? []
     readonly property var apps: conf.apps ?? {}
     readonly property bool on: list.length > 0 && !conf.off
     function turn(on: bool): void { save({ off: !on }); }
+    // Noise reduction of the microphone: apart from the channels, it works without them
+    readonly property bool micFilter: conf.micFilter ?? false
+    function filterMic(on: bool): void { save({ micFilter: on, micFilterName: I18n.t("MIC_NOISE") }); }
 
     // The nodes the channels are made of: never shown among the outputs, microphones and apps
     function own(n: var): bool { return (n?.name ?? "").startsWith("simple-arch."); }
@@ -149,7 +152,7 @@ Singleton {
         printErrors: false
         onLoaded: {
             try { root.conf = JSON.parse(text()); } catch (e) { return; }
-            if (root.list.length > 0) apply.restart();
+            if (root.list.length > 0 || root.micFilter) apply.restart();
         }
     }
     // Apps leave a channel before it stops

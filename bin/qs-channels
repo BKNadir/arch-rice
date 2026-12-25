@@ -18,6 +18,10 @@ on if the interface restarts. WirePlumber keeps their volumes.
 
 No input chosen in any channel: the PC's microphone goes in the mix, through one channel only ("mic"),
 and only while something records the mix.
+
+"micFilter" in the settings, with or without channels: WirePlumber puts a filter between the usual
+microphone and the apps that listen to it. It takes away the noise, and what the PC plays on its usual
+output. The microphone stays closed while nobody listens.
 """
 import fcntl
 import json
@@ -30,6 +34,7 @@ CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~
 RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "simple-arch-channels")
 UNIT = os.environ.get("QS_CHANNELS_UNIT", "simple-arch-channel")      # another name for the tests
 NODE = "simple-arch."
+VOICE = "voice"      # the filtered microphone
 
 
 def settings():
@@ -41,7 +46,7 @@ def settings():
     c["media"] = {x.get("id") for x in c.get("channels", []) if "media" in (x.get("auto"), x.get("kind"))}
     if c.get("off"):        # switched off: they keep their settings, nothing runs
         c["channels"] = []
-    c["channels"] = [x for x in c.get("channels", []) if re.fullmatch(r"[a-z0-9]+", x.get("id", "")) and x["id"] != "mix"]
+    c["channels"] = [x for x in c.get("channels", []) if re.fullmatch(r"[a-z0-9]+", x.get("id", "")) and x["id"] not in ("mix", VOICE)]
     return c
 
 
@@ -58,12 +63,24 @@ def to_mix(node):
             "node.dont-fallback": True, "node.linger": True, "node.passive": True}
 
 
+def voice(name):
+    node = NODE + VOICE
+    return {"name": "libpipewire-module-echo-cancel", "args": {
+        "library.name": "aec/libspa-aec-webrtc", "monitor.mode": True, "audio.rate": 48000, "audio.position": ["MONO"],
+        "aec.args": {"webrtc.noise_suppression": True, "webrtc.high_pass_filter": True, "webrtc.gain_control": False},
+        "capture.props": {"node.name": node + ".capture", "node.passive": True},
+        "sink.props": {"node.name": node + ".heard", "node.passive": True},
+        "source.props": {"node.name": node, "node.description": name, "media.class": "Audio/Source",
+                         "priority.session": 1, "priority.driver": 1, "filter.smart": True, "filter.smart.name": node}}}
+
+
 def wanted(c):
-    """{unit: its loopbacks}"""
+    """{unit: its modules}"""
+    units = {VOICE: [voice(c.get("micFilterName") or "Voice")]} if c.get("micFilter") else {}
     if not c["channels"]:
-        return {}
+        return units
     label = c.get("mixName") or "Mix"
-    units = {"mix": [loopback(label,
+    units |= {"mix": [loopback(label,
         {"node.name": NODE + "mix", "media.class": "Audio/Sink", "node.description": label, "priority.session": 1},
         {"node.name": NODE + "mix.source", "media.class": "Audio/Source", "node.description": label, "priority.session": 1})]}
     for ch in c["channels"]:
@@ -312,7 +329,9 @@ def route(auto):
         microphones = g.microphones()
         chosen = {ch["id"]: {g.named[n] for n in ch.get("inputs", []) if g.named.get(n) in microphones} for ch in c["channels"]}
         if auto.get("mic") in chosen and not any(chosen.values()) and g.recorded(NODE + "mix.source"):
-            chosen[auto["mic"]] = {g.usual_microphone()} - {None}
+            filtered = g.named.get(NODE + VOICE)
+            chosen[auto["mic"]] = {g.usual_microphone() if filtered is None else filtered} - {None}
+            microphones |= chosen[auto["mic"]]
         speakers = [i for i in [g.named.get(auto.get("speakers"))] if i in sinks - g.unplugged]
         for ch in c["channels"]:
             listen, capture = g.named.get(f"{NODE}{ch['id']}.listen"), g.named.get(f"{NODE}{ch['id']}.capture")
