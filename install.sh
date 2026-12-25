@@ -38,6 +38,34 @@ link() {
     info "link: $dst"
 }
 
+# ---- Everything is asked at the start: the rest goes on by itself
+NOT_DONE=()      # told again at the end, the warnings are far up by then
+missed() { warn "$*"; NOT_DONE+=("$*"); }
+
+# The password is asked once, and stays valid until the end
+keep_sudo() {
+    sudo -v
+    (while sleep 50 && kill -0 $$; do sudo -n -v; done) </dev/null >/dev/null 2>&1 &
+}
+
+ready() {
+    local a
+    if [ -t 0 ]; then
+        echo
+        read -rp "Start now? The password is asked once, then nothing more until the end. [Y/n] " a || a=""
+        [[ ! "$a" =~ ^[nN] ]] || { info "Nothing was installed. To start again: $DOT/install.sh"; exit 0; }
+    fi
+    keep_sudo
+}
+
+# pacman without its questions. What the desktop needs gets a second try with them, when somebody is there
+pac() {
+    sudo pacman --noconfirm "$@" && return
+    [ -t 0 ] || return 1
+    warn "pacman stopped: once more, with its questions this time"
+    sudo pacman "$@"
+}
+
 link_files() {
     for d in "$DOT"/config/*/; do
         d="${d%/}"
@@ -188,11 +216,15 @@ enable_multilib() {
     for p in "${GPU_PKGS[@]}"; do
         case "$p" in vulkan-intel|vulkan-radeon|vulkan-nouveau|nvidia-utils) APPS_REPO+=("lib32-$p") ;; esac
     done
+    [[ " ${GPU_PKGS[*]} " != *" vulkan-virtio "* ]] || APPS_REPO+=(lib32-vulkan-virtio)
     if [[ " ${GPU_AUR[*]} " == *" nvidia-580xx-utils "* ]] || pacman -Q nvidia-580xx-utils >/dev/null 2>&1; then
         APPS_AUR=(lib32-nvidia-580xx-utils "${APPS_AUR[@]}")
     elif pacman -Q nvidia-utils >/dev/null 2>&1; then
         APPS_REPO+=(lib32-nvidia-utils)
     fi
+    # No known card: without this, pacman takes the first driver of its list, NVIDIA's
+    [[ " ${GPU_PKGS[*]} ${GPU_AUR[*]} " =~ \ (vulkan-|nvidia) ]] || installed vulkan-driver || APPS_REPO+=(vulkan-swrast)
+    [[ " ${APPS_REPO[*]} ${APPS_AUR[*]} " =~ \ lib32-(vulkan-|nvidia) ]] || installed lib32-vulkan-driver || APPS_REPO+=(lib32-vulkan-swrast)
 }
 
 # yay installs what comes from the AUR; not wanted on the computer, it only serves from a temporary folder
@@ -218,18 +250,21 @@ get_yay() {
 }
 from_aur() {
     get_yay || return
-    if [ "$YAY" = paru ]; then paru -S --needed --skipreview "$@"; else "$YAY" -S --needed --answerdiff None --answerclean None "$@"; fi
+    if [ "$YAY" = paru ]; then paru -S --needed --noconfirm --skipreview "$@"; else "$YAY" -S --needed --noconfirm --answerdiff None --answerclean None "$@"; fi
 }
 
 # On their own: a program that fails does not stop the desktop
 install_apps() {
+    local p
     if [ ${#APPS_REPO[@]} -gt 0 ]; then
         info "Installing the chosen programs"
-        sudo pacman -S --needed "${APPS_REPO[@]}" || warn "Some programs were not installed: run again $DOT/install.sh --apps"
+        # One by one when it does not work together: a program that fails stops no other
+        sudo pacman -S --needed --noconfirm "${APPS_REPO[@]}" ||
+            for p in "${APPS_REPO[@]}"; do sudo pacman -S --needed --noconfirm "$p" || missed "$p was not installed: $DOT/install.sh --apps"; done
     fi
-    if [ -n "$WANT_YAY" ]; then get_yay || warn "yay could not be installed"; fi
+    if [ -n "$WANT_YAY" ]; then get_yay || missed "yay could not be installed"; fi
     if [ ${#APPS_AUR[@]} -gt 0 ]; then
-        from_aur "${APPS_AUR[@]}" || warn "Some programs of the AUR were not installed: run again $DOT/install.sh --apps"
+        for p in "${APPS_AUR[@]}"; do from_aur "$p" || missed "$p (AUR) was not installed: $DOT/install.sh --apps"; done
     fi
     if [ -n "$WANT_FLATPAK" ] && command -v flatpak >/dev/null; then
         sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
@@ -323,17 +358,22 @@ detect_gpus() {
 }
 
 install_packages() {
+    local p; local -a replace=()
     choose_apps
+    for p in pulseaudio jack2; do
+        ! itself "$p" || { warn "$p gives way to PipeWire"; replace=(--ask 4); }      # yes to "remove it?"
+    done
+    ready
     info "Graphics drivers"
-    command -v lspci >/dev/null || sudo pacman -S --needed pciutils
+    command -v lspci >/dev/null || pac -S --needed pciutils
     detect_gpus
     enable_multilib
 
     info "Updating the system"
-    sudo pacman -Syu
+    pac -Syu
 
     info "Installing the official packages"
-    local pkgs=() p local_v repo_v
+    local pkgs=() local_v repo_v
     while read -r p; do
         [ -z "$p" ] && continue
         case "$p" in greetd|greetd-tuigreet|xorg-xinit) [ -n "$WANT_GREETER" ] || continue ;; esac     # only for the login screen
@@ -350,18 +390,15 @@ install_packages() {
         fi
         pkgs+=("$p")
     done < <(printf '%s\n' "${GPU_PKGS[@]}"; grep -vE '^\s*(#|$)' "$DOT/packages/pacman.txt")
-    for p in pulseaudio jack2; do
-        ! itself "$p" || warn "$p is installed and gives way to PipeWire: answer yes when pacman asks to remove it"
-    done
-    printf '%s\n' "${pkgs[@]}" | sudo pacman -S --needed -
+    [ ${#pkgs[@]} -eq 0 ] || pac -S --needed "${replace[@]}" "${pkgs[@]}"
 
     if [ ${#GPU_AUR[@]} -gt 0 ]; then
         info "NVIDIA driver for an older card (AUR, built here)"
         # On its own: the desktop still gets installed if it fails, with the free driver
         if from_aur "${GPU_AUR[@]}"; then
-            [ ${#GPU_LAST[@]} -eq 0 ] || sudo pacman -S --needed "${GPU_LAST[@]}"
+            [ ${#GPU_LAST[@]} -eq 0 ] || pac -S --needed "${GPU_LAST[@]}"
         else
-            warn "The NVIDIA driver could not be installed: run install.sh again"
+            missed "The NVIDIA driver could not be installed: run install.sh again"
         fi
     fi
     info "Installing the AUR packages"
@@ -589,6 +626,11 @@ refresh_system() {
     done
 }
 
+finished() {
+    local m
+    [ ${#NOT_DONE[@]} -eq 0 ] || { warn "Not done, the rest is:"; for m in "${NOT_DONE[@]}"; do echo "   - $m"; done; }
+}
+
 if [ "${1:-}" = "--links" ]; then
     install_links
 elif [ "${1:-}" = "--refresh-links" ]; then
@@ -602,11 +644,13 @@ elif [ "${1:-}" = "--gpu" ]; then
 elif [ "${1:-}" = "--apps" ]; then
     choose_apps
     if [ ${#APPS_REPO[@]} -gt 0 ] || [ ${#APPS_AUR[@]} -gt 0 ] || { [ -n "$WANT_YAY" ] && ! has_aur; }; then
+        ready
         [ -z "$WANT_MULTILIB" ] || detect_gpus
         enable_multilib
-        sudo pacman -Syu
+        pac -Syu
         install_apps
         install_vpn
+        finished
     fi
 else
     choose_greeter
@@ -614,10 +658,11 @@ else
     install_links
     install_system
     install_user
-    install_my_phone || warn "My Phone could not be installed"
+    install_my_phone || missed "My Phone could not be installed"
     if [ -n "$WANT_GREETER" ]; then info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
     elif [ -n "$(login_screen)" ]; then info "Done. Restart, then choose Hyprland on your login screen."
     else info "Done. Restart, log in on the text console, then type start-hyprland."; fi
     info "Updates: an icon appears in the bar when there are some (simple-arch, pacman$(! has_aur || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak')$(! command -v snap >/dev/null || printf ', Snap'))."
+    finished
     info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

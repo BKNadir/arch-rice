@@ -35,7 +35,7 @@ git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
-Le script s'occupe du reste :
+Le script s'occupe du reste. Ses questions viennent en premier ; une fois tes choix faits, il demande le mot de passe et continue seul jusqu'à la fin :
 
 1. il demande si tu veux l'**écran de connexion de simple-arch** ou garder le tien ;
 2. il demande quels logiciels ajouter (navigateur, bureautique, discussion, jeux, VPN…) ; rien n'est ajouté sans être choisi, et ce qui est déjà installé est indiqué ;
@@ -71,7 +71,7 @@ Installé avant le 25 décembre 2026 ? Fais-le à la main une dernière fois : `
 Le script a été testé en machine virtuelle sur un Arch vierge et sur des installations de KDE, GNOME, Xfce et Hyprland. L'ancien bureau reste installé et se choisit à la connexion. À savoir :
 
 - l'ancien écran de connexion (SDDM, GDM, LightDM…) n'est remplacé que si tu le demandes, et il reste installé ;
-- PulseAudio et jack2 sont remplacés par PipeWire : il faut répondre oui à pacman ;
+- PulseAudio et jack2 sont remplacés par PipeWire ;
 - le verrouillage d'écran de GNOME ne marche qu'avec GDM : avec GNOME, mieux vaut garder ton écran de connexion ;
 - la session Xfce Wayland demande d'installer `labwc`.
 

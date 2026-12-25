@@ -35,7 +35,7 @@ git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
-The script takes care of the rest:
+The script takes care of the rest. Its questions come first; once you have chosen, it asks for the password and goes on by itself until the end:
 
 1. it asks whether you want the **simple-arch login screen** or would rather keep yours;
 2. it asks which programs to add (browser, office, chat, games, VPN…); nothing is added unless you choose it, and what is already installed is shown;
@@ -71,7 +71,7 @@ Installed before December 25, 2026? Do it by hand one last time: `cd ~/dotfiles 
 The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xfce and Hyprland installations. The previous desktop stays installed and can be chosen when you log in. Good to know:
 
 - the previous login screen (SDDM, GDM, LightDM…) is only replaced if you ask for it, and it stays installed;
-- PulseAudio and jack2 are replaced by PipeWire: answer yes when pacman asks;
+- PulseAudio and jack2 are replaced by PipeWire;
 - GNOME's screen lock only works with GDM: with GNOME, it is better to keep your login screen;
 - the Xfce Wayland session needs `labwc` to be installed.
 
