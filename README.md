@@ -184,6 +184,17 @@ Common settings are also in the menus of the bar:
 
 ![Task manager](docs/screenshots/tasks.webp)
 
+### Face and fingerprint
+
+The page only appears on a PC that has an infrared camera or a supported fingerprint reader. Nothing is on until you add a face or a finger, and the password always keeps working.
+
+- **Face**: for the lock screen only. The window guides you, with the picture of the camera, and asks for your password first. No picture is kept, only numbers that stay on the PC. After five unknown faces, only the password is left.
+- **Finger**: for the lock screen, and for `sudo` in the terminal if you turn it on. After ten seconds or two wrong fingers, `sudo` asks for the password.
+
+![Face and fingerprint](docs/screenshots/settings-identity.webp)
+
+> The face is convenient, not safer than a password: a well printed photo or someone who looks like you may be accepted.
+
 ### Tablet and convertible
 
 - Automatic switch to tablet mode when the screen is folded, with a larger interface.
@@ -252,6 +263,7 @@ They can be changed in *Settings → Shortcuts*.
 
 - Arch Linux only.
 - Tested on little hardware: NVIDIA cards and other convertible PCs have not been tried yet.
+- Face unlocking has been tried on one PC only, and fingerprints only with a simulated reader.
 - The installer does not recognize a Snap program that is already installed.
 
 ## Thanks
@@ -259,3 +271,4 @@ They can be changed in *Settings → Shortcuts*.
 - [Hyprland](https://hypr.land) and [Quickshell](https://quickshell.org), without which none of this would exist.
 - [qs-wallpaper-picker](https://github.com/magetsu002/qs-wallpaper-picker) by magetsu002, whose look inspired the wallpaper picker.
 - [Open-Meteo](https://open-meteo.com), which provides the weather data.
+- [OpenCV](https://opencv.org) and its [models](https://github.com/opencv/opencv_zoo), which recognize the face, and [fprintd](https://fprint.freedesktop.org), which reads the fingers.

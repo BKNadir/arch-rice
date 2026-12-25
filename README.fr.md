@@ -184,6 +184,17 @@ Des **canaux virtuels** regroupent les applications (média, navigateur, discuss
 
 ![Gestionnaire des tâches](docs/screenshots/tasks.webp)
 
+### Visage et empreinte
+
+La page n'apparaît que sur un PC qui a une caméra infrarouge ou un lecteur d'empreinte reconnu. Rien n'est actif tant que tu n'as pas ajouté un visage ou un doigt, et le mot de passe marche toujours.
+
+- **Visage** : pour l'écran de verrouillage seulement. La fenêtre te guide, avec l'image de la caméra, et demande d'abord ton mot de passe. Aucune image n'est gardée, seulement des nombres qui restent sur le PC. Après cinq visages inconnus, il ne reste que le mot de passe.
+- **Doigt** : pour l'écran de verrouillage, et pour `sudo` dans le terminal si tu l'actives. Après dix secondes ou deux doigts refusés, `sudo` demande le mot de passe.
+
+![Visage et empreinte](docs/screenshots/settings-identity.webp)
+
+> Le visage est pratique, pas plus sûr qu'un mot de passe : une photo bien imprimée ou une personne qui te ressemble peut être acceptée.
+
 ### Tablette et convertible
 
 - Passage automatique en mode tablette quand l'écran est replié, avec une interface plus grande.
@@ -252,6 +263,7 @@ Ils se changent dans *Réglages → Raccourcis*.
 
 - Arch Linux uniquement.
 - Testé sur peu de matériel : les cartes NVIDIA et les autres PC convertibles n'ont pas encore été essayés.
+- Le déverrouillage avec le visage n'a été essayé que sur un seul PC, et l'empreinte seulement avec un lecteur simulé.
 - Un logiciel Snap déjà installé n'est pas reconnu par le script d'installation.
 
 ## Remerciements
@@ -259,3 +271,4 @@ Ils se changent dans *Réglages → Raccourcis*.
 - [Hyprland](https://hypr.land) et [Quickshell](https://quickshell.org), sans qui rien de tout ça n'existerait.
 - [qs-wallpaper-picker](https://github.com/magetsu002/qs-wallpaper-picker) de magetsu002, dont l'allure a inspiré le sélecteur de fonds d'écran.
 - [Open-Meteo](https://open-meteo.com), qui fournit les données météo.
+- [OpenCV](https://opencv.org) et ses [modèles](https://github.com/opencv/opencv_zoo), qui reconnaissent le visage, et [fprintd](https://fprint.freedesktop.org), qui lit les empreintes.
