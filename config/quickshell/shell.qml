@@ -19,7 +19,7 @@ ShellRoot {
     // The wallpaper and the bar show up first: loading everything took over half a second more
     property bool shown: false
     readonly property var surfaces: [
-        "Launcher", "PowerMenu", "Idle", "Notifications", "PolkitDialog", "Osd",
+        "Launcher", "PowerMenu", "Idle", "Notifications", "PolkitDialog", "Osd", "KeyboardOsd",
         "Panels", "Help", "WallpaperPicker", "FileManager", "TaskManager", "Calculator", "FilePicker", "Osk",
         "OskHandle", "PhoneCare", "PluggedScreen", "LidPrompt", "ScreenIdentify", "ControlCenter", "NightLight", "Calibration"
     ]
@@ -53,6 +53,13 @@ ShellRoot {
         target: "panel"
         function toggle(name: string): void { ShellState.togglePanel(name); }
     }
+
+    // At the end of an update (bin/simple-arch)
+    IpcHandler {
+        target: "shell"
+        function reload(): string { again.start(); return "reloading"; }
+    }
+    Timer { id: again; interval: 100; onTriggered: Quickshell.reload(false) }
 
     // Interface texts for scripts: qs ipc call i18n text KEY
     IpcHandler {

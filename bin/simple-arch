@@ -140,10 +140,22 @@ set_up() {   # <old>
         pkill -u "$(id -u)" -x my-phone || true
     fi
 
-    # The interface reloads by itself when its files change; once more now that all of them are there
-    ! touches '^config/quickshell/' || touch "$DOT/config/quickshell/shell.qml"
     rm -f "$UNFINISHED"
     info "Up to date: $(version HEAD)"
+    # The interface reloads by itself when its files change, sometimes while some are missing: half of it is dead then.
+    # Once more now that all of them are there, and once it is done with the first time (it may crash); one that cannot
+    # be asked starts again.
+    if touches '^config/quickshell/' && { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || pgrep -u "$(id -u)" -x qs >/dev/null; }; then
+        setsid -f sh -c 'sleep 3
+            for try in 1 2 3 4 5; do
+                sleep 2
+                case "$(qs ipc call shell reload 2>&1)" in
+                    reloading*) exit ;;
+                    *"Target not found"*) break ;;       # a version from before this
+                esac
+            done
+            exec "$1/bin/qs-restart"' sh "$DOT" >/dev/null 2>&1 9>&- </dev/null
+    fi
 }
 
 case "${1:-}" in
