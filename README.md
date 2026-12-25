@@ -174,8 +174,8 @@ Everything is set in a single window: network and VPN, Bluetooth, printers, scre
 | *Shortcuts* | *Custom* |
 | ![System](docs/screenshots/settings-system.webp) | ![Face and fingerprint](docs/screenshots/settings-identity.webp) |
 | *System* | *Face and fingerprint* |
-| ![Remote access](docs/screenshots/settings-remote.webp) | |
-| *Remote access* | |
+| ![Remote access](docs/screenshots/settings-remote.webp) | ![Icons of the bar](docs/screenshots/settings-bar-icons.webp) |
+| *Remote access* | *Icons of the bar* |
 
 </details>
 

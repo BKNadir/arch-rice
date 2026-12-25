@@ -174,8 +174,8 @@ Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes,
 | *Raccourcis* | *Custom* |
 | ![Système](docs/screenshots/settings-system.webp) | ![Visage et empreinte](docs/screenshots/settings-identity.webp) |
 | *Système* | *Visage et empreinte* |
-| ![Accès à distance](docs/screenshots/settings-remote.webp) | |
-| *Accès à distance* | |
+| ![Accès à distance](docs/screenshots/settings-remote.webp) | ![Icônes de la barre](docs/screenshots/settings-bar-icons.webp) |
+| *Accès à distance* | *Icônes de la barre* |
 
 </details>
 
