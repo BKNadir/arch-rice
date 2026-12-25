@@ -43,6 +43,12 @@ const ATTEMPTS: usize = 10;
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(25);
 /// How long the phone may take to say it paused its music, once its way out is gone.
 const PAUSED: Duration = Duration::from_millis(1500);
+/// How long an attempt that is really under way is given to end, before the line is freed.
+const UNDER_WAY: Duration = Duration::from_millis(1500);
+/// How many times a line that was just freed is tried.
+const AFTER_A_CUT: usize = 4;
+/// What BlueZ says while it believes it is connecting the device already.
+const BUSY: &str = "org.bluez.Error.InProgress";
 
 pub struct Phone {
     bus: Connection,
@@ -70,6 +76,41 @@ fn text(properties: &Properties, name: &str) -> Option<String> {
 
 fn flag(properties: &Properties, name: &str) -> bool {
     properties.get(name).and_then(|value| bool::try_from(value).ok()).unwrap_or_default()
+}
+
+/// Calls `method`, which connects something of the device. BlueZ sometimes keeps an attempt that never ends, even after
+/// Bluetooth was switched off and on, and refuses all the others from then on: only a disconnection makes it forget it.
+fn connect(device: &Proxy, method: &str, service: Option<&str>) -> zbus::Result<()> {
+    let ask = || match service {
+        Some(service) => device.call_method(method, &(service,)).map(drop),
+        None => device.call_method(method, &()).map(drop),
+    };
+    let mut answer = ask();
+    if is_busy(&answer) {
+        std::thread::sleep(UNDER_WAY);
+        answer = ask();
+    }
+    if is_busy(&answer) {
+        eprintln!("my-phone: Bluetooth is stuck on an old attempt: it starts again");
+        device.call_method("Disconnect", &())?;
+        // The line may take a moment to be free. A phone that does not answer at all is not called again.
+        for _ in 0..AFTER_A_CUT {
+            answer = ask();
+            if !answer.as_ref().is_err_and(|e| !e.to_string().contains("page-timeout")) {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        // The disconnection took the calls away too; the phone does not always bring them back.
+        if answer.is_ok() && service.is_some_and(|service| service != PHONE_SERVICE) {
+            let _ = device.call_method("ConnectProfile", &(PHONE_SERVICE,));
+        }
+    }
+    answer
+}
+
+fn is_busy(answer: &zbus::Result<()>) -> bool {
+    matches!(answer, Err(zbus::Error::MethodError(name, ..)) if name.as_str() == BUSY)
 }
 
 fn offers_calls(device: &Properties) -> bool {
@@ -268,8 +309,8 @@ impl Phone {
     fn call(&self, phone: &OwnedObjectPath, away: bool) -> Outcome {
         let device = Proxy::new(&self.bus, BLUEZ, phone, DEVICE)?;
         // Its call service may be missing, when the sound system does not run.
-        if !away || device.call_method("ConnectProfile", &(PHONE_SERVICE,)).is_err() {
-            device.call_method("Connect", &())?;
+        if !away || connect(&device, "ConnectProfile", Some(PHONE_SERVICE)).is_err() {
+            connect(&device, "Connect", None)?;
         }
         Ok(())
     }
@@ -463,7 +504,7 @@ impl Phone {
                     // Refused for a few seconds after a cut.
                     std::thread::spawn(move || {
                         for _ in 0..ATTEMPTS {
-                            match device.call_method("ConnectProfile", &(MUSIC_SERVICE,)) {
+                            match connect(&device, "ConnectProfile", Some(MUSIC_SERVICE)) {
                                 Ok(_) => return,
                                 Err(e) => eprintln!("my-phone: the phone's sound does not come back yet: {e}"),
                             }
@@ -486,7 +527,10 @@ impl Phone {
                     device.call_method("DisconnectProfile", &(MUSIC_SERVICE,))?;
                     std::thread::sleep(Duration::from_secs(2));
                 }
-                device.call_method("ConnectProfile", &(MUSIC_SERVICE,))?;
+                connect(&device, "ConnectProfile", Some(MUSIC_SERVICE))?;
+                // While nothing plays the way is idle: the choice is shown all the same.
+                self.heard_here.store(true, Ordering::Relaxed);
+                self.refresh()?;
             }
             // It stays there until it is asked for here: the phone and BlueZ would open the way again by themselves.
             "sound.away" => {
@@ -510,6 +554,17 @@ mod tests {
     use zbus::zvariant::Value as Variant;
 
     use super::*;
+
+    #[test]
+    fn only_an_attempt_under_way_is_a_busy_line() {
+        let refusal = |name: &'static str| {
+            let call = zbus::Message::method_call("/", "ConnectProfile").unwrap().build(&()).unwrap();
+            Err(zbus::Error::MethodError(name.try_into().unwrap(), None, call))
+        };
+        assert!(is_busy(&refusal("org.bluez.Error.InProgress")));
+        assert!(!is_busy(&refusal("org.bluez.Error.Failed")));
+        assert!(!is_busy(&Ok(())));
+    }
 
     fn owned(value: Variant<'_>) -> OwnedValue {
         value.try_to_owned().unwrap()
