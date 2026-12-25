@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Dezlegi telefonul?",
   "PHONE_UNLINK_ASK_HINT": "Mesajele, fotografiile, notificările și hotspotul nu vor mai funcționa pe acest PC.",
   "PHONE_UNLINK_HINT": "Dezlegarea scoate doar acest PC: celelalte calculatoare rămân legate de telefon.",
+  "PHONE_UNPAIRED": "Neasociat prin Bluetooth · clic pentru asociere",
   "PHOTO_DELETE_ASK": "Ștergi această fotografie de pe telefon?",
   "PHOTO_REDUCED_SAVED": "Versiune redusă salvată",
   "PICTURES": "Imagini",

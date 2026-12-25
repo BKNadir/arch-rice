@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Telefonun bağlantısı kaldırılsın mı?",
   "PHONE_UNLINK_ASK_HINT": "Mesajlar, fotoğraflar, bildirimler ve erişim noktası bu bilgisayarda artık çalışmaz.",
   "PHONE_UNLINK_HINT": "Yalnızca bu bilgisayar kaldırılır: diğer bilgisayarların telefona bağlı kalır.",
+  "PHONE_UNPAIRED": "Bluetooth ile eşleştirilmedi · eşleştirmek için tıklayın",
   "PHOTO_DELETE_ASK": "Bu fotoğraf telefondan silinsin mi?",
   "PHOTO_REDUCED_SAVED": "Küçültülmüş sürüm kaydedildi",
   "PICTURES": "Resimler",

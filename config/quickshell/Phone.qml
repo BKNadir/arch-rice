@@ -76,6 +76,8 @@ Singleton {
     readonly property var settings: topics.settings ?? ({})
     // Linking this computer to the phone: none, linked, or the step in progress.
     readonly property var setup: topics.setup ?? ({})
+    // Paired over Bluetooth, or linked over the internet: one can be lost without the other.
+    readonly property bool known: phone !== null || setup.state === "linked"
     readonly property bool unlinked: setup.state !== undefined && setup.state !== "linked"
     property bool ringing: false
     property string tab: "home"     // the panel's: home, messages, notifications, people, photos, apps

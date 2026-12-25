@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Bluetooth
 
 // "My Phone" panel: one tab for the phone's state, hotspot and media player, then one for each kind of content.
 Column {
@@ -70,7 +71,7 @@ Column {
     }
 
     Text {
-        visible: root.home && Phone.phone === null
+        visible: root.home && !Phone.known
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
@@ -88,6 +89,18 @@ Column {
         title: I18n.t("PHONE_LINK")
         subtitle: I18n.t("PHONE_LINK_HINT")
         onClicked: ShellState.openControl("telephone")
+    }
+
+    PanelRow {
+        visible: root.home && Phone.known && Phone.phone === null
+        icon: "󰂲"
+        title: Phone.setup.phone ?? I18n.t("PHONE_LINKED")
+        subtitle: I18n.t("PHONE_UNPAIRED")
+        onClicked: {
+            const adapter = Bluetooth.defaultAdapter;
+            if (adapter?.enabled) adapter.discovering = true;
+            ShellState.panel = "bluetooth";     // last: it ends this panel
+        }
     }
 
     PanelRow {

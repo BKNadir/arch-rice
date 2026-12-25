@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Oppheve koblingen til telefonen?",
   "PHONE_UNLINK_ASK_HINT": "Meldinger, bilder, varsler og internettdeling slutter å virke på denne PC-en.",
   "PHONE_UNLINK_HINT": "Bare denne PC-en fjernes: de andre datamaskinene dine forblir koblet til telefonen.",
+  "PHONE_UNPAIRED": "Ikke paret via Bluetooth · klikk for å pare",
   "PHOTO_DELETE_ASK": "Slette dette bildet fra telefonen?",
   "PHOTO_REDUCED_SAVED": "Forminsket versjon lagret",
   "PICTURES": "Bilder",

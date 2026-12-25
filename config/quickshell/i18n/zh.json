@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "取消关联手机？",
   "PHONE_UNLINK_ASK_HINT": "消息、照片、通知和热点将无法在这台电脑上使用。",
   "PHONE_UNLINK_HINT": "取消关联只会移除这台电脑：你的其他电脑仍与手机关联。",
+  "PHONE_UNPAIRED": "未通过蓝牙配对 · 点击配对",
   "PHOTO_DELETE_ASK": "从手机中删除这张照片？",
   "PHOTO_REDUCED_SAVED": "已保存缩小版本",
   "PICTURES": "图片",

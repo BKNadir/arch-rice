@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Poistetaanko puhelimen linkitys?",
   "PHONE_UNLINK_ASK_HINT": "Viestit, kuvat, ilmoitukset ja yhteyspiste eivät enää toimi tällä tietokoneella.",
   "PHONE_UNLINK_HINT": "Vain tämä tietokone poistetaan: muut tietokoneesi pysyvät linkitettyinä puhelimeen.",
+  "PHONE_UNPAIRED": "Ei paritettu Bluetoothilla · parita napsauttamalla",
   "PHOTO_DELETE_ASK": "Poistetaanko tämä kuva puhelimesta?",
   "PHOTO_REDUCED_SAVED": "Pienennetty versio tallennettu",
   "PICTURES": "Kuvat",

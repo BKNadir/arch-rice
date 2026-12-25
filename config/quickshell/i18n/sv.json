@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Ta bort länken till telefonen?",
   "PHONE_UNLINK_ASK_HINT": "Meddelanden, foton, aviseringar och surfzonen slutar fungera på den här datorn.",
   "PHONE_UNLINK_HINT": "Bara den här datorn tas bort: dina andra datorer förblir länkade till telefonen.",
+  "PHONE_UNPAIRED": "Inte parkopplad via Bluetooth · klicka för att parkoppla",
   "PHOTO_DELETE_ASK": "Ta bort fotot från telefonen?",
   "PHOTO_REDUCED_SAVED": "Förminskad version sparad",
   "PICTURES": "Bilder",

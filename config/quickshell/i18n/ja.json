@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "電話のリンクを解除しますか？",
   "PHONE_UNLINK_ASK_HINT": "メッセージ、写真、通知、テザリングはこの PC で使えなくなります。",
   "PHONE_UNLINK_HINT": "解除されるのはこの PC だけです: 他の PC は電話とリンクされたままです。",
+  "PHONE_UNPAIRED": "Bluetooth 未ペアリング · クリックしてペアリング",
   "PHOTO_DELETE_ASK": "この写真を電話から削除しますか？",
   "PHOTO_REDUCED_SAVED": "縮小版を保存しました",
   "PICTURES": "画像",

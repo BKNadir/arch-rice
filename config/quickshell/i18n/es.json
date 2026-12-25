@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "¿Desvincular el teléfono?",
   "PHONE_UNLINK_ASK_HINT": "Los mensajes, las fotos, las notificaciones y el punto de acceso dejarán de funcionar en este PC.",
   "PHONE_UNLINK_HINT": "Desvincular solo quita este PC: tus otros ordenadores siguen vinculados al teléfono.",
+  "PHONE_UNPAIRED": "No emparejado por Bluetooth · clic para emparejar",
   "PHOTO_DELETE_ASK": "¿Eliminar esta foto del teléfono?",
   "PHOTO_REDUCED_SAVED": "Versión reducida guardada",
   "PICTURES": "Imágenes",

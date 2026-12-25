@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Leválasztod a telefont?",
   "PHONE_UNLINK_ASK_HINT": "Az üzenetek, fotók, értesítések és a hotspot nem működnek majd ezen a PC-n.",
   "PHONE_UNLINK_HINT": "A leválasztás csak ezt a PC-t távolítja el: a többi számítógéped továbbra is össze lesz kapcsolva a telefonnal.",
+  "PHONE_UNPAIRED": "Nincs párosítva Bluetoothon · kattintson a párosításhoz",
   "PHOTO_DELETE_ASK": "Törlöd ezt a fotót a telefonról?",
   "PHOTO_REDUCED_SAVED": "Kicsinyített változat mentve",
   "PICTURES": "Képek",

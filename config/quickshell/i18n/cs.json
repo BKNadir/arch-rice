@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Odpojit telefon?",
   "PHONE_UNLINK_ASK_HINT": "Zprávy, fotky, oznámení a hotspot přestanou na tomto počítači fungovat.",
   "PHONE_UNLINK_HINT": "Odpojení odebere jen tento počítač: tvé ostatní počítače zůstanou propojené s telefonem.",
+  "PHONE_UNPAIRED": "Nespárováno přes Bluetooth · kliknutím spárujete",
   "PHOTO_DELETE_ASK": "Smazat tuto fotku z telefonu?",
   "PHOTO_REDUCED_SAVED": "Uložena zmenšená verze",
   "PICTURES": "Obrázky",

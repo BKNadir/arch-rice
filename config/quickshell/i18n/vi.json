@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Hủy liên kết điện thoại?",
   "PHONE_UNLINK_ASK_HINT": "Tin nhắn, ảnh, thông báo và điểm phát sóng sẽ không còn hoạt động trên máy tính này.",
   "PHONE_UNLINK_HINT": "Chỉ máy tính này bị gỡ: các máy tính khác của bạn vẫn liên kết với điện thoại.",
+  "PHONE_UNPAIRED": "Chưa ghép nối Bluetooth · nhấp để ghép nối",
   "PHOTO_DELETE_ASK": "Xóa ảnh này khỏi điện thoại?",
   "PHOTO_REDUCED_SAVED": "Đã lưu bản thu nhỏ",
   "PICTURES": "Hình ảnh",

@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "De telefoon ontkoppelen?",
   "PHONE_UNLINK_ASK_HINT": "Berichten, foto's, meldingen en de hotspot werken dan niet meer op deze pc.",
   "PHONE_UNLINK_HINT": "Ontkoppelen verwijdert alleen deze pc: je andere computers blijven aan de telefoon gekoppeld.",
+  "PHONE_UNPAIRED": "Niet gekoppeld via Bluetooth · klik om te koppelen",
   "PHOTO_DELETE_ASK": "Deze foto van de telefoon verwijderen?",
   "PHOTO_REDUCED_SAVED": "Verkleinde versie opgeslagen",
   "PICTURES": "Afbeeldingen",

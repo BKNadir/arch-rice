@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Unlink the phone?",
   "PHONE_UNLINK_ASK_HINT": "Messages, photos, notifications and the hotspot will no longer work on this PC.",
   "PHONE_UNLINK_HINT": "Unlinking only removes this PC: your other computers stay linked to the phone.",
+  "PHONE_UNPAIRED": "Not paired over Bluetooth · click to pair",
   "PHOTO_DELETE_ASK": "Delete this photo from the phone?",
   "PHOTO_REDUCED_SAVED": "Reduced version saved",
   "PICTURES": "Pictures",

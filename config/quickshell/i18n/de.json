@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Telefon trennen?",
   "PHONE_UNLINK_ASK_HINT": "Nachrichten, Fotos, Benachrichtigungen und der Hotspot funktionieren auf diesem PC dann nicht mehr.",
   "PHONE_UNLINK_HINT": "Trennen entfernt nur diesen PC: Deine anderen Computer bleiben mit dem Telefon verknüpft.",
+  "PHONE_UNPAIRED": "Nicht über Bluetooth gekoppelt · zum Koppeln klicken",
   "PHOTO_DELETE_ASK": "Dieses Foto vom Telefon löschen?",
   "PHOTO_REDUCED_SAVED": "Verkleinerte Version gespeichert",
   "PICTURES": "Bilder",

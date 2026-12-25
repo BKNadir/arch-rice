@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Fjern tilknytningen til telefonen?",
   "PHONE_UNLINK_ASK_HINT": "Beskeder, billeder, notifikationer og hotspottet holder op med at virke på denne pc.",
   "PHONE_UNLINK_HINT": "Kun denne pc fjernes: dine andre computere forbliver tilknyttet telefonen.",
+  "PHONE_UNPAIRED": "Ikke parret via Bluetooth · klik for at parre",
   "PHOTO_DELETE_ASK": "Slet dette billede fra telefonen?",
   "PHOTO_REDUCED_SAVED": "Formindsket version gemt",
   "PICTURES": "Billeder",

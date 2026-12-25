@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Lepaskan tautan ponsel?",
   "PHONE_UNLINK_ASK_HINT": "Pesan, foto, notifikasi, dan hotspot tidak akan berfungsi lagi di PC ini.",
   "PHONE_UNLINK_HINT": "Hanya PC ini yang dihapus: komputermu yang lain tetap tertaut ke ponsel.",
+  "PHONE_UNPAIRED": "Belum dipasangkan lewat Bluetooth · klik untuk memasangkan",
   "PHOTO_DELETE_ASK": "Hapus foto ini dari ponsel?",
   "PHOTO_REDUCED_SAVED": "Versi kecil disimpan",
   "PICTURES": "Gambar",

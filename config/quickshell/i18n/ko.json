@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "휴대폰 연결을 해제할까요?",
   "PHONE_UNLINK_ASK_HINT": "메시지, 사진, 알림, 핫스팟을 이 PC에서 더 이상 쓸 수 없습니다.",
   "PHONE_UNLINK_HINT": "이 PC만 제거됩니다: 다른 컴퓨터는 휴대폰과 계속 연결되어 있습니다.",
+  "PHONE_UNPAIRED": "블루투스 페어링 안 됨 · 클릭하여 페어링",
   "PHOTO_DELETE_ASK": "이 사진을 휴대폰에서 삭제할까요?",
   "PHOTO_REDUCED_SAVED": "축소판을 저장함",
   "PICTURES": "사진",

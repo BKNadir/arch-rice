@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Scollegare il telefono?",
   "PHONE_UNLINK_ASK_HINT": "Messaggi, foto, notifiche e hotspot non funzioneranno più su questo PC.",
   "PHONE_UNLINK_HINT": "Scollegare rimuove solo questo PC: gli altri tuoi computer restano collegati al telefono.",
+  "PHONE_UNPAIRED": "Non associato via Bluetooth · clic per associare",
   "PHOTO_DELETE_ASK": "Eliminare questa foto dal telefono?",
   "PHOTO_REDUCED_SAVED": "Versione ridotta salvata",
   "PICTURES": "Immagini",

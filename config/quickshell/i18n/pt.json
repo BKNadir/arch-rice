@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Desassociar o telemóvel?",
   "PHONE_UNLINK_ASK_HINT": "Mensagens, fotos, notificações e o hotspot deixarão de funcionar neste PC.",
   "PHONE_UNLINK_HINT": "Desassociar remove apenas este PC: os teus outros computadores continuam associados ao telemóvel.",
+  "PHONE_UNPAIRED": "Não emparelhado por Bluetooth · clique para emparelhar",
   "PHOTO_DELETE_ASK": "Eliminar esta foto do telemóvel?",
   "PHOTO_REDUCED_SAVED": "Versão reduzida guardada",
   "PICTURES": "Imagens",

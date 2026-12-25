@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Odłączyć telefon?",
   "PHONE_UNLINK_ASK_HINT": "Wiadomości, zdjęcia, powiadomienia i hotspot przestaną działać na tym komputerze.",
   "PHONE_UNLINK_HINT": "Odłączenie usuwa tylko ten komputer: pozostałe twoje komputery nadal będą połączone z telefonem.",
+  "PHONE_UNPAIRED": "Niesparowany przez Bluetooth · kliknij, aby sparować",
   "PHOTO_DELETE_ASK": "Usunąć to zdjęcie z telefonu?",
   "PHOTO_REDUCED_SAVED": "Zapisano pomniejszoną wersję",
   "PICTURES": "Obrazy",

@@ -834,6 +834,7 @@
   "PHONE_UNLINK_ASK": "Délier le téléphone ?",
   "PHONE_UNLINK_ASK_HINT": "Messages, photos, notifications et partage de connexion ne marcheront plus sur ce PC.",
   "PHONE_UNLINK_HINT": "Délier retire seulement ce PC : vos autres ordinateurs restent liés au téléphone.",
+  "PHONE_UNPAIRED": "Non appairé en Bluetooth · cliquer pour appairer",
   "PHOTO_DELETE_ASK": "Supprimer cette photo du téléphone ?",
   "PHOTO_REDUCED_SAVED": "Version réduite enregistrée",
   "PICTURES": "Images",
