@@ -120,6 +120,8 @@ Il ouvre aussi les autres bureaux installés :
 
 ![Notifications](docs/screenshots/notification.webp)
 
+Elles arrivent sur l'écran que vous utilisez, à l'endroit choisi : un coin ou le milieu d'un côté. Celles d'une même application sont empilées ; poussez-en une vers le bord pour la fermer. Celles que vous avez manquées attendent derrière la cloche de la barre jusqu'à la fin de la session.
+
 ![Tous les raccourcis](docs/screenshots/help.webp)
 
 ![Menu d'alimentation](docs/screenshots/power.webp)

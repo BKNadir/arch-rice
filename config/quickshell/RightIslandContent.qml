@@ -178,6 +178,18 @@ Row {
         }
     }
 
+    // Notifications kept behind the bell: only there when there are some, or when they are silenced
+    BarItem {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: Notes.all.length > 0 || ShellState.dnd || active
+        icon: ShellState.dnd ? "󰂛" : Notes.missed > 0 ? "󱅫" : "󰂚"
+        iconColor: Notes.missed > 0 && !ShellState.dnd ? Theme.accent : Theme.fg
+        label: Notes.missed > 0 ? Notes.missed : ""
+        active: ShellState.panel === "notes"
+        onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("notifications")
+            : mouse.button === Qt.MiddleButton ? ShellState.dnd = !ShellState.dnd : ShellState.togglePanel("notes")
+    }
+
     // Sleep: Zzz when the PC may go to sleep, a cup of coffee when it is kept awake
     BarItem {
         anchors.verticalCenter: parent.verticalCenter

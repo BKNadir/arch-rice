@@ -132,6 +132,7 @@ PanelWindow {
             case "system": return system;
             case "settings": return settings;
             case "phone": return phone;
+            case "notes": return notes;
             default: return wifi;
             }
         }
@@ -402,4 +403,5 @@ PanelWindow {
     Component { id: system; SystemPanel {} }
     Component { id: settings; SettingsPanel {} }
     Component { id: phone; PhonePanel {} }
+    Component { id: notes; NotePanel {} }
 }

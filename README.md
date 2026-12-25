@@ -120,6 +120,8 @@ It opens the other installed desktops too:
 
 ![Notifications](docs/screenshots/notification.webp)
 
+They come on the screen you are using, at the place you choose: a corner, or the middle of a side. Those of one application are stacked; push one to the side to close it. The ones you missed wait behind the bell of the bar until the end of the session.
+
 ![Every shortcut](docs/screenshots/help.webp)
 
 ![Power menu](docs/screenshots/power.webp)

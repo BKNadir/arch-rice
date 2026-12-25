@@ -42,7 +42,7 @@ Singleton {
     readonly property string restartText: restart.what === "reboot" ? I18n.t("UPD_RESTART_HINT") : restart.what === "session" ? I18n.t("UPD_SESSION_HINT") : ""
     function askRestart(): void {
         if (restartAsk.running || restart.what === "") return;
-        restartAsk.run(["notify-send", "-a", I18n.t("UPDATES"), "-i", "system-reboot", "-t", "15000",
+        restartAsk.run(["notify-send", "-e", "-a", I18n.t("UPDATES"), "-i", "system-reboot", "-t", "15000",
             "-A", "now=" + I18n.t(restart.what === "reboot" ? "RESTART" : "LOGOUT"), "-A", "later=" + I18n.t("LATER"), restartText, restart.names.join(", ")]);
     }
     Cmd {
@@ -87,7 +87,7 @@ Singleton {
         if (question.running) return;
         const lines = root.desk.concat(root.repo, root.aur);
         const names = lines.map(l => l.split(" ")[0]).concat(root.flat, root.snap);
-        question.run(["notify-send", "-a", I18n.t("UPDATES"), "-i", "system-software-update", "-t", "15000", "-A", "now=" + I18n.t("UPDATE"), "-A", "later=" + I18n.t("LATER"),
+        question.run(["notify-send", "-e", "-a", I18n.t("UPDATES"), "-i", "system-software-update", "-t", "15000", "-A", "now=" + I18n.t("UPDATE"), "-A", "later=" + I18n.t("LATER"),
             root.total === 1 ? names[0] : I18n.t("X_UPDATES_AVAILABLE", [root.total]),
             root.total === 1 ? (lines[0] ?? "").split(" ").slice(1).join(" ").replace("->", "→")
                 : names.slice(0, 8).join(", ") + (names.length > 8 ? "…" : "")]);

@@ -34,7 +34,7 @@ Singleton {
         }
         return { use: profile?.use ?? "extend", main: profile?.main ?? (live.find(m => m.internal) ?? live[0])?.id ?? "", screens: screens };
     }
-    // The main screen, once one was chosen: notifications stay on it.
+    // The main screen, once one was chosen.
     readonly property var mainScreen: {
         const name = profile ? live.find(m => m.id === profile.main)?.name : "";
         return Quickshell.screens.find(s => s.name === name) ?? null;
