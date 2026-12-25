@@ -6,7 +6,8 @@ for round in 1 2 3; do
   for id in $ids; do qs kill -i "$id" >/dev/null 2>&1; done
   sleep 2.5
 done
-qs -d >/dev/null 2>&1
+# From Hyprland, so that it gets the language and the variables of the session wherever this is called from
+hyprctl dispatch 'hl.dsp.exec_cmd("qs -d")' 2>/dev/null | grep -q '^ok' || qs -d >/dev/null 2>&1
 [ -t 1 ] || exit 0
 sleep 4
 echo "instances: $(qs list --all 2>/dev/null | grep -c '^Instance')"

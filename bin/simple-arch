@@ -150,7 +150,7 @@ set_up() {   # <old>
             for try in 1 2 3 4 5; do
                 sleep 2
                 case "$(qs ipc call shell reload 2>&1)" in
-                    reloading*) exit ;;
+                    *reloading*) exit ;;
                     *"Target not found"*) break ;;       # a version from before this
                 esac
             done
