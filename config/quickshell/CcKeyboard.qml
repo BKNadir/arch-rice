@@ -1,9 +1,23 @@
 import QtQuick
+import Quickshell.Io
 import Quickshell
 
 // Control center: keyboard layout, key repeat, num lock, console keymap.
 Column {
     id: root
+    // The keys that go to the next layout, as set in the shortcuts page: "" when there are none
+    property string shortcut: ""
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/hypr/qs-actions.tsv"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const keys = text().split("\n").find(l => l.startsWith("ui.keyboard\t"))?.split("\t")[3] ?? "";
+            root.shortcut = keys.split(/\s*\+\s*/).filter(k => k !== "").map(k => Layouts.printed(k)
+                || (k.toUpperCase() === "SPACE" ? I18n.t("KEY_SPACE") : k[0].toUpperCase() + k.slice(1).toLowerCase())).join(" + ");
+        }
+    }
     width: parent ? parent.width : 800
     spacing: 16
     readonly property real w: Math.min(width, 760)
@@ -64,7 +78,7 @@ Column {
             visible: Layouts.list.length < Layouts.most
             icon: "󰐕"
             label: I18n.t("KBD_ADD")
-            hint: Layouts.several ? I18n.t("KBD_SWITCH_HINT") : I18n.t("KBD_ADD_HINT")
+            hint: Layouts.several && root.shortcut !== "" ? I18n.t("KBD_SWITCH_HINT", [root.shortcut]) : I18n.t("KBD_ADD_HINT")
             Row {
                 spacing: 8
                 CcButton {

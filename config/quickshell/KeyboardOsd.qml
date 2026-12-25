@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// The layouts of the keyboard for a moment, the new one lit, when Super + Space goes to the next one.
+// The layouts of the keyboard for a moment, the new one lit, when the shortcut goes to the next one.
 Scope {
     id: root
     property bool shown: false

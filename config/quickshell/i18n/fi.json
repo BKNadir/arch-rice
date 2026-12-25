@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Näppäimistön pikanäppäimet",
   "KBD_START_AGAIN": "Aloita alusta",
   "KBD_SWITCH": "Seuraava näppäinasettelu",
-  "KBD_SWITCH_HINT": "Super + Välilyönti siirtyy seuraavaan. Pikanäppäimet pitävät paikkansa.",
+  "KBD_SWITCH_HINT": "%1 siirtyy seuraavaan. Pikanäppäimet pitävät paikkansa.",
   "KBD_USE": "Käytä",
   "KEEP": "Säilytä",
   "KEEP_DISPLAY_ASK": "Säilytettäväkö tämä näyttöasetus?",

@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Scorciatoie da tastiera",
   "KBD_START_AGAIN": "Ricomincia",
   "KBD_SWITCH": "Layout di tastiera successivo",
-  "KBD_SWITCH_HINT": "Super + Spazio passa alla successiva. Le scorciatoie mantengono il loro posto.",
+  "KBD_SWITCH_HINT": "%1 passa alla successiva. Le scorciatoie mantengono il loro posto.",
   "KBD_USE": "Usa",
   "KEEP": "Conserva",
   "KEEP_DISPLAY_ASK": "Conservare questo schermo?",

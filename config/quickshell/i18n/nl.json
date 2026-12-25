@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Toetsenbordsneltoetsen",
   "KBD_START_AGAIN": "Opnieuw beginnen",
   "KBD_SWITCH": "Volgende toetsenbordindeling",
-  "KBD_SWITCH_HINT": "Super + Spatie gaat naar het volgende. De sneltoetsen houden hun plaats.",
+  "KBD_SWITCH_HINT": "%1 gaat naar het volgende. De sneltoetsen houden hun plaats.",
   "KBD_USE": "Gebruiken",
   "KEEP": "Behouden",
   "KEEP_DISPLAY_ASK": "Dit beeld behouden?",

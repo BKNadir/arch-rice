@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Atajos de teclado",
   "KBD_START_AGAIN": "Empezar de nuevo",
   "KBD_SWITCH": "Siguiente distribución de teclado",
-  "KBD_SWITCH_HINT": "Super + Espacio pasa al siguiente. Los atajos conservan su lugar.",
+  "KBD_SWITCH_HINT": "%1 pasa al siguiente. Los atajos conservan su lugar.",
   "KBD_USE": "Usar",
   "KEEP": "Conservar",
   "KEEP_DISPLAY_ASK": "¿Conservar esta pantalla?",

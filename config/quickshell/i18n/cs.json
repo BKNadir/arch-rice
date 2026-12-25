@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Klávesové zkratky",
   "KBD_START_AGAIN": "Začít znovu",
   "KBD_SWITCH": "Další rozložení klávesnice",
-  "KBD_SWITCH_HINT": "Super + Mezerník přejde na další. Zkratky si drží své místo.",
+  "KBD_SWITCH_HINT": "%1 přejde na další. Zkratky si drží své místo.",
   "KBD_USE": "Použít",
   "KEEP": "Ponechat",
   "KEEP_DISPLAY_ASK": "Ponechat toto nastavení displeje?",

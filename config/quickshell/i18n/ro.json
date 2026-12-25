@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Scurtături de tastatură",
   "KBD_START_AGAIN": "De la capăt",
   "KBD_SWITCH": "Următorul aspect de tastatură",
-  "KBD_SWITCH_HINT": "Super + Spațiu trece la următoarea. Scurtăturile își păstrează locul.",
+  "KBD_SWITCH_HINT": "%1 trece la următoarea. Scurtăturile își păstrează locul.",
   "KBD_USE": "Folosește",
   "KEEP": "Păstrează",
   "KEEP_DISPLAY_ASK": "Păstrezi acest afișaj?",

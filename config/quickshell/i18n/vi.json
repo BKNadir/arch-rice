@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Phím tắt bàn phím",
   "KBD_START_AGAIN": "Bắt đầu lại",
   "KBD_SWITCH": "Bố cục bàn phím tiếp theo",
-  "KBD_SWITCH_HINT": "Super + Phím cách chuyển sang bàn phím tiếp theo. Các phím tắt giữ nguyên vị trí.",
+  "KBD_SWITCH_HINT": "%1 chuyển sang bàn phím tiếp theo. Các phím tắt giữ nguyên vị trí.",
   "KBD_USE": "Dùng",
   "KEEP": "Giữ lại",
   "KEEP_DISPLAY_ASK": "Giữ lại thiết lập hiển thị này?",

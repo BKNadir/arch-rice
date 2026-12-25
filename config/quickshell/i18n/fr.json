@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Raccourcis clavier",
   "KBD_START_AGAIN": "Recommencer",
   "KBD_SWITCH": "Changer de disposition de clavier",
-  "KBD_SWITCH_HINT": "Super + Espace passe au suivant. Les raccourcis gardent leur place.",
+  "KBD_SWITCH_HINT": "%1 passe au suivant. Les raccourcis gardent leur place.",
   "KBD_USE": "Utiliser",
   "KEEP": "Conserver",
   "KEEP_DISPLAY_ASK": "Conserver cet affichage ?",

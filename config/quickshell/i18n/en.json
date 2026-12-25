@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Keyboard shortcuts",
   "KBD_START_AGAIN": "Start again",
   "KBD_SWITCH": "Next keyboard layout",
-  "KBD_SWITCH_HINT": "Super + Space goes to the next one. The shortcuts keep their place.",
+  "KBD_SWITCH_HINT": "%1 goes to the next one. The shortcuts keep their place.",
   "KBD_USE": "Use",
   "KEEP": "Keep",
   "KEEP_DISPLAY_ASK": "Keep this display?",

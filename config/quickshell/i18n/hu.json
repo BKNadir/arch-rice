@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Gyorsbillentyűk",
   "KBD_START_AGAIN": "Újrakezdés",
   "KBD_SWITCH": "Következő billentyűzetkiosztás",
-  "KBD_SWITCH_HINT": "A Super + Szóköz a következőre vált. A gyorsbillentyűk a helyükön maradnak.",
+  "KBD_SWITCH_HINT": "A %1 a következőre vált. A gyorsbillentyűk a helyükön maradnak.",
   "KBD_USE": "Használat",
   "KEEP": "Megtartás",
   "KEEP_DISPLAY_ASK": "Megtartja ezt a megjelenítést?",

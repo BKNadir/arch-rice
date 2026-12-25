@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "キーボードショートカット",
   "KBD_START_AGAIN": "最初から",
   "KBD_SWITCH": "次のキーボード配列",
-  "KBD_SWITCH_HINT": "Super + スペースで次に切り替わります。ショートカットの位置は変わりません。",
+  "KBD_SWITCH_HINT": "%1 で次に切り替わります。ショートカットの位置は変わりません。",
   "KBD_USE": "使う",
   "KEEP": "保持",
   "KEEP_DISPLAY_ASK": "この表示設定を保持しますか?",

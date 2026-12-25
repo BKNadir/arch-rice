@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Tastenkombinationen",
   "KBD_START_AGAIN": "Neu beginnen",
   "KBD_SWITCH": "Nächste Tastaturbelegung",
-  "KBD_SWITCH_HINT": "Super + Leertaste wechselt zur nächsten. Die Tastenkürzel behalten ihren Platz.",
+  "KBD_SWITCH_HINT": "%1 wechselt zur nächsten. Die Tastenkürzel behalten ihren Platz.",
   "KBD_USE": "Verwenden",
   "KEEP": "Behalten",
   "KEEP_DISPLAY_ASK": "Diese Anzeige behalten?",

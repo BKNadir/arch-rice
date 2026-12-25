@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Tastatursnarveier",
   "KBD_START_AGAIN": "Start på nytt",
   "KBD_SWITCH": "Neste tastaturoppsett",
-  "KBD_SWITCH_HINT": "Super + Mellomrom går til det neste. Snarveiene beholder plassen sin.",
+  "KBD_SWITCH_HINT": "%1 går til det neste. Snarveiene beholder plassen sin.",
   "KBD_USE": "Bruk",
   "KEEP": "Behold",
   "KEEP_DISPLAY_ASK": "Beholde denne skjermkonfigurasjonen?",

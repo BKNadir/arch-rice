@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Klavye kısayolları",
   "KBD_START_AGAIN": "Baştan başla",
   "KBD_SWITCH": "Sonraki klavye düzeni",
-  "KBD_SWITCH_HINT": "Super + Boşluk sonrakine geçer. Kısayollar yerini korur.",
+  "KBD_SWITCH_HINT": "%1 sonrakine geçer. Kısayollar yerini korur.",
   "KBD_USE": "Kullan",
   "KEEP": "Koru",
   "KEEP_DISPLAY_ASK": "Bu görüntü korunsun mu?",

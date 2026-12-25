@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "键盘快捷键",
   "KBD_START_AGAIN": "重新开始",
   "KBD_SWITCH": "下一个键盘布局",
-  "KBD_SWITCH_HINT": "Super + 空格切换到下一个。快捷键位置保持不变。",
+  "KBD_SWITCH_HINT": "%1 切换到下一个。快捷键位置保持不变。",
   "KBD_USE": "使用",
   "KEEP": "保留",
   "KEEP_DISPLAY_ASK": "保留此显示设置？",

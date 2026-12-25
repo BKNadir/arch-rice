@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Atalhos de teclado",
   "KBD_START_AGAIN": "Recomeçar",
   "KBD_SWITCH": "Disposição de teclado seguinte",
-  "KBD_SWITCH_HINT": "Super + Espaço passa ao seguinte. Os atalhos mantêm o seu lugar.",
+  "KBD_SWITCH_HINT": "%1 passa ao seguinte. Os atalhos mantêm o seu lugar.",
   "KBD_USE": "Usar",
   "KEEP": "Manter",
   "KEEP_DISPLAY_ASK": "Manter este ecrã?",

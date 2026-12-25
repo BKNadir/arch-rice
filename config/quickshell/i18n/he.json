@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "קיצורי מקלדת",
   "KBD_START_AGAIN": "להתחיל מחדש",
   "KBD_SWITCH": "פריסת המקלדת הבאה",
-  "KBD_SWITCH_HINT": "Super + רווח עובר לבאה. הקיצורים נשארים במקומם.",
+  "KBD_SWITCH_HINT": "%1 עובר לבאה. הקיצורים נשארים במקומם.",
   "KBD_USE": "שימוש",
   "KEEP": "לשמור",
   "KEEP_DISPLAY_ASK": "לשמור על תצוגה זו?",

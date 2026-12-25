@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
-// The layouts of the physical keyboard: "be,us" in the settings, four at most (XKB). Super + Space goes to the next one.
+// The layouts of the physical keyboard: "be,us" in the settings, four at most (XKB). Super + Ctrl + K goes to the next one.
 // Tells what is printed on a key (bin/qs-keymap), for the names of the shortcuts.
 Singleton {
     id: root

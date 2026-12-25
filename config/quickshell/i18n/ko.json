@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "키보드 단축키",
   "KBD_START_AGAIN": "처음부터",
   "KBD_SWITCH": "다음 키보드 배열",
-  "KBD_SWITCH_HINT": "Super + 스페이스로 다음 배열로 바뀝니다. 단축키 위치는 그대로입니다.",
+  "KBD_SWITCH_HINT": "%1: 다음 배열로 바뀝니다. 단축키 위치는 그대로입니다.",
   "KBD_USE": "사용",
   "KEEP": "유지",
   "KEEP_DISPLAY_ASK": "이 화면 설정을 유지하시겠습니까?",

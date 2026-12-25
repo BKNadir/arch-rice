@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Pintasan papan tik",
   "KBD_START_AGAIN": "Mulai lagi",
   "KBD_SWITCH": "Tata letak papan ketik berikutnya",
-  "KBD_SWITCH_HINT": "Super + Spasi pindah ke berikutnya. Pintasan tetap di tempatnya.",
+  "KBD_SWITCH_HINT": "%1 pindah ke berikutnya. Pintasan tetap di tempatnya.",
   "KBD_USE": "Pakai",
   "KEEP": "Pertahankan",
   "KEEP_DISPLAY_ASK": "Pertahankan tampilan ini?",

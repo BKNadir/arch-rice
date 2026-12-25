@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Snabbtangenter",
   "KBD_START_AGAIN": "Börja om",
   "KBD_SWITCH": "Nästa tangentbordslayout",
-  "KBD_SWITCH_HINT": "Super + Mellanslag går till nästa. Kortkommandona behåller sin plats.",
+  "KBD_SWITCH_HINT": "%1 går till nästa. Kortkommandona behåller sin plats.",
   "KBD_USE": "Använd",
   "KEEP": "Behåll",
   "KEEP_DISPLAY_ASK": "Behålla den här skärmkonfigurationen?",

@@ -283,7 +283,7 @@ Par exemple : activer le pavé numérique lumineux d'un touchpad.
 | `Super + Q` | Fermer la fenêtre |
 | `Super + Shift + S` | Capturer une zone |
 | `Super + L` | Verrouiller |
-| `Super + Espace` | Changer de disposition de clavier |
+| `Super + Ctrl + K` | Changer de disposition de clavier |
 | `Super + Ctrl + Q` | Menu d'alimentation |
 | `Ctrl + Shift + Échap` | Gestionnaire des tâches |
 

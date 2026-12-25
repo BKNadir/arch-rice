@@ -692,7 +692,7 @@ bind("ws.empty", mod .. " + Home", hl.dsp.focus({ workspace = "empty" }), "CAT_W
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
-bind("ui.keyboard", mod .. " + SPACE", qs("keyboard next"), "CAT_UI|KBD_SWITCH", lck)
+bind("ui.keyboard", mod .. " + CTRL + K", qs("keyboard next"), "CAT_UI|KBD_SWITCH", lck)
 -- The lid of a laptop (Lid.qml), whatever its maker calls it: the kernel tells which device has one
 local function lids(path)
     local names, name, f = {}, nil, io.open(path or "/proc/bus/input/devices")

@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Skróty klawiszowe",
   "KBD_START_AGAIN": "Zacznij od nowa",
   "KBD_SWITCH": "Następny układ klawiatury",
-  "KBD_SWITCH_HINT": "Super + Spacja przechodzi do następnej. Skróty zachowują swoje miejsce.",
+  "KBD_SWITCH_HINT": "%1 przechodzi do następnej. Skróty zachowują swoje miejsce.",
   "KBD_USE": "Użyj",
   "KEEP": "Zachowaj",
   "KEEP_DISPLAY_ASK": "Zachować tę konfigurację wyświetlacza?",

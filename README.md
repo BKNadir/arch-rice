@@ -283,7 +283,7 @@ For example: turning on a touchpad's illuminated number pad.
 | `Super + Q` | Close the window |
 | `Super + Shift + S` | Capture an area |
 | `Super + L` | Lock |
-| `Super + Space` | Next keyboard layout |
+| `Super + Ctrl + K` | Next keyboard layout |
 | `Super + Ctrl + Q` | Power menu |
 | `Ctrl + Shift + Esc` | Task manager |
 

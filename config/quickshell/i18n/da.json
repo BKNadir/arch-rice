@@ -585,7 +585,7 @@
   "KBD_SHORTCUTS": "Tastaturgenveje",
   "KBD_START_AGAIN": "Start forfra",
   "KBD_SWITCH": "Næste tastaturlayout",
-  "KBD_SWITCH_HINT": "Super + Mellemrum går til det næste. Genvejene beholder deres plads.",
+  "KBD_SWITCH_HINT": "%1 går til det næste. Genvejene beholder deres plads.",
   "KBD_USE": "Brug",
   "KEEP": "Behold",
   "KEEP_DISPLAY_ASK": "Behold denne skærmkonfiguration?",
