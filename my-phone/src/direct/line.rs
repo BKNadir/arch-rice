@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -75,11 +76,56 @@ pub struct Line {
     wake: UnixStream,
 }
 
+/// The network card whose own network holds this address, from the kernel's main list of routes.
+fn neighbour(routes: &str, phone: Ipv4Addr) -> Option<&str> {
+    const UP: u32 = 1;
+    // The kernel writes addresses as they lie in memory.
+    let phone = u32::from_ne_bytes(phone.octets());
+    let near = routes.lines().skip(1).filter_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let hex = |index: usize| u32::from_str_radix(fields.get(index)?, 16).ok();
+        let (network, gateway, flags, mask) = (hex(1)?, hex(2)?, hex(3)?, hex(7)?);
+        let metric: u32 = fields.get(6)?.parse().ok()?;
+        let holds = gateway == 0 && mask != 0 && flags & UP != 0 && phone & mask == network;
+        holds.then_some((std::cmp::Reverse(mask.count_ones()), metric, *fields.first()?))
+    });
+    near.min().map(|(_, _, card)| card)
+}
+
+/// Keeps a socket on one network card, whatever the other routes say.
+#[allow(unsafe_code)]
+fn keep_on(socket: &UdpSocket, card: &str) -> Outcome {
+    let length = libc::socklen_t::try_from(card.len())?;
+    // SAFETY: the kernel reads `length` bytes of the name, which outlives the call.
+    let done = unsafe {
+        libc::setsockopt(socket.as_raw_fd(), libc::SOL_SOCKET, libc::SO_BINDTODEVICE, card.as_ptr().cast(), length)
+    };
+    if done == 0 { Ok(()) } else { Err(std::io::Error::last_os_error().into()) }
+}
+
 impl Line {
     /// Connects to the phone; returns once both sides are ready.
+    ///
+    /// A VPN may take over the route to the home network. Its packets are smaller: the phone's pictures
+    /// would be lost in it, so a phone on the same network is reached directly first.
     pub fn connect(phone: SocketAddr, key: &[u8; 16], salt: &[u8; 14]) -> Outcome<(Self, Receiver<Event>)> {
+        let routes = std::fs::read_to_string("/proc/net/route").unwrap_or_default();
+        let card = if let SocketAddr::V4(phone) = phone { neighbour(&routes, *phone.ip()) } else { None };
+        if let Some(card) = card {
+            match Self::connect_on(Some(card), phone, key, salt) {
+                Ok(line) => return Ok(line),
+                Err(e) => super::trace(|| format!("no direct line on {card}: {e}")),
+            }
+        }
+        Self::connect_on(None, phone, key, salt)
+    }
+
+    fn connect_on(card: Option<&str>, phone: SocketAddr, key: &[u8; 16], salt: &[u8; 14]) -> Outcome<(Self, Receiver<Event>)> {
         let any: SocketAddr = if phone.is_ipv4() { (Ipv4Addr::UNSPECIFIED, 0).into() } else { (Ipv6Addr::UNSPECIFIED, 0).into() };
         let socket = UdpSocket::bind(any)?;
+        if let Some(card) = card {
+            keep_on(&socket, card)?;
+        }
         socket.connect(phone)?;
         socket.set_nonblocking(true)?;
         // A whole picture comes in one burst, far more than sockets hold by default.
@@ -642,6 +688,24 @@ impl Carrier {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phone_on_the_same_network_has_its_card() {
+        let routes = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
+            wlan0\t00000000\t010200C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n\
+            wlan0\t000200C0\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n\
+            eth0\t000200C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n";
+        assert_eq!(neighbour(routes, Ipv4Addr::new(192, 0, 2, 50)), Some("eth0"));
+        assert_eq!(neighbour(routes, Ipv4Addr::new(198, 51, 100, 7)), None);
+        assert_eq!(neighbour("", Ipv4Addr::new(192, 0, 2, 50)), None);
+    }
+
+    #[test]
+    fn a_socket_can_be_kept_on_a_card() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        keep_on(&socket, "lo").unwrap();
+        assert!(keep_on(&socket, "no-such-card").is_err());
+    }
 
     #[test]
     fn sure_packets_come_in_order_and_once() {
