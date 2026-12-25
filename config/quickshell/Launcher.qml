@@ -87,7 +87,7 @@ PanelWindow {
     function restoreBackground(entry: var): bool {
         const cls = entry.startupClass ?? "";
         if (cls === "") return false;
-        const t = Hyprland.toplevels.values.find(w => w.lastIpcObject?.class === cls
+        const t = Hyprland.toplevels.values.find(w => MinimizedState.classOf(w) === cls
                                                     && (w.workspace?.name ?? "").startsWith("special:musique"));
         if (!t) return false;
         const sel = "class:^" + cls + "$";

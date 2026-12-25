@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
-// Windows minimized to the hidden "special:minimized" workspace (Super + Shift + M).
+// Windows minimized to the hidden "special:minimized" workspace (Super + X).
 // Shown in the left bar island; clicking one restores it to the current workspace.
 Singleton {
     id: root
@@ -36,8 +36,13 @@ Singleton {
         function restore(): void { if (root.windows.length > 0) root.restore(root.windows[0]); }
     }
 
+    // lastIpcObject stays empty for the windows opened after the interface; the window itself always tells its application.
+    function classOf(t): string {
+        return String(t?.wayland?.appId || t?.lastIpcObject?.class || "");
+    }
+
     function iconFor(t): string {
-        const cls = String(t?.lastIpcObject?.class ?? "");
+        const cls = classOf(t);
         if (cls === "") return "";
         const entry = DesktopEntries.heuristicLookup(cls);
         const icon = entry?.icon || cls;

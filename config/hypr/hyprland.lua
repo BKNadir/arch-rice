@@ -422,7 +422,7 @@ end
 
 -- Enregistre une action assignable dans Réglages → Raccourcis et pose son bind.
 -- Utilisable aussi par les scripts custom (~/.config/hypr/custom/*.lua) :
---   qs_bind({ id = "custom.exemple", key = "SUPER + X", dispatcher = fn,
+--   qs_bind({ id = "custom.exemple", key = "SUPER + Y", dispatcher = fn,
 --             desc = "CAT_WIN|My action",
 --             opts = { non_consuming = true } })
 function qs_bind(a)
@@ -540,7 +540,7 @@ function qs_minimize()
     if not w then return end
     hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
 end
-bind("win.minimize", mod .. " + SHIFT + M", qs_minimize, "CAT_WIN|WIN_MINIMIZE")
+bind("win.minimize", mod .. " + X", qs_minimize, "CAT_WIN|WIN_MINIMIZE")
 bind("win.music",    mod .. " + M", hl.dsp.workspace.toggle_special("musique"),
      "CAT_WIN|BIND_WIN_BACKGROUND_PLAYERS")
 bind("win.kill",       mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      "CAT_WIN|BIND_WIN_KILL")

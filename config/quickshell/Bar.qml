@@ -177,7 +177,7 @@ PanelWindow {
                 }
             }
 
-            // Minimized windows in the bar (Super + Shift + M): click to restore
+            // Minimized windows in the bar (Super + X): click to restore
             Rectangle {
                 visible: MinimizedState.windows.length > 0
                 anchors.verticalCenter: parent.verticalCenter
@@ -198,7 +198,7 @@ PanelWindow {
                     delegate: MouseArea {
                         id: minWin
                         required property var modelData
-                        readonly property string cls: modelData.lastIpcObject?.class ?? ""
+                        readonly property string cls: MinimizedState.classOf(modelData)
                         readonly property string title: modelData.title ?? ""
 
                         width: 26
