@@ -36,6 +36,7 @@ FloatingWindow {
         { group: "SYSTEM", id: "region", icon: "󰗊", label: "REGION_LANG", file: "CcRegion", kw: "KW_REGION" },
         { group: "SYSTEM", id: "date", icon: "󰥔", label: "DATE_TIME", file: "CcDateTime", kw: "KW_DATE" },
         { group: "SYSTEM", id: "comptes", icon: "󰀄", label: "USERS", file: "CcUsers", kw: "KW_USERS" },
+        { group: "SYSTEM", id: "identite", icon: "󰈷", label: "FACE_FINGERPRINT", file: "CcIdentity", kw: "KW_FACE_FINGER", needsIdentity: true },
         { group: "SYSTEM", id: "securite", icon: "󰒃", label: "SECURITY_PRIVACY", file: "CcPrivacy", kw: "KW_SECURITY" },
         { group: "SYSTEM", id: "stockage", icon: "󰋊", label: "STORAGE", file: "CcStorage", kw: "KW_STORAGE" },
         { group: "SYSTEM", id: "majs", icon: "󰚰", label: "UPDATES", file: "CcUpdates", kw: "KW_UPDATES" },
@@ -44,7 +45,7 @@ FloatingWindow {
         { group: "SYSTEM", id: "custom", icon: "󰢱", label: "CUSTOM_LUA", file: "CcCustom", kw: "KW_CUSTOM" },
         { group: "SYSTEM", id: "systeme", icon: "󰋼", label: "SYSTEM_ABOUT", file: "CcAbout", kw: "KW_SYSTEM" }
     ]
-    readonly property var pages: allPages.filter(p => !p.needsTablet || Tablet.supported)
+    readonly property var pages: allPages.filter(p => (!p.needsTablet || Tablet.supported) && (!p.needsIdentity || Biometrics.supported))
     readonly property var page: pages.find(p => p.id === ShellState.controlPage) ?? pages[0]
 
     property string query: ""

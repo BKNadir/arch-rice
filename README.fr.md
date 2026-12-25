@@ -72,6 +72,7 @@ Le script a été testé en machine virtuelle sur un Arch vierge et sur des inst
 - Interface traduite en **27 langues**.
 - **Météo** dans l'îlot central, avec une icône animée qui suit le temps qu'il fait dehors, et les cinq prochains jours dans son menu. Ville, unité, couleur ou monochrome, animée ou non : au choix.
 - Le **bouton d'alimentation** ouvre un menu au lieu d'éteindre le PC d'un coup.
+- **Déverrouillage avec le visage** sur les PC qui ont une caméra infrarouge, ou **avec le doigt**, qui peut aussi remplacer le mot de passe de `sudo`. Facultatif ; le mot de passe marche toujours.
 - Écran de connexion aux mêmes couleurs, au choix à l'installation, qui ouvre aussi les autres bureaux installés.
 
 L'îlot central : calendrier, lecteur et météo.
@@ -120,7 +121,7 @@ Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes,
 ![Réglages](docs/screenshots/settings-appearance.webp)
 
 <details>
-<summary><b>Les 27 pages de réglages</b></summary>
+<summary><b>Les 28 pages de réglages</b></summary>
 
 | ![Réseau et internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
 |:---:|:---:|
@@ -149,8 +150,8 @@ Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes,
 | *Mises à jour* | *Accessibilité* |
 | ![Raccourcis](docs/screenshots/settings-shortcuts.webp) | ![Custom](docs/screenshots/settings-custom.webp) |
 | *Raccourcis* | *Custom* |
-| ![Système](docs/screenshots/settings-system.webp) |  |
-| *Système* |  |
+| ![Système](docs/screenshots/settings-system.webp) | ![Visage et empreinte](docs/screenshots/settings-identity.webp) |
+| *Système* | *Visage et empreinte* |
 
 </details>
 

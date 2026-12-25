@@ -144,6 +144,8 @@ Singleton {
             property int idleScreenOff: 11
             property int idleSuspend: 30
             property bool lockOnSuspend: true
+            property bool faceUnlock: true         // once a face is known
+            property bool fingerUnlock: true       // once a finger is known
 
             // Clavier
             property string kbLayout: root.systemKeyboard("LAYOUT") || "us"     // until chosen: the system's

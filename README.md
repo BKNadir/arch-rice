@@ -72,6 +72,7 @@ The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xf
 - Interface translated into **27 languages**.
 - **Weather** in the central island, with an animated icon that follows the sky outside, and the next five days in its menu. City, unit, color or monochrome, animated or not: your choice.
 - The **power button** opens a menu instead of switching the PC off at once.
+- **Unlocking with the face** on PCs with an infrared camera, or **with a finger**, which can also replace the password of `sudo`. Optional; the password always keeps working.
 - Matching login screen, optional at installation, which also opens the other installed desktops.
 
 The central island: calendar, player and weather.
@@ -120,7 +121,7 @@ Everything is set in a single window: network and VPN, Bluetooth, printers, scre
 ![Settings](docs/screenshots/settings-appearance.webp)
 
 <details>
-<summary><b>All 27 settings pages</b></summary>
+<summary><b>All 28 settings pages</b></summary>
 
 | ![Network and Internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
 |:---:|:---:|
@@ -149,8 +150,8 @@ Everything is set in a single window: network and VPN, Bluetooth, printers, scre
 | *Updates* | *Accessibility* |
 | ![Shortcuts](docs/screenshots/settings-shortcuts.webp) | ![Custom](docs/screenshots/settings-custom.webp) |
 | *Shortcuts* | *Custom* |
-| ![System](docs/screenshots/settings-system.webp) |  |
-| *System* |  |
+| ![System](docs/screenshots/settings-system.webp) | ![Face and fingerprint](docs/screenshots/settings-identity.webp) |
+| *System* | *Face and fingerprint* |
 
 </details>
 

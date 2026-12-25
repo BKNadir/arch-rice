@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
 
@@ -17,6 +18,77 @@ Scope {
         status = "";
         pam.start();
     }
+
+    // ---- The face and the finger, next to the password (Settings → Face & fingerprint)
+    readonly property bool locked: ShellState.locked
+    property double lockedAt: 0
+    property double lookedAt: 0
+    property int strangers: 0            // someone else's face was seen: after a few times, only the password is left
+    readonly property bool looking: eyes.running
+    property string faceStatus: ""
+
+    onLockedChanged: {
+        eyes.running = false;
+        if (finger.active) finger.abort();
+        strangers = 0;
+        faceStatus = "";
+        fingerErrors = 0;
+        lockedAt = lookedAt = Date.now();
+        if (locked && Biometrics.fingerReady) finger.start();
+        if (!locked) password = "";
+    }
+
+    // Someone is there: a key, the pointer, a finger on the screen, or the PC waking up. Not right after locking, the
+    // owner is still in front of the camera.
+    function someone(): void {
+        const now = Date.now();
+        if (!locked || !Biometrics.faceReady || eyes.running || strangers >= 5) return;
+        if (now - lockedAt < 3000 || now - lookedAt < 1500) return;
+        faceStatus = "";
+        eyes.running = true;
+    }
+    Process {
+        id: eyes
+        command: [Biometrics.bin + "qs-face", "verify", "5"]
+        onExited: code => {
+            root.lookedAt = Date.now();
+            if (!root.locked) return;
+            if (code === 0) { ShellState.locked = false; return; }
+            if (code !== 1) return;
+            root.strangers++;
+            root.faceStatus = I18n.t(root.strangers >= 5 ? "ERR_FACE_BLOCKED" : "ERR_FACE_UNKNOWN");
+        }
+    }
+    // The clock jumps when the PC was asleep
+    Timer {
+        property double last: 0
+        interval: 1000
+        repeat: true
+        running: root.locked && Biometrics.faceReady
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            const now = Date.now();
+            if (now - last > 5000) awake.restart();
+            last = now;
+        }
+    }
+    Timer { id: awake; interval: 800; onTriggered: root.someone() }
+
+    property int fingerErrors: 0
+    PamContext {
+        id: finger
+        configDirectory: Quickshell.shellPath("pam")
+        config: "fingerprint.conf"
+        onCompleted: result => {
+            if (!root.locked) return;
+            if (result === PamResult.Success) { ShellState.locked = false; return; }
+            // Three wrong fingers count for one here; nobody touching the reader does not count
+            if (result === PamResult.MaxTries || result === PamResult.Failed) root.fingerErrors++;
+            if (root.fingerErrors < 2) fingerAgain.restart();
+        }
+        onError: if (root.locked) root.fingerErrors++
+    }
+    Timer { id: fingerAgain; interval: 1000; onTriggered: if (root.locked && !finger.active) finger.start() }
 
     PamContext {
         id: pam
@@ -66,6 +138,13 @@ Scope {
                 blur: 1.0
                 blurMax: 64
                 brightness: -0.25
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onPositionChanged: root.someone()
+                onPressed: root.someone()
             }
 
             SystemClock {
@@ -122,6 +201,7 @@ Scope {
                         text: root.password
                         onTextChanged: root.password = text
                         onAccepted: root.tryUnlock()
+                        Keys.onPressed: event => { root.someone(); event.accepted = false; }
                         Component.onCompleted: forceActiveFocus()
 
                         Text {
@@ -140,6 +220,44 @@ Scope {
                     color: Theme.bad
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize
+                }
+
+                // What can open the screen besides the password; it keeps its place while the face is looked for
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: Biometrics.faceReady || Biometrics.fingerReady
+                    spacing: 10
+                    Text {
+                        visible: Biometrics.faceReady
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰄀"
+                        color: root.looking ? Theme.accent : Theme.fgDim
+                        font.family: Theme.iconFont
+                        font.pixelSize: 20
+                        SequentialAnimation on opacity {
+                            running: root.looking
+                            loops: Animation.Infinite
+                            alwaysRunToEnd: true
+                            NumberAnimation { to: 0.35; duration: 500 }
+                            NumberAnimation { to: 1; duration: 500 }
+                        }
+                    }
+                    Text {
+                        visible: Biometrics.fingerReady && root.fingerErrors < 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰈷"
+                        color: Theme.fgDim
+                        font.family: Theme.iconFont
+                        font.pixelSize: 20
+                    }
+                    Text {
+                        visible: text !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.looking ? I18n.t("FACE_LOOKING") : root.faceStatus
+                        color: root.looking ? Theme.fgDim : Theme.warn
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize
+                    }
                 }
 
                 // Mode tablette : clavier tactile qui écrit directement dans le champ

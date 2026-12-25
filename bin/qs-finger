@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Fingerprints, through fprintd.
+
+  qs-finger status            what this PC has, as JSON
+  qs-finger enroll <finger>   learns a finger (right-index-finger…); one JSON line per event
+  qs-finger remove <finger>|all
+  qs-finger sudo on|off       the finger instead of the password in the terminal
+
+The password always keeps working: after two wrong fingers or ten seconds, sudo asks for it. If fprintd is removed one
+day, the line left for sudo is skipped.
+"""
+import fnmatch, getpass, glob, importlib.util, json, os, subprocess, sys
+
+BUS, MANAGER, DEVICE = "net.reactivated.Fprint", "net.reactivated.Fprint.Manager", "net.reactivated.Fprint.Device"
+SUDO = "/etc/pam.d/sudo"
+MARK = "# simple-arch: fingerprint"
+LINE = "-auth\t\tsufficient\tpam_fprintd.so max-tries=2 timeout=10\t" + MARK
+MODULE = "/usr/lib/security/pam_fprintd.so"
+
+
+def reader_plugged():
+    """Whether a reader that fprintd supports is there, known even before fprintd is installed."""
+    rules = []
+    for path in glob.glob("/usr/lib/udev/hwdb.d/*fingerprint*.hwdb"):
+        with open(path) as file:
+            rules += [line.strip() for line in file if line.startswith("usb:")]
+    for path in glob.glob("/sys/bus/usb/devices/*/modalias"):
+        try:
+            with open(path) as file:
+                name = file.read().strip()
+        except OSError:
+            continue
+        # An interface tells the same as its device
+        if any(fnmatch.fnmatchcase(name, rule) for rule in rules):
+            return True
+    return False
+
+
+def sudo_on():
+    try:
+        with open(SUDO) as file:
+            return any(MARK in line for line in file)
+    except OSError:
+        return False
+
+
+class Reader:
+    def __init__(self):
+        from gi.repository import Gio, GLib
+        self.Gio, self.GLib = Gio, GLib
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        self.path = self.call("/net/reactivated/Fprint/Manager", MANAGER, "GetDefaultDevice").unpack()[0]
+
+    def call(self, path, interface, method, args=None, wait=10000):
+        # The password window may stay open for a while
+        flags = self.Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION
+        return self.bus.call_sync(BUS, path, interface, method, args, None, flags, wait, None)
+
+    def ask(self, method, *strings, wait=120000):
+        args = self.GLib.Variant("(" + "s" * len(strings) + ")", strings) if strings else None
+        return self.call(self.path, DEVICE, method, args, wait)
+
+    def stages(self):
+        args = self.GLib.Variant("(ss)", (DEVICE, "num-enroll-stages"))
+        return self.call(self.path, "org.freedesktop.DBus.Properties", "Get", args).unpack()[0]
+
+    def fingers(self):
+        try:
+            return self.ask("ListEnrolledFingers", getpass.getuser()).unpack()[0]
+        except self.GLib.Error as error:
+            if "NoEnrolledPrints" in error.message:
+                return []
+            raise
+
+
+def tell(**event):
+    print(json.dumps(event), flush=True)
+
+
+def status():
+    installed = os.path.exists(MODULE) and importlib.util.find_spec("gi") is not None
+    fingers, works = [], False
+    if installed:
+        try:
+            fingers, works = Reader().fingers(), True
+        except Exception:        # no reader, or one that does not answer
+            pass
+    print(json.dumps({"reader": works or reader_plugged(), "installed": installed, "works": works,
+                      "fingers": fingers, "sudo": sudo_on()}))
+    return 0
+
+
+def enroll(finger):
+    reader = Reader()
+    loop, ended = reader.GLib.MainLoop(), []
+    reader.ask("Claim", "")
+    try:
+        steps = max(1, reader.stages())
+        passed = 0
+
+        def said(_bus, _sender, _path, _interface, _signal, values):
+            nonlocal passed
+            result, done = values.unpack()
+            passed += result == "enroll-stage-passed"
+            if done:
+                ended.append(result)
+                loop.quit()
+            else:
+                hint = "" if result == "enroll-stage-passed" else result.removeprefix("enroll-")
+                tell(progress=min(0.95, passed / steps), hint=hint)
+
+        reader.bus.signal_subscribe(BUS, DEVICE, "EnrollStatus", reader.path, None, 0, said)
+        reader.ask("EnrollStart", finger)
+        tell(progress=0, hint="")
+        reader.GLib.timeout_add_seconds(120, lambda: (ended.append("timeout"), loop.quit())[1])
+        loop.run()
+        reader.ask("EnrollStop")
+    finally:
+        reader.ask("Release")
+    if ended[0] == "enroll-completed":
+        tell(progress=1, done=True)
+        return 0
+    tell(error=ended[0].removeprefix("enroll-"))
+    return 1
+
+
+def remove(finger):
+    reader = Reader()
+    reader.ask("Claim", "")
+    try:
+        if finger == "all":
+            reader.ask("DeleteEnrolledFingers2")
+        else:
+            reader.ask("DeleteEnrolledFinger", finger)
+    finally:
+        reader.ask("Release")
+    return 0
+
+
+# Runs as the administrator. The new file is complete before it takes the place of the other one.
+CHANGE = r'''
+set -eu
+file=$1 line=$2 mark=$3 want=$4
+new=$(mktemp "$file.XXXXXX"); trap 'rm -f "$new"' EXIT
+awk -v line="$line" -v mark="$mark" -v want="$want" '
+    index($0, mark) { next }
+    want == "on" && !put && /^-?auth[[:space:]]/ { print line; put = 1 }
+    { print }' "$file" > "$new"
+grep -q "system-auth" "$new"
+chmod --reference="$file" "$new"; chown --reference="$file" "$new"
+mv -f "$new" "$file"
+'''
+
+
+def sudo(want):
+    if want == "on" and not os.path.exists(MODULE):
+        print("fprintd is not installed", file=sys.stderr)
+        return 1
+    if sudo_on() == (want == "on"):
+        return 0
+    free = subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0
+    admin = ["sudo", "-n"] if free else ["pkexec"]
+    return subprocess.run([*admin, "sh", "-c", CHANGE, "sh", SUDO, LINE, MARK, want]).returncode
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] or ["status"]
+    if args[0] == "status":
+        sys.exit(status())
+    if len(args) == 2 and args[0] == "sudo" and args[1] in ("on", "off"):
+        sys.exit(sudo(args[1]))
+    if len(args) == 2 and args[0] in ("enroll", "remove"):
+        try:
+            sys.exit((enroll if args[0] == "enroll" else remove)(args[1]))
+        except KeyboardInterrupt:
+            sys.exit(1)
+        except Exception as error:
+            message = getattr(error, "message", str(error))
+            tell(error="refused" if "PermissionDenied" in message or "Not Authorized" in message else
+                 "busy" if "AlreadyInUse" in message else "duplicate" if "duplicate" in message else "failed")
+            print(message, file=sys.stderr)
+            sys.exit(1)
+    sys.exit(__doc__)

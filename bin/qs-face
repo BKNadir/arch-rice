@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Unlocks the screen with the face, seen by the infrared camera of the PC.
+
+  qs-face status            what this PC has, as JSON
+  qs-face models            downloads what recognises faces
+  qs-face enroll [name]     learns a face; one JSON line per event, with the picture to show
+  qs-face verify [seconds]  0: it is the owner, 1: someone else, 2: nobody, 3: not possible
+  qs-face remove <id>|all
+
+Only an infrared camera is used: a color one would accept a picture on the screen of a phone, which is black in
+infrared. No picture is ever written: only numbers that describe the face, readable by their owner alone.
+"""
+import ctypes, fcntl, glob, hashlib, importlib.util, json, os, struct, sys, time, urllib.request
+
+DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "simple-arch")
+FACES = os.path.join(DATA, "faces.json")
+MODELS = os.path.join(DATA, "face-models")
+ZOO = "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/"
+FINDER = ("face_detection_yunet_2023mar.onnx", "face_detection_yunet/",
+          "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4", 232589)
+READER = ("face_recognition_sface_2021dec.onnx", "face_recognition_sface/",
+          "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79", 38696353)
+
+SAME = 0.55          # how alike two faces have to be, from -1 to 1
+SAME_AT_ENROLL = 0.45    # the head is turned then
+ENOUGH = 3           # pictures that have to agree
+OTHERS = 12          # pictures of a stranger before giving up
+NEAR = 90            # width of the face, in pixels
+GREY = {b"GREY", b"Y8  ", b"Y8I ", b"Y10 ", b"Y12 ", b"Y16 "}
+STEPS = ("front", "left", "right", "up", "down")
+
+
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")      # read when the library is loaded
+
+
+# --- the camera -------------------------------------------------------------------------------------------------
+
+def formats(path):
+    """The picture formats of a camera, none when it gives no picture."""
+    found = []
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        return found
+    try:
+        for index in range(32):
+            asked = bytearray(struct.pack("III32sI", index, 1, 0, b"", 0) + bytes(16))
+            fcntl.ioctl(fd, 0xC0405602, asked)      # VIDIOC_ENUM_FMT
+            found.append(bytes(asked[44:48]))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+    return found
+
+
+def camera():
+    """The infrared camera: the one that only knows shades of grey."""
+    paths = glob.glob("/sys/class/video4linux/video*")
+    for path in sorted(paths, key=lambda p: int(p.rsplit("video", 1)[1])):
+        device = "/dev/" + os.path.basename(path)
+        known = formats(device)
+        if known and set(known) <= GREY:
+            return device
+    return None
+
+
+def pictures(device):
+    """Grey pictures of the camera, as they come."""
+    import cv2
+    stream = cv2.VideoCapture(device, cv2.CAP_V4L2)
+    try:
+        if not stream.isOpened():
+            raise OSError("the camera is busy")
+        stream.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+        stream.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        missed = 0
+        while missed < 30:
+            good, picture = stream.read()
+            if not good or picture is None:
+                missed += 1
+                continue
+            missed = 0
+            yield grey(picture, int(stream.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+    finally:
+        stream.release()
+
+
+def grey(picture, height):
+    import cv2, numpy
+    if picture.ndim == 3 and picture.shape[2] == 3:
+        return cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY)
+    picture = numpy.ascontiguousarray(picture)
+    if picture.dtype != numpy.uint8:             # 10 to 16 bits
+        picture = cv2.normalize(picture, None, 0, 255, cv2.NORM_MINMAX).astype(numpy.uint8)
+    return picture.reshape(height, -1) if picture.ndim != 2 or picture.shape[0] != height else picture
+
+
+# --- the face ---------------------------------------------------------------------------------------------------
+
+class Eyes:
+    """Finds faces and describes them."""
+
+    def __init__(self):
+        import cv2
+        cv2.setNumThreads(2)
+        self.cv2 = cv2
+        self.finder = cv2.FaceDetectorYN.create(os.path.join(MODELS, FINDER[0]), "", (640, 360), 0.8)
+        self.reader = cv2.FaceRecognizerSF.create(os.path.join(MODELS, READER[0]), "")
+
+    def faces(self, picture):
+        """The faces, the nearest first, and the picture they were found in."""
+        colored = self.cv2.cvtColor(picture, self.cv2.COLOR_GRAY2BGR)
+        self.finder.setInputSize((colored.shape[1], colored.shape[0]))
+        found = self.finder.detect(colored)[1]
+        return colored, sorted([] if found is None else list(found), key=lambda face: -face[2])
+
+    def describe(self, colored, face):
+        numbers = self.reader.feature(self.reader.alignCrop(colored, face)).flatten()
+        return numbers / ((numbers ** 2).sum() ** 0.5 or 1)
+
+
+def bright(picture, face):
+    """Whether the face is neither in the dark nor blinded by the lamp."""
+    x, y, w, h = (max(0, int(v)) for v in face[:4])
+    part = picture[y:y + h, x:x + w]
+    return part.size > 0 and 35 < part.mean() < 235
+
+
+def turned(face):
+    """Where the head looks: sideways (over 0 to its own left), and from the eyes (0) to the mouth (1)."""
+    eyes, nose, mouth = (face[4:6] + face[6:8]) / 2, face[8:10], (face[10:12] + face[12:14]) / 2
+    apart = max(1.0, float(((face[4:6] - face[6:8]) ** 2).sum() ** 0.5))
+    return float(nose[0] - eyes[0]) / apart, float(nose[1] - eyes[1]) / max(1.0, float(mouth[1] - eyes[1]))
+
+
+def reached(step, side, height, usual):
+    """Whether the head is where this step wants it; `usual` is where the nose is when it looks straight."""
+    if step == "front":
+        return abs(side) < 0.12
+    if step in ("left", "right"):
+        return 0.16 < (side if step == "left" else -side) < 0.6
+    return abs(side) < 0.25 and (usual - height > 0.05 if step == "up" else height - usual > 0.05)
+
+
+# --- what is known ----------------------------------------------------------------------------------------------
+
+def known():
+    try:
+        with open(FACES) as file:
+            return [face for face in json.load(file) if face["data"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def keep(faces):
+    os.makedirs(DATA, mode=0o700, exist_ok=True)
+    fd = os.open(FACES + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as file:
+        json.dump(faces, file)
+    os.replace(FACES + ".new", FACES)
+
+
+def models_ready():
+    return all(os.path.isfile(p) and os.path.getsize(p) == size
+               for p, size in ((os.path.join(MODELS, m[0]), m[3]) for m in (FINDER, READER)))
+
+
+def can_see():
+    return importlib.util.find_spec("cv2") is not None
+
+
+def ready():
+    return can_see() and models_ready()
+
+
+# --- commands ---------------------------------------------------------------------------------------------------
+
+def status():
+    print(json.dumps({"camera": camera(), "library": can_see(), "models": models_ready(),
+                      "faces": [{"id": f["id"], "name": f["name"], "time": f["time"]} for f in known()]}))
+    return 0
+
+
+def models():
+    os.makedirs(MODELS, exist_ok=True)
+    for name, folder, digest, size in (FINDER, READER):
+        path = os.path.join(MODELS, name)
+        if os.path.isfile(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == digest:
+            continue
+        print(f"{name} ({size // 1024} KiB)", flush=True)
+        with urllib.request.urlopen(ZOO + folder + name, timeout=30) as answer:
+            data = answer.read(size + 1)
+        if hashlib.sha256(data).hexdigest() != digest:
+            print("this file is not the expected one", file=sys.stderr)
+            return 1
+        with open(path + ".new", "wb") as file:
+            file.write(data)
+        os.replace(path + ".new", path)
+    return 0
+
+
+def tell(**event):
+    print(json.dumps(event), flush=True)
+
+
+def show(cv2, picture, face):
+    """The picture for the window, as in a mirror, and the face in it, from 0 to 1."""
+    import base64
+    high, wide = picture.shape
+    small = cv2.flip(cv2.resize(picture, (480, 480 * high // wide)), 1)
+    good, data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])
+    event = {"image": "data:image/jpeg;base64," + base64.b64encode(data).decode()} if good else {}
+    if face is not None:
+        x, y, w, h = (float(v) for v in face[:4])
+        event["face"] = [round(1 - (x + w) / wide, 3), round(y / high, 3), round(w / wide, 3), round(h / high, 3)]
+    return event
+
+
+def learn(stream, eyes, say=tell, clock=time.monotonic, each=3, patience=12, limit=90):
+    """Pictures of the head in every position. Returns their descriptions, or None."""
+    taken, heights, step, count = [], [], 0, 0
+    start = since = last = clock()
+    shown = 0
+    for picture in stream:
+        now = clock()
+        if now - start > limit:
+            say(error="timeout")
+            return None
+        colored, faces = eyes.faces(picture)
+        face = faces[0] if faces else None
+        name, hint = STEPS[step], ""
+        if face is None:
+            hint = "nobody"
+        elif len(faces) > 1 and faces[1][2] > face[2] * 0.5:
+            hint = "several"
+        elif face[2] < NEAR * picture.shape[1] / 640:
+            hint = "far"
+        elif not bright(picture, face):
+            hint = "light"
+        else:
+            side, height = turned(face)
+            usual = sorted(heights)[len(heights) // 2] if heights else 0
+            if reached(name, side, height, usual) and now - last > 0.15:
+                numbers = eyes.describe(colored, face)
+                # The first ones say who it is; nobody else can slip in after them.
+                if taken and max(float(numbers @ other) for other in taken) < SAME_AT_ENROLL:
+                    hint = "other"
+                else:
+                    taken.append(numbers)
+                    if name == "front":
+                        heights.append(height)
+                    count, last = count + 1, now
+        if hint in ("nobody", "several", "far", "light", "other"):
+            since = max(since, now - patience + 4)       # time to come back
+        # A position that cannot be held is left out; looking straight cannot.
+        if count >= (each + 2 if name == "front" else each) or (name != "front" and now - since > patience):
+            step, count, since = step + 1, 0, now
+        if now - shown > 0.066 or step == len(STEPS):
+            shown = now
+            say(step=min(step, len(STEPS) - 1), steps=len(STEPS), name=STEPS[min(step, len(STEPS) - 1)], hint=hint,
+                progress=round(min(1.0, (step + count / (each + 2)) / len(STEPS)), 3), **show(eyes.cv2, picture, face))
+        if step == len(STEPS):
+            break
+    else:
+        say(error="camera")
+        return None
+    if len(taken) < 3 * each:
+        say(error="unclear")
+        return None
+    return taken
+
+
+def enroll(name):
+    device = camera()
+    if not device or not ready():
+        tell(error="camera" if not device else "missing")
+        return 3
+    try:
+        taken = learn(pictures(device), Eyes())
+    except OSError:
+        tell(error="busy")
+        return 3
+    if not taken:
+        return 1
+    faces = known()
+    faces.append({"id": max((f["id"] for f in faces), default=0) + 1, "name": name[:40], "time": int(time.time()),
+                  "data": [[round(float(v), 5) for v in numbers] for numbers in taken]})
+    keep(faces)
+    tell(done=True)
+    return 0
+
+
+def recognise(stream, eyes, owner, seconds, clock=time.monotonic):
+    """0: the owner, 1: someone else, 2: nobody."""
+    import numpy
+    owner = numpy.array(owner, dtype=numpy.float32)
+    agreed = strangers = 0
+    end = clock() + seconds
+    for picture in stream:
+        if clock() > end:
+            break
+        colored, faces = eyes.faces(picture)
+        # The nearest one only: the owner passing behind someone does not open the PC to them.
+        if not faces or faces[0][2] < NEAR * 0.7 * picture.shape[1] / 640 or not bright(picture, faces[0]):
+            agreed = 0
+            continue
+        if float((owner @ eyes.describe(colored, faces[0])).max()) >= SAME:
+            agreed += 1
+            if agreed >= ENOUGH:
+                return 0
+        else:
+            agreed, strangers = 0, strangers + 1
+            if strangers >= OTHERS * 3:
+                return 1
+    return 1 if strangers >= OTHERS else 2
+
+
+def verify(seconds):
+    owner = [numbers for face in known() for numbers in face["data"]]
+    device = camera()
+    if not owner or not device or not ready():
+        return 3
+    try:
+        return recognise(pictures(device), Eyes(), owner, seconds)
+    except OSError:
+        return 3
+
+
+def remove(which):
+    keep([] if which == "all" else [face for face in known() if str(face["id"]) != which])
+    return 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] or ["status"]
+    # The interface closing the window ends it, and frees the camera.
+    libc = ctypes.CDLL(None)
+    libc.prctl(1, 15)
+    try:
+        if args[0] == "status": sys.exit(status())
+        if args[0] == "models": sys.exit(models())
+        if args[0] == "enroll": sys.exit(enroll(" ".join(args[1:])))
+        if args[0] == "verify": sys.exit(verify(float(args[1]) if len(args) > 1 else 5))
+        if args[0] == "remove" and len(args) == 2: sys.exit(remove(args[1]))
+    except (KeyboardInterrupt, BrokenPipeError):
+        sys.exit(1)
+    sys.exit(__doc__)
