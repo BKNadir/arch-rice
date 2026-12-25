@@ -69,9 +69,16 @@ Singleton {
         // A click does what the application gives as its "default" action, when it gives one
         readonly property var main: n?.actions.find(a => a.identifier === "default") ?? null
         readonly property var others: n?.actions.filter(a => a.identifier !== "default" && a.identifier !== "inline-reply") ?? []
-        readonly property string icon: {
-            const name = n?.appIcon || (DesktopEntries.byId(n?.desktopEntry ?? "") ?? DesktopEntries.heuristicLookup(n?.appName ?? ""))?.icon || "";
-            return name === "" ? "" : /^(\/|file:|image:)/.test(name) ? name : Quickshell.iconPath(name, true);
+        // Their picture: a name or a path comes as "image://icon/…", and a name is that of an icon
+        readonly property string given: (n?.image ?? "").match(/^image:\/\/icon\/([^?]+)$/)?.[1] ?? ""
+        readonly property string named: given.startsWith("/") ? "" : given
+        readonly property string photo: named !== "" ? "" : root.sourceOf(given || (n?.image ?? ""))
+        // Its icon, then others to try in turn: the first may be a file that is gone, or a name no theme has
+        readonly property var icons: {
+            const apps = DesktopEntries.applications.values;      // looked at again once they are known
+            const id = n?.desktopEntry ?? "", name = n?.appName ?? "";
+            const entry = apps.length === 0 ? null : (id && DesktopEntries.byId(id)) || (name && DesktopEntries.heuristicLookup(name)) || null;
+            return [...new Set([n?.appIcon ?? "", named, entry?.icon ?? "", id, id.toLowerCase(), name.toLowerCase()].map(x => root.sourceOf(x)))].filter(x => x !== "");
         }
 
         function show(): void {
@@ -126,6 +133,12 @@ Singleton {
         if (n?.tracked) n.dismiss();
     }
     function readAll(): void { for (const x of all) x.seen = true; }
+
+    // What can be shown for a path, an address or the name of an icon; "" when there is none
+    function sourceOf(name: string): string {
+        if (name === "" || /^(file|image|qrc|data):/.test(name)) return name;
+        return name.startsWith("/") ? "file://" + name.split("/").map(encodeURIComponent).join("/") : Quickshell.iconPath(name, true);
+    }
 
     function keysOf(notes: var): var { return [...new Set(notes.map(x => x.key))]; }
 

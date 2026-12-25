@@ -47,7 +47,12 @@ MouseArea {
         id: picture
         x: 14; y: 14
         width: 48; height: 48
-        readonly property string photo: root.n?.image ?? ""
+        readonly property string photo: root.note?.photo ?? ""
+        readonly property var icons: root.note?.icons ?? []
+        property int tried: 0
+        onIconsChanged: tried = 0
+        readonly property string icon: icons[tried] ?? ""
+        function another(status: int): void { if (status === Image.Error && tried < icons.length) Qt.callLater(() => { tried++; }); }
         readonly property bool shown: photo !== "" && face.status !== Image.Error
         ClippingRectangle {
             anchors.fill: parent
@@ -64,13 +69,14 @@ MouseArea {
             }
             IconImage {
                 anchors.centerIn: parent
-                visible: !picture.shown && (root.note?.icon ?? "") !== ""
+                visible: !picture.shown && picture.icon !== ""
                 implicitSize: 34
-                source: visible ? root.note.icon : ""
+                source: visible ? picture.icon : ""
+                onStatusChanged: picture.another(status)
             }
             Text {
                 anchors.centerIn: parent
-                visible: !picture.shown && (root.note?.icon ?? "") === ""
+                visible: !picture.shown && picture.icon === ""
                 text: root.critical ? "󰀦" : "󰂚"
                 color: root.critical ? Theme.bad : Theme.accent
                 font.family: Theme.iconFont
@@ -78,10 +84,11 @@ MouseArea {
             }
         }
         IconImage {
-            visible: picture.shown && (root.note?.icon ?? "") !== ""
+            visible: picture.shown && picture.icon !== ""
             anchors { right: parent.right; bottom: parent.bottom; margins: -5 }
             implicitSize: 20
-            source: visible ? root.note.icon : ""
+            source: visible ? picture.icon : ""
+            onStatusChanged: picture.another(status)
         }
     }
 
