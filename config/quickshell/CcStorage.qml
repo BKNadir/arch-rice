@@ -108,6 +108,8 @@ Column {
         }
     }
 
+    CcMemory { width: root.w }
+
     CcCard {
         width: root.w
         title: I18n.t("CLEANUP")

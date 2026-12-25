@@ -7,6 +7,7 @@ Item {
     property real value: 0
     property bool dimmed: false
     property real step: 0          // 0 = continu ; ex. 0.25 pour un pas de 25 %
+    property int notches: 0        // marks along the track, from 0 to this many
     signal moved(real v)
 
     implicitHeight: 24
@@ -37,6 +38,18 @@ Item {
                 GradientStop { position: 1; color: Theme.accent2 }
             }
             Behavior on opacity { NumberAnimation { duration: Theme.med } }
+        }
+    }
+
+    Repeater {
+        model: root.notches > 0 ? root.notches + 1 : 0
+        Rectangle {
+            required property int index
+            width: 2; height: 5; radius: 1
+            x: track.width * index / root.notches - 1
+            y: root.height / 2 + 7
+            color: index / root.notches <= root.shown + 0.001 ? Theme.accent : Theme.fgDim
+            opacity: 0.6
         }
     }
 

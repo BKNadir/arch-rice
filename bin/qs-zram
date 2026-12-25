@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Compressed memory used as swap (zram), for the settings.
+
+  qs-zram status          what there is, as JSON (sizes in bytes)
+  qs-zram set <GB>        this size from now on, 0 for none; says "now", or "later" when it has to wait for a restart
+
+zram-generator makes the device at every start. Its own file is left as it is: ours is read after it."""
+import glob
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+
+ME = os.path.realpath(__file__)
+GB = 1024 ** 3
+OURS = "/etc/systemd/zram-generator.conf.d/90-simple-arch.conf"
+SYSCTL = "/etc/sysctl.d/99-simple-arch-zram.conf"
+TMPFILES = "/etc/tmpfiles.d/simple-arch-zram.conf"
+ZSWAP = "/sys/module/zswap/parameters/enabled"
+GENERATOR = "/usr/lib/systemd/system-generators/zram-generator"
+DEVICE = "/sys/block/zram0"
+SETUP = "systemd-zram-setup@zram0.service"
+SWAP = "dev-zram0.swap"
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def ok(*args):
+    return subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def meminfo(name):
+    for line in read("/proc/meminfo").split("\n"):
+        if line.startswith(name + ":"):
+            return int(line.split()[1]) * 1024
+    return 0
+
+
+def active():
+    """The size of zram0 when it is used as swap, and how much of it is."""
+    for line in read("/proc/swaps").split("\n")[1:]:
+        part = line.split()
+        if part and part[0] == "/dev/zram0":
+            return int(read(DEVICE + "/disksize") or 0), int(part[3]) * 1024
+    return 0, 0
+
+
+def chosen():
+    """The size in our file, in GB; None when there is none."""
+    for line in read(OURS).split("\n"):
+        if line.startswith("zram-size"):
+            return int(line.split("=")[1]) // 1024
+    return None
+
+
+def most():
+    # More than the memory itself is of no use: what is compressed has to fit in it too
+    return max(2, min(32, math.ceil(meminfo("MemTotal") / GB)))
+
+
+def status():
+    size, used = active()
+    stat = read(DEVICE + "/mm_stat").split() if size else []
+    now = round(size / GB)
+    want = chosen()
+    return {"max": most(), "advice": max(1, min(8, most() // 2)), "active": now, "used": used,
+            "takes": int(stat[2]) if len(stat) > 2 else 0,
+            "chosen": now if want is None else want}
+
+
+# ---- Administrator part: this file started again as root
+def others():
+    """Another file of zram-generator that makes zram0."""
+    files = [f"{d}/systemd/zram-generator.conf" for d in ("/etc", "/run", "/usr/lib", "/usr/local/lib")]
+    files += [f for d in ("/etc", "/run", "/usr/lib", "/usr/local/lib") for f in glob.glob(d + "/systemd/zram-generator.conf.d/*.conf")]
+    return any("[zram0]" in read(f) for f in files if f != OURS)
+
+
+def tune(on):
+    """Swapping is cheap here, so sooner and page by page; zswap would compress the same things a first time."""
+    if on:
+        write(SYSCTL, "# Written by the settings of simple-arch (memory)\nvm.swappiness = 180\nvm.page-cluster = 0\n")
+        write(TMPFILES, "# Written by the settings of simple-arch (memory)\nw- " + ZSWAP + " - - - - N\n")
+    else:
+        for path in (SYSCTL, TMPFILES):
+            if os.path.exists(path):
+                os.remove(path)
+        ok("sysctl", "-q", "vm.swappiness=60", "vm.page-cluster=3")
+    ok("sysctl", "-q", "--system")
+    off = on or any(a in read("/proc/cmdline").split() for a in ("zswap.enabled=0", "zswap.enabled=N"))
+    try:
+        write(ZSWAP, "N" if off else "Y")
+    except OSError:
+        pass
+
+
+def fits():
+    """What is in the zram has to go back to the memory before its size changes."""
+    size, used = active()
+    if not size:
+        return True
+    stat = read(DEVICE + "/mm_stat").split()
+    return meminfo("MemAvailable") + (int(stat[2]) if len(stat) > 2 else 0) > used + GB // 2
+
+
+def root_set(gb):
+    if gb and not os.path.exists(GENERATOR):
+        subprocess.run(["pacman", "-S", "--needed", "--noconfirm", "--noprogressbar", "zram-generator"], check=True, stdout=sys.stderr)
+    if gb or others():
+        write(OURS, "# Written by the settings of simple-arch (memory)\n[zram0]\n"
+              f"zram-size = {gb * 1024}\ncompression-algorithm = zstd\nswap-priority = 100\n")
+    elif os.path.exists(OURS):
+        os.remove(OURS)
+    tune(gb > 0)
+    if round(active()[0] / GB) == gb:
+        ok("systemctl", "daemon-reload")
+        return "now"
+    if not fits():
+        return "later"
+    if active()[0]:
+        ok("systemctl", "stop", SWAP)
+        if active()[0]:
+            return "later"
+    ok("systemctl", "stop", SETUP)
+    ok("systemctl", "daemon-reload")
+    if gb:
+        # Not possible when the kernel was updated since the start: its modules are gone
+        ok("systemctl", "reset-failed", SETUP, SWAP)
+        ok("systemctl", "start", SWAP)
+    return "now" if round(active()[0] / GB) == gb else "later"
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["status"]:
+        print(json.dumps(status()))
+    elif len(args) >= 2 and args[-2] == "set" and args[-1].isdigit() and int(args[-1]) <= most():
+        if args[0] == "root" and os.geteuid() == 0:
+            print(root_set(int(args[-1])))
+        elif args[0] == "set":
+            admin = ["sudo", "-n"] if shutil.which("sudo") and ok("sudo", "-n", "true") else ["pkexec"]
+            sys.exit(subprocess.run([*admin, ME, "root", *args]).returncode)
+        else:
+            sys.exit(2)
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

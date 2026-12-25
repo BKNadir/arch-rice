@@ -85,6 +85,7 @@ Le script a été testé en machine virtuelle sur un Arch vierge et sur des inst
 - Historique du presse-papiers, captures d'écran, notifications, verrouillage.
 - Clair, sombre ou **OLED** (noir pur, écran par écran, avec une protection contre le marquage).
 - Sélecteur de fonds d'écran animé, avec un fond pour chacune des six couleurs du thème.
+- **Mémoire compressée** (zram), de 0 à la mémoire du PC : les applications ne sont plus fermées quand elle vient à manquer. Dans *Réglages → Stockage*.
 - Interface traduite en **27 langues**.
 - **Météo** dans l'îlot central, avec une icône animée qui suit le temps qu'il fait dehors, et les cinq prochains jours dans son menu. Ville, unité, couleur ou monochrome, animée ou non : au choix.
 - Le **bouton d'alimentation** ouvre un menu au lieu d'éteindre le PC d'un coup.
