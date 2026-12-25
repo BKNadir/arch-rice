@@ -4,16 +4,17 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Updates of the packages (pacman, AUR, Flatpak, Snap): how many there are, and the run that installs them.
+// Updates of the desktop itself (bin/simple-arch) and of the packages (pacman, AUR, Flatpak, Snap): how many there are, and the run that installs them.
 // bin/qs-updates does the work on its own: it goes on if the interface restarts.
 Singleton {
     id: root
 
+    property var desk: []               // the desktop itself: "simple-arch old -> new"
     property var repo: []               // "name old -> new"
     property var aur: []
     property var flat: []               // names
     property var snap: []               // names
-    readonly property int total: repo.length + aur.length + flat.length + snap.length
+    readonly property int total: desk.length + repo.length + aur.length + flat.length + snap.length
     readonly property bool checking: look.running
     property string lastCheck: ""
 
@@ -54,6 +55,7 @@ Singleton {
     }
     function know(l: var): void {
         root.restart = l.restart ?? root.restart;
+        root.desk = l.desk ?? [];
         root.repo = l.repo;
         root.aur = l.aur;
         root.flat = l.flat;
@@ -83,10 +85,11 @@ Singleton {
     function ask(): void {
         if (root.running || root.total === 0) { ShellState.openControl("majs"); return; }
         if (question.running) return;
-        const names = root.repo.concat(root.aur).map(l => l.split(" ")[0]).concat(root.flat, root.snap);
+        const lines = root.desk.concat(root.repo, root.aur);
+        const names = lines.map(l => l.split(" ")[0]).concat(root.flat, root.snap);
         question.run(["notify-send", "-a", I18n.t("UPDATES"), "-i", "system-software-update", "-t", "15000", "-A", "now=" + I18n.t("UPDATE"), "-A", "later=" + I18n.t("LATER"),
             root.total === 1 ? names[0] : I18n.t("X_UPDATES_AVAILABLE", [root.total]),
-            root.total === 1 ? (root.repo.concat(root.aur)[0] ?? "").split(" ").slice(1).join(" ").replace("->", "→")
+            root.total === 1 ? (lines[0] ?? "").split(" ").slice(1).join(" ").replace("->", "→")
                 : names.slice(0, 8).join(", ") + (names.length > 8 ? "…" : "")]);
     }
     Cmd { id: question; onDone: out => { if (out.trim() === "now") root.start(); } }
@@ -109,6 +112,8 @@ Singleton {
             case "LOCKED": return I18n.t("ERR_UPD_LOCKED");
             case "SPACE": return I18n.t("ERR_UPD_SPACE");
             case "REFUSED": return I18n.t("ERR_UPD_REFUSED");
+            case "LOCAL": return I18n.t("ERR_UPD_LOCAL_X", [f.detail]);
+            case "BRANCH": return I18n.t("ERR_UPD_BRANCH");
             case "RUNNING": return I18n.t("ERR_UPD_RUNNING");
             case "STEP": return I18n.t("ERR_UPD_STEP");
         }

@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# simple-arch: the desktop itself, kept up to date from its GitHub repository.
+#
+#   simple-arch update    gets the latest version and sets up what it changes
+#   simple-arch check     prints "simple-arch <old> -> <new>" when there is a newer version
+#   simple-arch version   prints the installed version
+#
+# The updates of the bar (qs-updates) use it too. Files changed by the user are never overwritten:
+# their changes are kept when both can live together, and nothing is updated when they cannot.
+# Optional variables, as for bootstrap.sh: SIMPLE_ARCH_REPO, SIMPLE_ARCH_BRANCH.
+set -euo pipefail
+export LC_ALL=C GIT_TERMINAL_PROMPT=0
+
+DOT="${SIMPLE_ARCH_DIR:-$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")}"
+REPO="${SIMPLE_ARCH_REPO:-https://github.com/BKNadir/simple-arch.git}"
+BRANCH="${SIMPLE_ARCH_BRANCH:-main}"
+LATEST=refs/simple-arch/latest
+# The version an update started from, until all its steps are done
+UNFINISHED="${XDG_STATE_HOME:-$HOME/.local/state}/simple-arch/unfinished-update"
+
+info() { printf '\033[1;34m::\033[0m %s\n' "$*"; }
+# The reason in one word for qs-updates, then in full for the terminal
+fail() { printf 'simple-arch: %s %s\n' "$1" "$2"; printf '\033[1;31m!!\033[0m %s\n' "$3" >&2; exit 1; }
+git() { command git -C "$DOT" "$@"; }
+version() { printf 'r%s.%s' "$(git rev-list --count "$1")" "$(git rev-parse --short "$1")"; }
+fetch() { git -c http.lowSpeedLimit=500 -c http.lowSpeedTime=20 fetch --quiet --no-tags "$REPO" "+$BRANCH:$LATEST"; }
+newer() { ! git merge-base --is-ancestor "$LATEST" HEAD; }
+started_from() { local c; c="$(cat "$UNFINISHED" 2>/dev/null)" && git rev-parse -q --verify "$c^{commit}" || git rev-parse HEAD; }
+
+# Administrator rights: asked in the terminal, or by the window of the desktop
+as_root() {
+    if [ -t 0 ]; then sudo "$@"
+    elif sudo -n true 2>/dev/null; then sudo -n "$@"
+    else pkexec "$@"; fi
+}
+
+check() {
+    # Somebody working on another branch updates it on their own
+    [ "$(git symbolic-ref -q --short HEAD)" = "$BRANCH" ] || return 0
+    fetch
+    if newer; then echo "simple-arch $(version "$(started_from)") -> $(version "$LATEST")"
+    elif [ -e "$UNFINISHED" ]; then echo "simple-arch $(version "$(started_from)") -> $(version HEAD)"; fi
+}
+
+list() { git show "$1:packages/$2.txt" 2>/dev/null | grep -vE '^\s*(#|$)' | sort -u || true; }
+# Only what the new version adds to its list: what the user removed since stays removed
+added() { local p; comm -13 <(list "$1" "$3") <(list "$2" "$3") | while read -r p; do pacman -T "$p" >/dev/null || echo "$p"; done; }
+
+# What needs administrator rights, before the folder changes: the interface reloads then, and with it the window
+# that asks for the password. Run from a copy of the new version, which knows what it needs.
+prepare() {   # <old>
+    local old="$1" changed copy helper; changed="$(git diff --name-only --no-renames "$old" "$LATEST")"
+    copy="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+    touches() { grep -qE "$1" <<<"$changed"; }
+    greeter() { grep -qs simple-arch-greeter /etc/greetd/config.toml; }
+    local -a repo aur parts=()
+    mapfile -t repo < <(added "$old" "$LATEST" pacman | { if greeter; then cat; else grep -vxE 'greetd|greetd-tuigreet|xorg-xinit' || true; fi; })
+    mapfile -t aur < <(added "$old" "$LATEST" aur)
+
+    ! touches '^system/(usr/local/bin/simple-arch-rename-user|etc/systemd/)' || parts+=(rename)
+    ! touches '^system/etc/udev/' || parts+=(rules)
+    ! touches '^system/(usr/share|etc)/plymouth/' || parts+=(boot)
+    ! touches '^system/boot/' || parts+=(grub)
+    if greeter && touches '^(system/(etc/(greetd|pam\.d)|usr/local/(bin/simple-arch-greeter|lib))|config/quickshell-greeter/|config/hypr/screens\.lua$)'; then parts+=(greeter); fi
+
+    # All in one go: the password is asked once
+    if [ ${#repo[@]} -gt 0 ] || [ ${#parts[@]} -gt 0 ]; then
+        local all=("${repo[@]}" "${parts[@]}")
+        info "System: ${all[*]}"
+        as_root env USER="$USER" HOME="$HOME" "$copy/install.sh" --refresh-system "${repo[@]/#/package:}" "${parts[@]}" ||
+            fail SYSTEM "${all[*]}" "The system part could not be updated. If a package is missing, update the system first (sudo pacman -Syu)."
+    fi
+    if [ ${#aur[@]} -gt 0 ]; then
+        info "New AUR packages: ${aur[*]}"
+        helper="$(command -v yay || command -v paru)" || fail SYSTEM "${aur[*]}" "yay or paru is needed for: ${aur[*]}"
+        local -a rights=(); [ -t 0 ] || sudo -n true 2>/dev/null || rights=(--sudo pkexec)
+        "$helper" -S --needed --noconfirm "${rights[@]}" "${aur[@]}" || fail SYSTEM "${aur[*]}" "Some AUR packages could not be built."
+    fi
+}
+
+# Can the folder move to the new version with the changes of the user on top? Nothing is touched here.
+KEEP=()
+can_move() {
+    local out mine file
+    git merge-base --is-ancestor HEAD "$LATEST" || fail BRANCH "" "$DOT has commits of its own: merge the new version yourself (git pull)."
+    while read -r file; do
+        [ ! -e "$DOT/$file" ] && [ ! -L "$DOT/$file" ] || fail LOCAL "$file" "The new version brings $file, but a file of yours is already there."
+    done < <(git diff --name-only --no-renames --diff-filter=A HEAD "$LATEST")
+    mine="$(git stash create)"
+    [ -n "$mine" ] || return 0
+    out="$(git merge-tree --write-tree --name-only --no-messages "$LATEST" "$mine")" ||
+        fail LOCAL "$(sed -n 2p <<<"$out")" "You changed the same lines as the new version, in: $(sed 1d <<<"$out" | xargs)"
+    KEEP=(--autostash)
+}
+
+update() {
+    exec 9>"$(git rev-parse --absolute-git-dir)/simple-arch.lock"
+    flock -n 9 || fail LOCKED "" "An update is already running."
+    [ "$(git symbolic-ref -q --short HEAD)" = "$BRANCH" ] || fail BRANCH "" "$DOT is not on the branch $BRANCH."
+    info "Looking for a new version"
+    fetch || fail DOWNLOAD "" "The new version could not be downloaded."
+    local old out; old="$(started_from)"
+    if newer; then
+        can_move
+        COPY="$(mktemp -d -p "$(git rev-parse --absolute-git-dir)")"; trap 'rm -rf "$COPY"' EXIT
+        git archive "$LATEST" -- . ':!docs' | tar -x -C "$COPY"
+        SIMPLE_ARCH_DIR="$DOT" "$COPY/bin/simple-arch" prepare "$old"
+        rm -rf "$COPY"
+        mkdir -p "$(dirname "$UNFINISHED")"
+        [ -e "$UNFINISHED" ] || git rev-parse HEAD > "$UNFINISHED"
+        out="$(git merge --quiet --ff-only "${KEEP[@]}" "$LATEST" 2>&1)" || fail OTHER "" "$out"
+    elif [ ! -e "$UNFINISHED" ]; then
+        info "Already up to date: $(version HEAD)"
+        return
+    fi
+    # The rest is done by the new version, which knows what it needs
+    exec "$DOT/bin/simple-arch" set-up "$old"
+}
+
+set_up() {   # <old>
+    local changed; changed="$(git diff --name-only --no-renames "$1" HEAD)"
+    touches() { grep -qE "$1" <<<"$changed"; }
+
+    "$DOT/install.sh" --refresh-links
+    # Links to programs that are gone
+    find "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/dbus-1/services" \
+        -maxdepth 1 -xtype l -lname "$DOT/*" -delete 2>/dev/null || true
+    "$DOT/bin/simple-arch-greeter-sync" || true
+
+    if touches '^my-phone/' && [ -x "$HOME/.local/bin/my-phone" ]; then
+        "$DOT/install.sh" --my-phone || fail BUILD "My Phone" "My Phone could not be built: run simple-arch update again."
+        # The interface starts it again
+        pkill -u "$(id -u)" -x my-phone || true
+    fi
+
+    # The interface reloads by itself when its files change; once more now that all of them are there
+    ! touches '^config/quickshell/' || touch "$DOT/config/quickshell/shell.qml"
+    rm -f "$UNFINISHED"
+    info "Up to date: $(version HEAD)"
+}
+
+case "${1:-}" in
+    update) update ;;
+    check) check ;;
+    version) echo "simple-arch $(version HEAD)" ;;
+    prepare) prepare "$2" ;;    # these two are called by update
+    set-up) set_up "$2" ;;
+    *) sed -n '2,/^set -/{/^set -/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"; [ "${1:-}" = "" ] || exit 2 ;;
+esac

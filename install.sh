@@ -12,7 +12,10 @@
 # Existing files are moved to ~/.dotfiles-backup-<date> before they are replaced.
 set -euo pipefail
 
-[ "$(id -u)" -ne 0 ] || { echo "Run install.sh with your user account, not as root." >&2; exit 1; }
+# simple-arch update runs the files of the system as root, with the name and the home of the user
+if [ "${1:-}" = "--refresh-system" ]; then sudo() { "$@"; }
+else [ "$(id -u)" -ne 0 ] || { echo "Run install.sh with your user account, not as root." >&2; exit 1; }
+fi
 
 DOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
@@ -35,7 +38,7 @@ link() {
     info "link: $dst"
 }
 
-install_links() {
+link_files() {
     for d in "$DOT"/config/*/; do
         d="${d%/}"
         link "$d" "$HOME/.config/$(basename "$d")"
@@ -52,6 +55,10 @@ install_links() {
     for f in "$DOT"/dbus/*.service; do
         link "$f" "$HOME/.local/share/dbus-1/services/$(basename "$f")"
     done
+}
+
+install_links() {
+    link_files
     # Folders open in the DE's file manager
     xdg-mime default simple-arch-folder.desktop inode/directory || true
     # KDE, if it is installed too: its own file manager there, and it leaves the GTK theme of the DE alone
@@ -402,12 +409,7 @@ without_greeter() {
     else warn "No login screen: log in on the text console, then type start-hyprland"; fi
 }
 
-install_greeter() {
-    info "Login screen (greetd and the Quickshell greeter)"
-    if [ -f /etc/greetd/config.toml ] && ! our_greeter && ! grep -qs 'agreety' /etc/greetd/config.toml; then
-        sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.before-simple-arch
-        warn "saved: /etc/greetd/config.toml -> /etc/greetd/config.toml.before-simple-arch"
-    fi
+greeter_files() {
     sudo install -Dm644 "$DOT/system/etc/greetd/config.toml" /etc/greetd/config.toml
     # Unlock the GNOME keyring (login keyring) with the login password at session start
     sudo install -Dm644 "$DOT/system/etc/pam.d/greetd" /etc/pam.d/greetd
@@ -422,10 +424,19 @@ install_greeter() {
     sudo chown -R root:root /usr/share/simple-arch-greeter
     sudo chmod -R u=rwX,go=rX /usr/share/simple-arch-greeter
     # Appearance shared with the greeter: written by the DE (this user), read by `greeter`
-    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/simple-arch-greeter
-    sudo install -d -m755 -o "$USER" -g "$(id -gn)" /var/lib/simple-arch-greeter/i18n
+    sudo install -d -m755 -o "$USER" -g "$(id -gn "$USER")" /var/lib/simple-arch-greeter
+    sudo install -d -m755 -o "$USER" -g "$(id -gn "$USER")" /var/lib/simple-arch-greeter/i18n
     # Its cache, kept between two starts (greetd's package creates the `greeter` user)
     sudo install -d -m700 -o greeter -g greeter /var/cache/simple-arch-greeter
+}
+
+install_greeter() {
+    info "Login screen (greetd and the Quickshell greeter)"
+    if [ -f /etc/greetd/config.toml ] && ! our_greeter && ! grep -qs 'agreety' /etc/greetd/config.toml; then
+        sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.before-simple-arch
+        warn "saved: /etc/greetd/config.toml -> /etc/greetd/config.toml.before-simple-arch"
+    fi
+    greeter_files
 
     # Only one login screen can start: the one already there (SDDM, Plasma's, GDM, ly…) leaves its place, still installed
     local dm; dm="$(login_screen)"
@@ -442,11 +453,30 @@ install_greeter() {
     printf '%s\n' "$USER" > /var/lib/simple-arch-greeter/last-user 2>/dev/null || true
 }
 
-install_system() {
-    # Scheduled user rename (applied before the login screen on next boot, from the settings)
+rename_files() {
     sudo install -Dm755 "$DOT/system/usr/local/bin/simple-arch-rename-user" /usr/local/bin/simple-arch-rename-user
     sudo install -Dm644 "$DOT/system/etc/systemd/system/simple-arch-rename-user.service" /etc/systemd/system/simple-arch-rename-user.service
     sudo systemctl daemon-reload
+}
+
+boot_files() {
+    sudo rm -rf /usr/share/plymouth/themes/arch-animated
+    sudo install -d -m755 /usr/share/plymouth/themes/arch-animated
+    sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
+    sudo install -Dm644 "$DOT/system/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
+}
+
+rule_files() {
+    info "Tablet mode: the 'screen folded' switch, readable by the session"
+    sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
+    info "Battery: charge limit, changed from the settings"
+    sudo install -Dm644 "$DOT/system/etc/udev/rules.d/71-battery-charge-limit.rules" /etc/udev/rules.d/71-battery-charge-limit.rules
+    sudo udevadm control --reload && sudo udevadm trigger
+}
+
+install_system() {
+    # Scheduled user rename (applied before the login screen on next boot, from the settings)
+    rename_files
 
     # The desktop and the login screen take the keyboard of the console. systemd knows the matching layout.
     local keymap; keymap="$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null | tr -d "\"'" | tail -1 || true)"
@@ -458,10 +488,7 @@ install_system() {
     fi
 
     info "Plymouth boot screen (animated Arch logo)"
-    sudo rm -rf /usr/share/plymouth/themes/arch-animated
-    sudo install -d -m755 /usr/share/plymouth/themes/arch-animated
-    sudo install -m644 "$DOT/system/usr/share/plymouth/themes/arch-animated/"* /usr/share/plymouth/themes/arch-animated/
-    sudo install -Dm644 "$DOT/system/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
+    boot_files
     if [ -f /etc/mkinitcpio.conf ] && ! grep -qE '^[[:space:]]*HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
         # After "systemd" (what Arch sets up now) or "udev" (before)
         sudo sed -i -E 's/^([[:space:]]*HOOKS=\((.* )?)(systemd|udev)([ )])/\1\3 plymouth\4/' /etc/mkinitcpio.conf
@@ -483,11 +510,7 @@ install_system() {
         sudo mkinitcpio -P
     fi
 
-    info "Tablet mode: the 'screen folded' switch, readable by the session"
-    sudo install -Dm644 "$DOT/system/etc/udev/rules.d/70-tablet-switch.rules" /etc/udev/rules.d/70-tablet-switch.rules
-    info "Battery: charge limit, changed from the settings"
-    sudo install -Dm644 "$DOT/system/etc/udev/rules.d/71-battery-charge-limit.rules" /etc/udev/rules.d/71-battery-charge-limit.rules
-    sudo udevadm control --reload && sudo udevadm trigger
+    rule_files
     info "Bluetooth: this PC shows up as a computer"
     # BlueZ does not know every chassis ("convertible" for one) and then announces no kind of device at all.
     if [ -f /etc/bluetooth/main.conf ]; then
@@ -546,8 +569,34 @@ install_user() {
     fi
 }
 
+# What an update changed outside the repository (bin/simple-arch), and nothing the user may have set otherwise
+refresh_system() {
+    local part; local -a pkgs=()
+    for part; do [[ "$part" != package:* ]] || pkgs+=("${part#package:}"); done
+    [ ${#pkgs[@]} -eq 0 ] || pacman -S --needed --noconfirm --noprogressbar "${pkgs[@]}"
+    for part; do
+        case "$part" in
+            rename) rename_files ;;
+            rules) rule_files ;;
+            greeter) greeter_files ;;
+            boot)
+                boot_files
+                ! grep -qsE '^[[:space:]]*HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf || mkinitcpio -P ;;
+            grub)
+                [ ! -f /etc/grub.d/10_linux ] || "$DOT/system/boot/quiet-grub.sh"
+                [ ! -f /boot/grub/grub.cfg ] || grub-mkconfig -o /boot/grub/grub.cfg >/dev/null ;;
+        esac
+    done
+}
+
 if [ "${1:-}" = "--links" ]; then
     install_links
+elif [ "${1:-}" = "--refresh-links" ]; then
+    link_files
+elif [ "${1:-}" = "--refresh-system" ]; then
+    refresh_system "${@:2}"
+elif [ "${1:-}" = "--my-phone" ]; then
+    install_my_phone
 elif [ "${1:-}" = "--gpu" ]; then
     detect_gpus
 elif [ "${1:-}" = "--apps" ]; then
@@ -569,6 +618,6 @@ else
     if [ -n "$WANT_GREETER" ]; then info "Done. Restart: the login screen appears, then Hyprland starts with the Quickshell interface."
     elif [ -n "$(login_screen)" ]; then info "Done. Restart, then choose Hyprland on your login screen."
     else info "Done. Restart, log in on the text console, then type start-hyprland."; fi
-    info "Updates: an icon appears in the bar when there are some (pacman$(! has_aur || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak')$(! command -v snap >/dev/null || printf ', Snap'))."
+    info "Updates: an icon appears in the bar when there are some (simple-arch, pacman$(! has_aur || printf ', AUR')$(! command -v flatpak >/dev/null || printf ', Flatpak')$(! command -v snap >/dev/null || printf ', Snap'))."
     info "Shortcuts: Super + H. Settings: click the settings icon in the bar."
 fi

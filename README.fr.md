@@ -52,6 +52,20 @@ Pour changer d'avis sur l'écran de connexion, relance `install.sh` : il repose 
 ~/dotfiles/install.sh --gpu    # voir les pilotes prévus, sans rien installer
 ```
 
+### Mettre à jour
+
+L'icône des mises à jour, dans la barre, met aussi à jour simple-arch lui-même, directement depuis ce dépôt. Dans un terminal :
+
+```sh
+simple-arch update
+```
+
+- Tes réglages sont gardés, et les fichiers que tu as modifiés aussi : si toi et la nouvelle version avez changé les mêmes lignes, rien n'est mis à jour et le fichier est indiqué.
+- Les nouveaux paquets et les fichiers du système sont gérés aussi. Le mot de passe n'est demandé que s'il y en a, avant tout changement.
+- `simple-arch check` dit s'il y a une nouvelle version, `simple-arch version` donne la tienne.
+
+Installé avant le 25 décembre 2026 ? Fais-le à la main une dernière fois : `cd ~/dotfiles && git pull && ./install.sh --links`.
+
 ### Sur un Arch qui a déjà un bureau
 
 Le script a été testé en machine virtuelle sur un Arch vierge et sur des installations de KDE, GNOME, Xfce et Hyprland. L'ancien bureau reste installé et se choisit à la connexion. À savoir :
@@ -174,7 +188,7 @@ Des **canaux virtuels** regroupent les applications (média, navigateur, discuss
 - **Fichiers** : onglets, deux panneaux, glisser-déposer, partages réseau (SMB, NFS, SFTP, FTP, WebDAV) et mémoire du téléphone.
 - **Calculatrice** avec fonctions, variables et courbes.
 - **Gestionnaire des tâches**.
-- **Mises à jour** depuis la barre : pacman, AUR, Flatpak et Snap, avec la raison si un paquet échoue.
+- **Mises à jour** depuis la barre : simple-arch lui-même, pacman, AUR, Flatpak et Snap, avec la raison si un paquet échoue.
 
 ![Fichiers](docs/screenshots/files.webp)
 
@@ -265,6 +279,12 @@ Ils se changent dans *Réglages → Raccourcis*.
 - Testé sur peu de matériel : les cartes NVIDIA et les autres PC convertibles n'ont pas encore été essayés.
 - Le déverrouillage avec le visage n'a été essayé que sur un seul PC, et l'empreinte seulement avec un lecteur simulé.
 - Un logiciel Snap déjà installé n'est pas reconnu par le script d'installation.
+
+## Contribuer
+
+Toute aide est la bienvenue, avec ou sans IA : signaler un problème, le corriger, traduire, proposer une idée. Ouvre une [issue](https://github.com/BKNadir/simple-arch/issues) ou une pull request.
+
+Dis simplement quel PC tu as et comment tu as testé ton changement.
 
 ## Remerciements
 

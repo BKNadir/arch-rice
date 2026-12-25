@@ -54,7 +54,18 @@ Singleton {
     property var centerIslandShot: null
     property real centerIslandShotW: 0
     property real centerIslandShotH: 0
-    property bool locked: false
+    // Kept outside the interface: when it reloads (an update) or starts again (a crash), the screen stays locked.
+    // Read before the first picture; the name of the session tells an old file from this one.
+    property bool locked: kept.text().trim() === session
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
+    onLockedChanged: kept.setText(locked ? session : "")
+    FileView {
+        id: kept
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/qs-locked"
+        blockLoading: true
+        blockWrites: true
+        printErrors: false
+    }
     // Centre de contrôle : ouvert, page affichée
     property bool controlOpen: false
     property string controlPage: "reseau"

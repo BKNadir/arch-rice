@@ -27,6 +27,13 @@ Scope {
     readonly property bool looking: eyes.running
     property string faceStatus: ""
 
+    // Still locked after a reload of the interface
+    Component.onCompleted: if (locked) { lockedAt = lookedAt = Date.now(); fingerAgain.restart(); }
+    Connections {
+        target: Biometrics
+        function onFingerReadyChanged() { if (Biometrics.fingerReady) fingerAgain.restart(); }
+    }
+
     onLockedChanged: {
         eyes.running = false;
         if (finger.active) finger.abort();
@@ -88,7 +95,7 @@ Scope {
         }
         onError: if (root.locked) root.fingerErrors++
     }
-    Timer { id: fingerAgain; interval: 1000; onTriggered: if (root.locked && !finger.active) finger.start() }
+    Timer { id: fingerAgain; interval: 1000; onTriggered: if (root.locked && Biometrics.fingerReady && !finger.active) finger.start() }
 
     PamContext {
         id: pam

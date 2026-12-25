@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Updates of every package manager, for the bar and the settings (Updates.qml).
+"""Updates of the desktop itself and of every package manager, for the bar and the settings (Updates.qml).
 
   qs-updates check   print what can be updated, as JSON
   qs-updates run     update all that can be, without a question. A package that blocks the others is
@@ -84,9 +84,14 @@ def fail(name, why, detail=""):
 
 
 # ---- pacman
+def reader(pacman):
+    """The same without administrator rights: a question to pacman asks for no password."""
+    return pacman if TEST else ["pacman"]
+
+
 def outdated(pacman):
     todo = {}
-    for line in quiet(*pacman, "-Qu").splitlines():
+    for line in quiet(*reader(pacman), "-Qu").splitlines():
         m = re.match(r"(\S+) (\S+) -> (\S+)$", line)      # those the user ignores end with [ignored]
         if m:
             todo[m[1]] = (m[2], m[3])
@@ -119,7 +124,7 @@ def blame(out, todo, pacman):
             found.setdefault(name, (why, detail))
             return
         # Not an update but something new: those that ask for it are the ones to set aside
-        info = quiet(*pacman, "-Si", *todo) if todo else ""
+        info = quiet(*reader(pacman), "-Si", *todo) if todo else ""
         for block in re.split(r"\n(?=Repository)", info):
             n = re.search(r"^Name\s*: (\S+)", block, re.M)
             deps = re.search(r"^Depends On\s*: (.*)", block, re.M)
@@ -286,6 +291,24 @@ def update_snap(root):
     state["done"] += len(todo)
 
 
+# ---- The desktop itself, from its repository
+DESKTOP = os.path.join(os.path.dirname(os.path.realpath(__file__)), "simple-arch")
+
+
+def update_desktop():
+    code, out = run([DESKTOP, "update"])
+    if code:
+        m = re.search(r"^simple-arch: ([A-Z]+) ?(.*)$", out, re.M)
+        why, detail = (m[1], m[2].strip()) if m else general(out)
+        if why in ("SYSTEM", "OTHER"):      # pacman or the password window knows better
+            why, detail = general(out)[0], detail
+        fail("simple-arch", why, detail)
+    else:
+        state["updated"].append("simple-arch")
+    state["done"] += 1
+    save()
+
+
 # ---- Restart: what is replaced on the disk while the old one still runs, wherever the update came from
 WHOLE = r"systemd|systemd-libs|glibc|dbus|dbus-broker|(amd|intel)-ucode|nvidia-(?!prime|settings).*"
 SESSION = r"hyprland|aquamarine|quickshell|qt6-(base|declarative|wayland)|mesa|wayland"
@@ -323,17 +346,20 @@ def check():
             known = json.load(f)
     except (OSError, ValueError):
         known = {}
-    asked = {"repo": ["checkupdates"], "aur": [AUR, "-Qua"], "flat": ["flatpak", "remote-ls", "--updates", "--columns=application"],
+    # One look at a time: two of them disturb each other, and the second one would think it is offline
+    alone = open(LOCK + "-check", "w")
+    fcntl.flock(alone, fcntl.LOCK_EX)
+    asked = {"desk": [DESKTOP, "check"], "repo": ["checkupdates"], "aur": [AUR, "-Qua"], "flat": ["flatpak", "remote-ls", "--updates", "--columns=application"],
              "snap": ["snap", "refresh", "--list"]}
     procs = {k: subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=ENV)
              for k, c in asked.items() if shutil.which(c[0])}
-    lists = {"repo": [], "aur": [], "flat": [], "snap": [], "offline": False}
+    lists = {"desk": [], "repo": [], "aur": [], "flat": [], "snap": [], "offline": False}
     for k, p in procs.items():
         out, err = p.communicate()
         if k == "snap" and "cannot communicate with server" in err:
             continue      # installed, but its service is not used
         # checkupdates and yay also end with an error code when there is nothing
-        if re.search(r"Cannot fetch|request failed|error: |error while loading|Could not resolve", err):
+        if re.search(r"Cannot fetch|unable to access|request failed|error: |error while loading|Could not resolve", err):
             lists[k], lists["offline"] = known.get(k, []), True
         elif k == "flat":
             lists[k] = apps(out)
@@ -392,7 +418,7 @@ def main():
                 update_pacman(TEST)
             else:
                 lists = check()
-                state["total"] = sum(len(lists[k]) for k in ("repo", "aur", "flat", "snap"))
+                state["total"] = sum(len(lists[k]) for k in ("desk", "repo", "aur", "flat", "snap"))
                 save()
                 root = "sudo" if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0 else "pkexec"
                 if lists["repo"] or lists["offline"]:
@@ -403,6 +429,8 @@ def main():
                     update_flatpak()
                 if lists["snap"]:
                     update_snap(root)
+                if lists["desk"]:      # last: it may need packages, and reloads the interface
+                    update_desktop()
         except Exception as e:      # whatever happens, the user is told
             fail("qs-updates", "OTHER", str(e))
         finally:

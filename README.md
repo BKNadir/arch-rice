@@ -52,6 +52,20 @@ To change your mind about the login screen, run `install.sh` again: it asks the 
 ~/dotfiles/install.sh --gpu    # show the planned drivers without installing anything
 ```
 
+### Updating
+
+The updates icon in the bar also updates simple-arch itself, straight from this repository. In a terminal:
+
+```sh
+simple-arch update
+```
+
+- Your settings are kept, and so are the files you changed: if you and the new version changed the same lines, nothing is updated and the file is named.
+- New packages and system files are handled too. The password is only asked when they are needed, before anything changes.
+- `simple-arch check` says if there is a new version, `simple-arch version` gives yours.
+
+Installed before December 25, 2026? Do it by hand one last time: `cd ~/dotfiles && git pull && ./install.sh --links`.
+
 ### On an Arch that already has a desktop
 
 The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xfce and Hyprland installations. The previous desktop stays installed and can be chosen when you log in. Good to know:
@@ -174,7 +188,7 @@ Common settings are also in the menus of the bar:
 - **Files**: tabs, two panes, drag and drop, network shares (SMB, NFS, SFTP, FTP, WebDAV) and the phone's storage.
 - **Calculator** with functions, variables and graphs.
 - **Task manager**.
-- **Updates** from the bar: pacman, AUR, Flatpak and Snap, with the reason when a package fails.
+- **Updates** from the bar: simple-arch itself, pacman, AUR, Flatpak and Snap, with the reason when a package fails.
 
 ![Files](docs/screenshots/files.webp)
 
@@ -265,6 +279,12 @@ They can be changed in *Settings → Shortcuts*.
 - Tested on little hardware: NVIDIA cards and other convertible PCs have not been tried yet.
 - Face unlocking has been tried on one PC only, and fingerprints only with a simulated reader.
 - The installer does not recognize a Snap program that is already installed.
+
+## Contributing
+
+All help is welcome, with or without AI: bug reports, fixes, translations, ideas. Open an [issue](https://github.com/BKNadir/simple-arch/issues) or a pull request.
+
+Just say which PC you have and how you tested your change.
 
 ## Thanks
 
