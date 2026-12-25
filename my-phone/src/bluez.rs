@@ -2,7 +2,7 @@
 //! Bluetooth (PAN) when the phone allows it.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -47,6 +47,11 @@ const PAUSED: Duration = Duration::from_millis(1500);
 const UNDER_WAY: Duration = Duration::from_millis(1500);
 /// How many times a line that was just freed is tried.
 const AFTER_A_CUT: usize = 4;
+/// The loudest volume Bluetooth knows.
+const LOUDEST: u16 = 127;
+/// How often the phone is told a volume it was not ready for, and the wait in between.
+const TELLINGS: usize = 8;
+const BETWEEN_TELLINGS: Duration = Duration::from_millis(80);
 /// What BlueZ says while it believes it is connecting the device already.
 const BUSY: &str = "org.bluez.Error.InProgress";
 
@@ -62,6 +67,9 @@ pub struct Phone {
     hushed: AtomicBool,
     /// Takes what plays, for its cover, when it changes.
     songs: Mutex<(Sender<Song>, Song)>,
+    /// The volume the phone should have, and the one telling it.
+    volume: AtomicU16,
+    telling: Mutex<()>,
     /// The phone is being called back.
     calling: AtomicBool,
     /// The music's way is being closed.
@@ -145,13 +153,38 @@ fn player_of<'a>(objects: &'a Objects, phone: &OwnedObjectPath) -> Option<(&'a O
         .find_map(|(path, interfaces)| Some((path, interfaces.get(PLAYER)?)))
 }
 
-/// The state of the way the phone's music has to this computer, when there is one.
-fn way_here(objects: &Objects, phone: &OwnedObjectPath) -> Option<String> {
+/// The way the phone's music has to this computer, when there is one.
+fn way_of<'a>(objects: &'a Objects, phone: &OwnedObjectPath) -> Option<(&'a OwnedObjectPath, &'a Properties)> {
     let inside = format!("{phone}/");
     objects
         .iter()
         .filter(|(path, _)| path.as_str().starts_with(&inside))
-        .find_map(|(_, interfaces)| Some(text(interfaces.get(TRANSPORT)?, "State").unwrap_or_default()))
+        .find_map(|(path, interfaces)| Some((path, interfaces.get(TRANSPORT)?)))
+}
+
+/// The state of that way.
+fn way_here(objects: &Objects, phone: &OwnedObjectPath) -> Option<String> {
+    way_of(objects, phone).map(|(_, way)| text(way, "State").unwrap_or_default())
+}
+
+/// The phone's media volume, 0 to 127, when it shares it.
+fn volume_of(way: &Properties) -> Option<u16> {
+    way.get("Volume").and_then(|value| u16::try_from(value).ok())
+}
+
+/// Tells a volume until it is taken. The phone hears of one change at a time, and asks for the next one when it is
+/// ready; BlueZ keeps a volume it could not tell, and then does nothing when given the same: its neighbour is told.
+fn tell(volume: u16, mut set: impl FnMut(u16) -> Outcome) -> Outcome {
+    let neighbour = if volume == 0 { 1 } else { volume - 1 };
+    let mut answer = set(volume);
+    for attempt in 1..TELLINGS {
+        if answer.is_ok() {
+            break;
+        }
+        std::thread::sleep(BETWEEN_TELLINGS);
+        answer = set(if attempt % 2 == 1 { neighbour } else { volume });
+    }
+    answer
 }
 
 /// Whether the phone's music is heard here. An open way is not enough: the phone may prefer its own headset,
@@ -191,7 +224,7 @@ impl Phone {
         let (sender, songs) = std::sync::mpsc::channel();
         let (follower, folder) = (hub.clone(), crate::features::cache_folder()?.join("artwork"));
         std::thread::spawn(move || covers::follow(&songs, &follower, &folder));
-        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), calling: AtomicBool::new(false), settling: AtomicBool::new(false), resume: OnceLock::new(), songs: Mutex::new((sender, Song::default())) })
+        Ok(Self { bus: Connection::system()?, hub, joined: Mutex::new(None), heard_here: AtomicBool::new(false), chosen: AtomicBool::new(false), hushed: AtomicBool::new(false), volume: AtomicU16::new(0), telling: Mutex::new(()), calling: AtomicBool::new(false), settling: AtomicBool::new(false), resume: OnceLock::new(), songs: Mutex::new((sender, Song::default())) })
     }
 
     fn objects(&self) -> Outcome<Objects> {
@@ -247,7 +280,7 @@ impl Phone {
         self.hub.set("media", media);
         let here = is_heard_here(way_here(&objects, path).as_deref(), playing, self.heard_here.load(Ordering::Relaxed));
         self.heard_here.store(here, Ordering::Relaxed);
-        self.hub.set("sound", json!({ "here": here }));
+        self.hub.set("sound", json!({ "here": here, "volume": way_of(&objects, path).and_then(|(_, way)| volume_of(way)) }));
         let intruded = stays_away(device) && way_here(&objects, path).is_some();
         let network = interfaces.get(NETWORK);
         self.hub.set(
@@ -469,7 +502,7 @@ impl Phone {
     }
 
     /// Runs one command of the interface.
-    pub fn command(self: &Arc<Self>, name: &str, _value: &Value) -> Outcome {
+    pub fn command(self: &Arc<Self>, name: &str, value: &Value) -> Outcome {
         let media_method = match name {
             "media.play" => Some("Play"),
             "media.pause" => Some("Pause"),
@@ -490,6 +523,16 @@ impl Phone {
             _ => {}
         }
         match name {
+            // The phone's media volume follows the one of this computer.
+            "sound.volume" => {
+                let wanted = value.as_u64().and_then(|value| u16::try_from(value).ok()).filter(|value| *value <= LOUDEST);
+                self.volume.store(wanted.ok_or("not a volume")?, Ordering::Relaxed);
+                let _one = self.telling.lock().unwrap_or_else(PoisonError::into_inner);
+                let (way, _) = way_of(&objects, phone).ok_or("the phone's music is not heard here")?;
+                let way = Proxy::new(&self.bus, BLUEZ, way, TRANSPORT)?;
+                // The latest one: others may have come while the phone was told the one before.
+                return tell(self.volume.load(Ordering::Relaxed), |volume| Ok(way.set_property("Volume", volume)?));
+            }
             // A phone that rings to be found must be heard itself, not through this computer.
             "sound.hush" => {
                 if way_here(&objects, phone).is_some() {
@@ -609,6 +652,37 @@ mod tests {
         assert_eq!(way_here(&objects, &at("/a")), None);
         objects.insert(at("/a/sep1/fd0"), way());
         assert!(way_here(&objects, &at("/a")).is_some());
+    }
+
+    #[test]
+    fn a_volume_the_phone_missed_is_told_again() {
+        // As BlueZ does: it keeps what it could not tell, and has nothing to do when that comes again.
+        let told = |volume: u16, busy: usize| {
+            let (mut kept, mut heard, mut calls) = (64, None, 0);
+            let answer = tell(volume, |new| {
+                calls += 1;
+                if new == kept {
+                    return Ok(());
+                }
+                kept = new;
+                if calls <= busy {
+                    return Err("not ready".into());
+                }
+                heard = Some(new);
+                Ok(())
+            });
+            (answer.is_ok(), heard)
+        };
+        assert_eq!(told(100, 0), (true, Some(100)));
+        assert_eq!(told(100, 1), (true, Some(99)));
+        assert_eq!(told(0, 2), (true, Some(0)));
+        assert_eq!(told(100, TELLINGS), (false, None));
+    }
+
+    #[test]
+    fn the_volume_is_the_one_of_the_way() {
+        assert_eq!(volume_of(&Properties::from([("Volume".to_owned(), owned(24u16.into()))])), Some(24));
+        assert_eq!(volume_of(&Properties::new()), None);
     }
 
     #[test]

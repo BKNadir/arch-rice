@@ -19,9 +19,14 @@ Row {
 
     readonly property real cell: Math.round(28 * Theme.ts)
     property bool expanded: false
-    // Pendant un glisser : cible « hidden » (tiroir) ou rien
-    property string dragTarget: ""
+    // While an icon is dragged: where it comes from and where it would land. The others make room for it there.
+    readonly property real step: cell + spacing
     property bool dragActive: false
+    property bool dragFromDrawer: false
+    property int dragFrom: -1
+    property bool dragToDrawer: false
+    property int dragTo: -1
+    readonly property bool hiding: dragActive && !dragFromDrawer && dragToDrawer
     // État du tiroir avant le glisser, pour le replier après le dépôt
     property bool restoreCollapsed: false
     // Ouvert par survol / figé par clic sur le rond
@@ -53,9 +58,10 @@ Row {
     // Cacher `item` à la position `index` du tiroir
     function hideAt(item, index: int): void {
         const k = key(item);
-        const h = hidden.filter(x => x !== k);
-        const pos = Math.max(0, Math.min(h.length, index));
-        h.splice(pos, 0, k);
+        const h = hiddenItems.map(key).filter(x => x !== k);
+        h.splice(Math.max(0, Math.min(h.length, index)), 0, k);
+        // The hidden icons of apps that do not run now stay hidden
+        h.push(...hidden.filter(x => !h.includes(x)));
         const shownKeys = all.filter(i => !h.includes(key(i))).map(key);
         Settings.data.trayHidden = JSON.stringify(h);
         Settings.data.trayOrder = JSON.stringify(shownKeys.concat(h));
@@ -71,35 +77,50 @@ Row {
         Settings.data.trayOrder = JSON.stringify(others.concat(h));
     }
     // Place `item` à la position `index` de son groupe (visible ou caché)
-    function moveTo(item, group: var, index: int): void {
-        const keys = group.map(key).filter(k => k !== key(item));
+    function moveTo(item, inDrawer: bool, index: int): void {
+        const keys = (inDrawer ? hiddenItems : shownItems).map(key).filter(k => k !== key(item));
         keys.splice(Math.max(0, Math.min(keys.length, index)), 0, key(item));
         // L'ordre global garde les deux groupes : visibles puis cachés
-        const other = (group === shownItems ? hiddenItems : shownItems).map(key);
-        const full = group === shownItems ? keys.concat(other) : other.concat(keys);
-        Settings.data.trayOrder = JSON.stringify(full);
+        const other = (inDrawer ? shownItems : hiddenItems).map(key);
+        Settings.data.trayOrder = JSON.stringify(inDrawer ? other.concat(keys) : keys.concat(other));
     }
-    // Début de la zone cachée (à gauche des icônes visibles), en coordonnées locales
-    function hiddenThreshold(): real {
-        return shownRow.x - root.spacing;
+
+    // ---- Dragging
+    function startDrag(inDrawer: bool, index: int): void {
+        dragFromDrawer = dragToDrawer = inDrawer;
+        dragFrom = dragTo = index;
+        restoreCollapsed = !expanded;
+        dragActive = true;
+        expanded = true;        // the drawer says that icons can be dropped there
     }
-    // Sortie du tiroir vers la barre (à droite du tiroir), en coordonnées locales
-    function hiddenExitX(): real {
-        return drawer.x + drawer.width + root.spacing;
+    // Where the icon would land, with the pointer at `x` in root
+    function updateDrag(x: real): void {
+        dragToDrawer = dragFromDrawer ? x < drawer.x + drawer.width + spacing : x <= shownArea.x - spacing;
+        const origin = dragToDrawer ? drawer.x + drawerRow.x : shownArea.x;
+        const others = (dragToDrawer ? hiddenItems : shownItems).length - (dragToDrawer === dragFromDrawer ? 1 : 0);
+        dragTo = Math.max(0, Math.min(others, Math.round((x - origin - cell / 2) / step)));
     }
-    // Zone survolée pendant le glisser (coordonnées locales de root)
-    function updateDrag(fromDrawer: bool, x: real): void {
-        if (fromDrawer) {
-            root.dragTarget = "";
-        } else {
-            const inHidden = x <= root.hiddenThreshold();
-            if (inHidden && !root.expanded) root.expanded = true;
-            root.dragTarget = inHidden ? "hidden" : "";
-        }
+    function endDrag(item, drop: bool): void {
+        const fromDrawer = dragFromDrawer, toDrawer = dragToDrawer, index = dragTo;
+        dragActive = false;
+        if (restoreCollapsed) expanded = false;
+        restoreCollapsed = false;
+        // The icons are made anew when their order changes: nothing of the dragged one is used after this
+        if (drop && toDrawer !== fromDrawer) { if (toDrawer) hideAt(item, index); else showAt(item, index); }
+        else if (drop) moveTo(item, toDrawer, index);
+        scheduleHoverClose();
     }
-    // Index d'insertion dans une rangée d'icônes à partir de la position x (root)
-    function dropIndex(x: real, origin: real): int {
-        return Math.round((x - origin - root.cell / 2) / (root.cell + root.spacing));
+    // How far an icon moves aside: the place the dragged one left is closed, the one it would take is opened
+    function shiftOf(inDrawer: bool, index: int): real {
+        if (!dragActive) return 0;
+        const after = inDrawer === dragFromDrawer && index > dragFrom;
+        const opened = inDrawer === dragToDrawer && (after ? index - 1 : index) >= dragTo;
+        return (opened ? step : 0) - (after ? step : 0);
+    }
+    function rowWidth(inDrawer: bool): real {
+        let count = (inDrawer ? hiddenItems : shownItems).length;
+        if (dragActive) count += (inDrawer === dragToDrawer ? 1 : 0) - (inDrawer === dragFromDrawer ? 1 : 0);
+        return Math.max(0, count * step - spacing);
     }
     // Ferme le tiroir ouvert par survol dès que le rond et le tiroir ne sont plus survolés
     function scheduleHoverClose(): void {
@@ -118,12 +139,12 @@ Row {
         id: ti
         required property var modelData
         required property int index
-        property var group: []
         property bool inDrawer: false
         property real dx: 0
         property bool dragging: false
         property bool suppressClick: false
         property real pressX: 0
+        property real pointerX: 0       // in the window: the row moves while the drawer opens
 
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         implicitWidth: root.cell
@@ -141,43 +162,26 @@ Row {
             if (!dragging) {
                 if (!root.dragEnabled || Math.abs(d) <= 6) return;
                 dragging = true;
-                root.dragActive = true;
-                root.restoreCollapsed = !root.expanded;
+                root.startDrag(inDrawer, index);
             }
-            dx = d;
-            const p = ti.mapToItem(root, mouse.x, ti.height / 2);
-            root.updateDrag(inDrawer, p.x);
+            pointerX = ti.mapToItem(null, mouse.x, 0).x;
+            follow();
         }
-        onReleased: mouse => {
+        function follow(): void {
+            const x = ti.mapFromItem(null, pointerX, 0).x;
+            dx = x - pressX;
+            root.updateDrag(ti.mapToItem(root, x, 0).x);
+        }
+        FrameAnimation { running: ti.dragging; onTriggered: ti.follow() }
+        onReleased: {
             if (!dragging) return;
             dragging = false;
             suppressClick = true;
-            const p = ti.mapToItem(root, mouse.x, ti.height / 2);
-            const x = p.x;
-            if (!inDrawer) {
-                if (x <= root.hiddenThreshold()) {
-                    // Dépôt dans le tiroir : cacher l'icône
-                    const origin = drawerRow.mapToItem(root, 0, 0).x;
-                    root.hideAt(modelData, root.dropIndex(x, origin));
-                } else {
-                    root.moveTo(modelData, group, root.dropIndex(x, shownRow.x));
-                }
-            } else {
-                if (x >= root.hiddenExitX()) {
-                    // Sortie du tiroir vers la barre : afficher l'icône
-                    root.showAt(modelData, root.dropIndex(x, shownRow.x));
-                } else {
-                    const origin = drawerRow.mapToItem(root, 0, 0).x;
-                    root.moveTo(modelData, group, root.dropIndex(x, origin));
-                }
-            }
-            root.dragTarget = "";
-            root.dragActive = false;
-            if (root.restoreCollapsed) root.expanded = false;
-            root.restoreCollapsed = false;
             dx = 0;
-            root.scheduleHoverClose();
+            root.endDrag(modelData, true);
         }
+        onCanceled: if (dragging) { dragging = false; dx = 0; root.endDrag(modelData, false); }
+        Component.onDestruction: if (dragging) root.endDrag(null, false)
         onClicked: mouse => {
             if (dragging || suppressClick) { suppressClick = false; return; }
             if (mouse.button === Qt.MiddleButton) {
@@ -193,6 +197,10 @@ Row {
         IconImage {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: ti.dx
+            transform: Translate {
+                x: ti.dragging ? 0 : root.shiftOf(ti.inDrawer, ti.index)
+                Behavior on x { enabled: root.dragActive && !ti.dragging; NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic } }
+            }
             implicitSize: Math.round(16 * Theme.ts)
             source: ti.modelData.icon
             scale: ti.dragging ? 1.3 : ti.containsMouse ? 1.15 : 1
@@ -218,7 +226,8 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         height: root.cell
         visible: root.expanded || width > 0.5
-        width: root.expanded ? (drawerRow.implicitWidth || emptyText.implicitWidth + 12) : 0
+        readonly property real fullWidth: hint.room + root.rowWidth(true)
+        width: root.expanded ? fullWidth : 0
         clip: !root.dragActive
         Behavior on width { SpringAnimation { spring: 4 * Theme.sk; damping: Math.min(1, 0.32 * Theme.dk); epsilon: 0.5 } }
 
@@ -237,30 +246,37 @@ Row {
             color: Theme.accentSoft
             border.width: 1
             border.color: Theme.accentLine
-            visible: root.dragTarget === "hidden"
+            visible: root.hiding
         }
 
-        Row {
-            id: drawerRow
+        Text {
+            id: hint
+            // Always there while an icon of the bar is dragged, beside the hidden ones
+            visible: root.hiddenItems.length === 0 || root.dragActive && !root.dragFromDrawer
+            readonly property real room: visible ? implicitWidth + 12 : 0
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            leftPadding: 6
+            text: root.dragActive ? I18n.t("TRAY_DROP_TO_HIDE") : I18n.t("NO_HIDDEN_ICON")
+            color: root.hiding ? Theme.accent : Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize - 2
+        }
+        Item {
+            id: drawerRow
+            x: hint.room
+            height: parent.height
             enabled: root.expanded
             opacity: root.expanded ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.med } }
-            Repeater {
-                model: root.hiddenItems
-                delegate: TrayIcon { group: root.hiddenItems; inDrawer: true }
+            TrayLanding { tray: root; inDrawer: true }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: root.spacing
+                Repeater {
+                    model: root.hiddenItems
+                    delegate: TrayIcon { inDrawer: true }
+                }
             }
-        }
-        Text {
-            id: emptyText
-            visible: root.hiddenItems.length === 0
-            anchors.verticalCenter: parent.verticalCenter
-            leftPadding: 6
-            text: root.dragTarget === "hidden" ? I18n.t("TRAY_DROP_TO_HIDE") : I18n.t("NO_HIDDEN_ICON")
-            color: root.dragTarget === "hidden" ? Theme.accent : Theme.fgDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontSize - 2
         }
     }
 
@@ -296,10 +312,10 @@ Row {
             width: Math.max(diameter, countText.implicitWidth + Math.round(12 * Theme.ts))
             radius: height / 2
             // Hollow at rest, filled while the drawer is open.
-            color: root.dragTarget === "hidden" ? Theme.accentSoft
+            color: root.hiding ? Theme.accentSoft
                  : root.expanded ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0)
             border.width: 1.5
-            border.color: root.dragTarget === "hidden" ? Theme.accentLine : Theme.accent
+            border.color: root.hiding ? Theme.accentLine : Theme.accent
             scale: toggle.containsMouse ? 1.08 : 1
             Behavior on color { ColorAnimation { duration: Theme.fast } }
             Behavior on width { NumberAnimation { duration: Theme.fast } }
@@ -310,7 +326,7 @@ Row {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: -0.75 * Theme.ts
                 text: root.hiddenItems.length
-                color: root.expanded && root.dragTarget !== "hidden" ? Theme.accentInk : Theme.accent
+                color: root.expanded && !root.hiding ? Theme.accentInk : Theme.accent
                 font.family: Theme.font
                 font.pixelSize: Math.round(11 * Theme.ts)
                 font.weight: Font.Bold
@@ -320,15 +336,20 @@ Row {
     }
 
     // Icônes affichées
-    Row {
-        id: shownRow
+    Item {
+        id: shownArea
         anchors.verticalCenter: parent.verticalCenter
-        spacing: root.spacing
-        Repeater {
-            model: root.shownItems
-            delegate: TrayIcon { group: root.shownItems }
+        height: root.cell
+        width: root.rowWidth(false)
+        Behavior on width { enabled: root.dragActive; NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic } }
+        TrayLanding { tray: root }
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: root.spacing
+            Repeater {
+                model: root.shownItems
+                delegate: TrayIcon {}
+            }
         }
     }
-
-
 }

@@ -23,6 +23,50 @@ Singleton {
     // Whether its music is heard on this computer rather than on the phone or its headset.
     readonly property bool soundHere: topics.sound?.here ?? false
     property bool soundMoving: false
+
+    // One media volume for both, while its music is heard here: each follows the other. Bluetooth counts to 127.
+    readonly property var pcSink: Pipewire.defaultAudioSink
+    readonly property int pcVolume: pcSink?.ready && pcSink.audio ? Math.round(Math.min(1, pcSink.audio.volume) * 127) : -1
+    readonly property int phoneVolume: topics.sound?.volume ?? -1
+    readonly property bool oneVolume: soundHere && phoneVolume >= 0 && pcVolume >= 0
+    property real toldAt: 0         // when the phone was told a volume, and when it changed its own
+    property real heardAt: 0
+    // The phone comes with the volume it had last time: at first this computer's is the right one.
+    onOneVolumeChanged: if (oneVolume) { arriving.restart(); tellVolume.restart(); }
+    onPcVolumeChanged: if (oneVolume && !tellVolume.running) tellVolume.restart()
+    onPhoneVolumeChanged: {
+        const gap = Math.abs(phoneVolume - pcVolume);
+        if (!oneVolume || gap <= 1) return;
+        // One step of the phone is up to 9: it rounds what it is told
+        if (arriving.running) { if (gap > 9) tellVolume.restart(); return; }
+        if (Date.now() - toldAt < 700) return;
+        heardAt = Date.now();
+        pcSink.audio.volume = phoneVolume / 127;
+        if (phoneVolume > 0) pcSink.audio.muted = false;
+    }
+    Timer { id: arriving; interval: 3000 }
+    Timer {
+        id: tellVolume
+        interval: 120
+        onTriggered: {
+            if (!root.oneVolume || Math.abs(root.phoneVolume - root.pcVolume) <= 1) return;
+            if (Date.now() - root.heardAt < 400) { restart(); return; }
+            root.toldAt = Date.now();
+            root.runQuietly("sound.volume", root.pcVolume);
+        }
+    }
+    PwObjectTracker { objects: root.pcSink ? [root.pcSink] : [] }
+    // Its sound was also lowered by its own volume, and WirePlumber remembers it: that would count twice.
+    // wireplumber/ stops this from the next session on; until then it is put right after each change.
+    readonly property var soundNode: soundHere ? Pipewire.nodes.values.find(n => (n.name ?? "").startsWith("bluez_input." + (phone?.address ?? "?").replace(/:/g, "_"))) ?? null : null
+    readonly property string soundLowered: soundNode && oneVolume && calls.length === 0 ? soundNode.id + " " + phoneVolume : ""
+    onSoundLoweredChanged: if (soundLowered !== "") fullSound.restart()
+    Timer {
+        id: fullSound
+        interval: 60
+        onTriggered: if (root.soundNode) Quickshell.execDetached(["pw-cli", "set-param", String(root.soundNode.id), "Props", "{ volume: 1.0 }"])
+    }
+
     readonly property var battery: topics.battery ?? null
     readonly property string hotspot: topics.hotspot?.state ?? "off"      // off, asking, joining, on
     readonly property bool hotspotBusy: hotspot === "asking" || hotspot === "joining"
@@ -105,6 +149,13 @@ Singleton {
         const id = ++root.lastId;
         root.waiting[id] = done ?? null;
         socket.write(JSON.stringify({ id: id, do: name, value: value ?? null }) + "\n");
+        socket.flush();
+    }
+
+    // What the user did not ask for has no error to show.
+    function runQuietly(name: string, value: var): void {
+        if (!socket.connected) return;
+        socket.write(JSON.stringify({ id: 0, do: name, value: value }) + "\n");
         socket.flush();
     }
 
@@ -244,7 +295,7 @@ Singleton {
             topics = Object.assign({}, topics, { [message.topic]: message.value });
         } else if (message.id !== undefined) {
             const reason = message.error ? explain(message.error) : "";
-            if (reason !== "") error = reason;
+            if (reason !== "" && message.id !== 0) error = reason;
             const done = waiting[message.id];
             delete waiting[message.id];
             if (done) done(reason);

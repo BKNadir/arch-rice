@@ -84,6 +84,9 @@ link_files() {
     for f in "$DOT"/dbus/*.service; do
         link "$f" "$HOME/.local/share/dbus-1/services/$(basename "$f")"
     done
+    for f in "$DOT"/wireplumber/*.conf; do     # beside those of the user; read when the session starts
+        link "$f" "$HOME/.config/wireplumber/wireplumber.conf.d/$(basename "$f")"
+    done
 }
 
 install_links() {
