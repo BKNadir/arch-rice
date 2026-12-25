@@ -9,7 +9,12 @@ Scope {
     readonly property var s: Settings.data
 
     // Loaded again while the screens are off, nothing here remembers having put them out: light them, they rest again later.
-    Component.onCompleted: Hyprland.dispatch('hl.dsp.dpms({ action = "enable" })')
+    Component.onCompleted: rested(false)
+
+    function rested(on: bool): void {
+        if (!on) ShellState.wokeAt = Date.now();
+        Hyprland.dispatch(`hl.dsp.dpms({ action = "${on ? "disable" : "enable"}" })`);
+    }
 
     IdleMonitor {
         enabled: s.idleLock > 0 && !ShellState.stayAwake
@@ -22,7 +27,7 @@ Scope {
         enabled: s.idleScreenOff > 0 && !ShellState.stayAwake
         timeout: Math.max(1, s.idleScreenOff) * 60
         respectInhibitors: true
-        onIsIdleChanged: Hyprland.dispatch(`hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`)
+        onIsIdleChanged: rested(isIdle)
     }
 
     IdleMonitor {
@@ -47,7 +52,7 @@ Scope {
         enabled: ShellState.stayAwake && s.idleScreenOff > 0
         timeout: 600
         respectInhibitors: true
-        onIsIdleChanged: Hyprland.dispatch(`hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`)
+        onIsIdleChanged: rested(isIdle)
     }
 
     // A black veil, not the brightness: it works on every screen and leaves nothing to put back

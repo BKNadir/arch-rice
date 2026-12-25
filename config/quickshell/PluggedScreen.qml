@@ -14,6 +14,8 @@ Scope {
         function onRawEvent(event: var): void {
             if (event.name !== "monitoraddedv2") return;
             const name = event.data.split(",")[1] ?? "";
+            // Screens that wake up often vanish for a moment: they were not plugged in, and would go dark again
+            if (Date.now() - ShellState.wokeAt < 20000) return;
             if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(name) || /^(eDP|DSI|LVDS|HEADLESS|FALLBACK|Virtual)/.test(name)) return;
             root.fresh = root.fresh.filter(n => n !== name).concat([name]);
             settled.restart();
@@ -25,9 +27,12 @@ Scope {
         onTriggered: {
             const there = root.fresh.filter(n => Hyprland.monitors.values.some(m => m.name === n));
             root.fresh = [];
-            // In one go, the interface may start again meanwhile. Not while the screens are asleep.
+            if (there.length) ShellState.wokeAt = Date.now();      // the cut itself may make them vanish
+            // In one go, the interface may start again meanwhile. Not while the screens are asleep, nor when the PC just woke up.
             for (const name of there)
                 Quickshell.execDetached(["sh", "-c", 'hyprctl monitors | grep -q "dpmsStatus: 0" && exit; '
+                    + 'woke=$(systemctl show -P InactiveEnterTimestamp --timestamp=unix systemd-suspend.service); woke=${woke#@}; '
+                    + '[ $(($(date +%s) - ${woke:-0})) -lt 30 ] && exit; '
                     + 'set_to() { hyprctl dispatch "hl.dsp.dpms({ action = \\"$1\\", monitor = \\"$2\\" })"; }; '
                     + 'set_to disable "$1"; sleep 1; set_to enable "$1"', "sh", name]);
         }

@@ -34,8 +34,23 @@ Singleton {
     }
     Timer { interval: root.delay; running: root.asking; onTriggered: root.leave(true) }
 
-    // The other screen is unplugged, the lid still closed: systemd puts the PC to sleep, never unlocked
-    onOtherChanged: if (closed && !other && Displays.known) { leave(false); }
+    // The other screen is unplugged, the lid still closed: systemd puts the PC to sleep, never unlocked. Many screens
+    // vanish for a moment when they wake up, so systemd is held back until it is sure that the screen is gone.
+    property bool guarded: false
+    onOtherChanged: look()
+    onClosedChanged: look()
+    function look(): void {
+        if (closed && !other && guarded) { gone.start(); return; }
+        gone.stop();
+        guarded = closed && other;
+    }
+    Timer { id: gone; interval: 10000; onTriggered: { root.leave(false); release.restart(); } }
+    Timer { id: release; interval: 1000; onTriggered: if (!root.other) root.guarded = false }
+    Process {
+        running: root.guarded
+        command: ["systemd-inhibit", "--what=handle-lid-switch", "--mode=block", "--who=simple-arch-lid",
+            "--why=Another screen is on", "sleep", "infinity"]
+    }
 
     // screens.lua reads it, also when Hyprland reloads
     function tell(): void {

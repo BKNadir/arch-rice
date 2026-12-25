@@ -34,6 +34,7 @@ Singleton {
         function toggle(): void { stayAwake = !stayAwake; }
         function status(): string { return stayAwake ? "on" : "off"; }
     }
+    property double wokeAt: 0              // when the screens were last lit again (Idle.qml, PluggedScreen.qml)
     property bool calibrationOpen: false   // assistant d'étalonnage de la rotation
     property var oskWindow: null           // fenêtre du clavier, pour les focus grabs des menus
     property real oskDrag: 0               // 0..1 : clavier tiré par la barre du bas (suit le doigt)
