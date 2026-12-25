@@ -44,6 +44,7 @@ missed() { warn "$*"; NOT_DONE+=("$*"); }
 
 # The password is asked once, and stays valid until the end
 keep_sudo() {
+    export PACMAN_AUTH=sudo      # on its own, makepkg runs "sudo -k", which asks for the password every time
     sudo -v
     (while sleep 50 && kill -0 $$; do sudo -n -v; done) </dev/null >/dev/null 2>&1 &
 }
