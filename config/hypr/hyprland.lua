@@ -663,9 +663,23 @@ bind("ws.empty", mod .. " + Home", hl.dsp.focus({ workspace = "empty" }), "CAT_W
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
--- The lid of a laptop (Lid.qml)
-hl.bind("switch:on:Lid Switch",  hl.dsp.exec_cmd("qs ipc call lid set true"),  lck)
-hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("qs ipc call lid set false"), lck)
+-- The lid of a laptop (Lid.qml), whatever its maker calls it: the kernel tells which device has one
+local function lids(path)
+    local names, name, f = {}, nil, io.open(path or "/proc/bus/input/devices")
+    if f then
+        for line in f:lines() do
+            name = line:match('^N: Name="(.*)"$') or name
+            local low = line:match("^B: SW=.-(%x+)%s*$")        -- the first bit is the lid
+            if low and tonumber(low:sub(-1), 16) % 2 == 1 then names[#names + 1] = name end
+        end
+        f:close()
+    end
+    return names
+end
+for _, name in ipairs(lids()) do
+    hl.bind("switch:on:" .. name,  hl.dsp.exec_cmd("qs ipc call lid set true"),  lck)
+    hl.bind("switch:off:" .. name, hl.dsp.exec_cmd("qs ipc call lid set false"), lck)
+end
 
 bind("media.volume.up",   "XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
      "CAT_MEDIA|BIND_MEDIA_VOLUME|BIND_MEDIA_VOLUME_KEYS", rep, "VOL_UP", "CAT_MEDIA")
