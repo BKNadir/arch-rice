@@ -62,6 +62,7 @@ simple-arch update
 
 - Your settings are kept, and so are the files you changed: if you and the new version changed the same lines, nothing is updated and the file is named.
 - New packages and system files are handled too. The password is only asked when they are needed, before anything changes.
+- Only what changed is downloaded, and what was used to build a program is removed once it is installed.
 - `simple-arch check` says if there is a new version, `simple-arch version` gives yours.
 
 Installed before December 25, 2026? Do it by hand one last time: `cd ~/dotfiles && git pull && ./install.sh --links`.
@@ -79,7 +80,7 @@ The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xf
 
 ### The desktop
 
-- A bar made of islands: workspaces, clock, current music, network, sound, battery, application icons.
+- A bar made of islands: workspaces, clock, current music, network, sound, battery, application icons that you can drag to reorder or hide.
 - Application launcher, clipboard history, screenshots, notifications, screen lock.
 - Light, dark or **OLED** (pure black, set per screen, with burn-in protection).
 - Animated wallpaper picker.

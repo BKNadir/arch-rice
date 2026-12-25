@@ -62,6 +62,7 @@ simple-arch update
 
 - Tes réglages sont gardés, et les fichiers que tu as modifiés aussi : si toi et la nouvelle version avez changé les mêmes lignes, rien n'est mis à jour et le fichier est indiqué.
 - Les nouveaux paquets et les fichiers du système sont gérés aussi. Le mot de passe n'est demandé que s'il y en a, avant tout changement.
+- Seul ce qui a changé est téléchargé, et ce qui a servi à compiler un programme est supprimé une fois qu'il est installé.
 - `simple-arch check` dit s'il y a une nouvelle version, `simple-arch version` donne la tienne.
 
 Installé avant le 25 décembre 2026 ? Fais-le à la main une dernière fois : `cd ~/dotfiles && git pull && ./install.sh --links`.
@@ -79,7 +80,7 @@ Le script a été testé en machine virtuelle sur un Arch vierge et sur des inst
 
 ### Le bureau
 
-- Barre en îlots : bureaux, heure, musique en cours, réseau, son, batterie, icônes des applications.
+- Barre en îlots : bureaux, heure, musique en cours, réseau, son, batterie, icônes des applications, à glisser pour les ranger ou les cacher.
 - Lanceur d'applications, historique du presse-papiers, captures d'écran, notifications, verrouillage.
 - Clair, sombre ou **OLED** (noir pur, écran par écran, avec une protection contre le marquage).
 - Sélecteur de fonds d'écran animé.
