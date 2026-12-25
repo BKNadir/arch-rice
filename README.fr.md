@@ -81,7 +81,8 @@ Le script a été testé en machine virtuelle sur un Arch vierge et sur des inst
 ### Le bureau
 
 - Barre en îlots : bureaux, heure, musique en cours, réseau, son, batterie, icônes des applications, à glisser pour les ranger ou les cacher.
-- Lanceur d'applications, historique du presse-papiers, captures d'écran, notifications, verrouillage.
+- Lanceur : les applications les plus utilisées, toutes les autres, et une recherche qui trouve aussi les fenêtres ouvertes, les réglages et, au choix, les fichiers. Un clic droit désinstalle une application.
+- Historique du presse-papiers, captures d'écran, notifications, verrouillage.
 - Clair, sombre ou **OLED** (noir pur, écran par écran, avec une protection contre le marquage).
 - Sélecteur de fonds d'écran animé, avec un fond pour chacune des six couleurs du thème.
 - Interface traduite en **27 langues**.

@@ -97,6 +97,20 @@ Column {
                 id => act.run([root.bin + "qs-defaults", "startup", "add", id]))
         }
     }
+    CcCard {
+        width: root.w
+        title: I18n.t("LAUNCHER")
+        CcRow {
+            icon: "󰱼"
+            label: I18n.t("LAUNCH_FILES")
+            hint: I18n.t("LAUNCH_FILES_HINT")
+            separator: false
+            Toggle {
+                checked: Settings.data.launcherFiles
+                onToggled: Settings.data.launcherFiles = !Settings.data.launcherFiles
+            }
+        }
+    }
     Text {
         leftPadding: 4
         text: I18n.t("APPS_PER_DESKTOP")

@@ -81,7 +81,8 @@ The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xf
 ### The desktop
 
 - A bar made of islands: workspaces, clock, current music, network, sound, battery, application icons that you can drag to reorder or hide.
-- Application launcher, clipboard history, screenshots, notifications, screen lock.
+- Launcher: the applications used most, all the others, and a search that also finds open windows, settings and, if wanted, files. A right click uninstalls an application.
+- Clipboard history, screenshots, notifications, screen lock.
 - Light, dark or **OLED** (pure black, set per screen, with burn-in protection).
 - Animated wallpaper picker, with a wallpaper for each of the six theme colors.
 - Interface translated into **27 languages**.

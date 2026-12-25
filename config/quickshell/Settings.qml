@@ -178,6 +178,9 @@ Singleton {
             property string trayHidden: "[]"
             property bool trayDrag: true           // glisser-déposer des icônes dans la barre
 
+            // Launcher
+            property bool launcherFiles: false     // its search finds the files of the home folder too
+
             // My Phone
             property bool phoneCallPause: true     // pauses the music of this computer during a call
             property bool phoneBatteryAlert: true  // tells when the phone's battery is low

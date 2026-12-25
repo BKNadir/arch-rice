@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""What the launcher cannot do by itself.
+
+  qs-launcher files         finds files of the home folder by name: one search a line on the standard input,
+                            one line of JSON for each: {"query", "files": [{"path", "folder"}]}
+  qs-launcher about ID      where an application comes from, and what removing it does, as JSON
+  qs-launcher remove ID     uninstalls it; it asks for the password when one is needed
+
+Nothing is kept: the names are read when the launcher opens, and forgotten when it closes.
+"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import unicodedata
+
+HOME = os.path.expanduser("~")
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.dirname(HERE)
+ENGLISH = {**os.environ, "LC_ALL": "C"}
+
+
+# ---- files -----------------------------------------------------------------------------------
+
+SKIP = {"node_modules", "__pycache__", "target", "venv", "lost+found"}
+MOST = 400_000      # names kept in memory
+SHOWN = 8
+
+
+def plain(text):
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
+
+
+class Names:
+    def __init__(self):
+        self.found = []         # (plain name, name, folder it is in, is a folder, depth)
+        self.done = threading.Event()
+
+    def read(self):
+        """The nearest first. Hidden folders and other disks (network, phone) are left out."""
+        disk = os.stat(HOME).st_dev
+        level, depth = [HOME], 0
+        while level and len(self.found) < MOST:
+            deeper = []
+            for folder in level:
+                try:
+                    with os.scandir(folder) as entries:
+                        for entry in entries:
+                            if entry.name.startswith(".") or entry.name in SKIP:
+                                continue
+                            is_folder = entry.is_dir(follow_symlinks=False)
+                            self.found.append((plain(entry.name), entry.name, folder, is_folder, depth))
+                            if is_folder and entry.stat(follow_symlinks=False).st_dev == disk:
+                                deeper.append(entry.path)
+                except OSError:
+                    continue
+            level, depth = deeper, depth + 1
+        self.done.set()
+
+    def search(self, query):
+        words = plain(query).split()
+        if not words:
+            return []
+        kept = []
+        for name, shown, folder, is_folder, depth in list(self.found):
+            if all(word in name for word in words):
+                start = 0 if name.startswith(words[0]) else 1 if re.search(r"(^|[\W_])" + re.escape(words[0]), name) else 2
+                kept.append((start, depth, len(name), os.path.join(folder, shown), is_folder))
+        kept.sort()
+        return [{"path": path, "folder": is_folder} for *_, path, is_folder in kept[:SHOWN]]
+
+
+def files():
+    names = Names()
+    threading.Thread(target=names.read, daemon=True).start()
+    for line in sys.stdin:
+        query = line.rstrip("\n")
+        names.done.wait(1.5)
+        print(json.dumps({"query": query, "files": names.search(query)}, ensure_ascii=False), flush=True)
+
+
+# ---- where an application comes from ---------------------------------------------------------
+
+def tags():
+    """qs-app-tags knows the files of the applications already."""
+    path = os.path.join(HERE, "qs-app-tags")
+    loader = importlib.machinery.SourceFileLoader("app_tags", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("app_tags", loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(module)
+    return module
+
+
+def output(*command):
+    done = subprocess.run(command, capture_output=True, text=True, env=ENGLISH, stdin=subprocess.DEVNULL)
+    return done.returncode, done.stdout.strip(), done.stderr.strip()
+
+
+def of_the_desktop():
+    """The packages the desktop itself is made of: everything install.sh installs without asking."""
+    out = set()
+    folder = os.path.join(REPO, "packages")
+    for name in os.listdir(folder) if os.path.isdir(folder) else []:
+        if name.endswith(".txt") and name != "apps.txt":
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                out |= {line.split("#")[0].split()[0] for line in f if line.split("#")[0].strip()}
+    return out
+
+
+def about(app):
+    """kind: package, flatpak, snap, entry (only a file of the user) or desktop (part of this one)."""
+    if app.startswith("simple-arch-"):
+        return {"kind": "desktop"}
+    module = tags()
+    mine = os.path.join(module.USER_APPS, app)
+    if not os.path.lexists(mine):
+        mine = module.find(module.USER_APPS).get(app) if os.path.isdir(module.USER_APPS) else None
+    path = module.system_entries().get(app)
+    if mine:
+        real = os.path.realpath(mine)
+        if real.startswith(REPO + os.sep):
+            return {"kind": "desktop"}
+        copy = module.keys(module.read(real)).get(module.COPY) if os.path.exists(real) else None
+        if copy and os.path.realpath(copy).startswith(REPO + os.sep):
+            return {"kind": "desktop"}
+        path = path or (copy if copy and os.path.exists(copy) else None)
+    if not path:
+        return {"kind": "entry", "file": mine} if mine else {"kind": "none"}
+
+    if "/flatpak/" in path:
+        # …/flatpak/exports/share/applications/ID.desktop leads to …/flatpak/app/ID/…
+        real = os.path.realpath(path)
+        named = re.search(r"/flatpak/app/([^/]+)/", real)
+        return {"kind": "flatpak", "name": named[1] if named else app.removesuffix(".desktop"),
+                "user": path.startswith(HOME + os.sep)}
+    if "/snapd/" in path:
+        return {"kind": "snap", "name": app.split("_")[0]}
+
+    code, owner, _ = output("pacman", "-Qqo", path)
+    if code != 0:
+        return {"kind": "none"}
+    package = owner.splitlines()[0]
+    if package in of_the_desktop():
+        return {"kind": "desktop"}
+    code, listed, wrong = output("pacman", "-Rs", "--print", "--print-format", "%n %s", package)
+    if code != 0:
+        needed = re.findall(r"required by (\S+)", wrong + listed)
+        return {"kind": "package", "name": package, "needed": sorted(set(needed)) or ["?"]}
+    rows = [line.split() for line in listed.splitlines() if re.fullmatch(r"\S+ \d+", line)]
+    return {"kind": "package", "name": package, "needed": [], "also": [name for name, _ in rows if name != package],
+            "size": sum(int(size) for _, size in rows)}
+
+
+def remove(app):
+    what = about(app)
+    kind = what["kind"]
+    if kind == "entry":
+        return subprocess.run(["gio", "trash", "--", what["file"]]).returncode
+    if kind == "flatpak":
+        return subprocess.run(["flatpak", "uninstall", "--user" if what["user"] else "--system", "--noninteractive", "-y",
+                               what["name"]]).returncode
+    root = ["sudo", "-n"] if output("sudo", "-n", "true")[0] == 0 else ["pkexec"]
+    if kind == "snap":
+        return subprocess.run([*root, "snap", "remove", what["name"]]).returncode
+    if kind == "package" and not what["needed"]:
+        return subprocess.run([*root, "pacman", "-Rs", "--noconfirm", what["name"]], stdin=subprocess.DEVNULL).returncode
+    return 1
+
+
+def main():
+    match sys.argv[1:]:
+        case ["files"]:
+            files()
+        case ["about", app]:
+            print(json.dumps(about(app), ensure_ascii=False))
+        case ["remove", app]:
+            sys.exit(remove(app))
+        case _:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
