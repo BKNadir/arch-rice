@@ -229,6 +229,7 @@ La page n'apparaît que sur un PC qui a une caméra infrarouge ou un lecteur d'e
 - **Clavier tactile** complet, avec Ctrl, Alt, Super, AltGr et les flèches.
 - Rotation automatique de l'écran, du tactile et du stylet, avec un assistant qui apprend comment ton PC se replie et tourne.
 - Clavier et touchpad du PC coupés quand l'écran est replié.
+- **Capot fermé avec un autre écran** : l'écran du portable et la rotation s'éteignent, et tu as cinq secondes pour cliquer et continuer. Sinon, le PC se verrouille et se met en veille. S'il est gardé éveillé, il se verrouille seulement.
 
 ![Clavier tactile](docs/screenshots/keyboard.webp)
 
@@ -265,7 +266,7 @@ Il faut l'application « Lien avec Windows » sur le téléphone et un compte Mi
 
 Chaque PC a ses particularités. Un fichier Lua déposé dans `~/.config/hypr/custom/` ajoute une fonction, qui s'active ou se désactive dans *Réglages → Custom*. Ces fichiers restent sur ton PC et ne sont jamais envoyés dans le dépôt.
 
-Par exemple : verrouiller à la fermeture du capot, ou activer le pavé numérique lumineux d'un touchpad.
+Par exemple : activer le pavé numérique lumineux d'un touchpad.
 
 ## Raccourcis utiles
 

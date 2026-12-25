@@ -77,7 +77,7 @@ Singleton {
 
     // --- État dérivé ---------------------------------------------------------
     readonly property bool active: s.tabletMode === "tablette" || (s.tabletMode === "auto" && folded)
-    readonly property bool rotating: !rotationLocked && hasAccel
+    readonly property bool rotating: !rotationLocked && !Lid.closed && hasAccel
                                      && (s.autoRotate === "toujours" || (s.autoRotate === "tablette" && active))
     readonly property int transform: calibTesting ? sensorTransform
                                    : calibrating ? previewTransform

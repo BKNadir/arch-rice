@@ -229,6 +229,7 @@ The page only appears on a PC that has an infrared camera or a supported fingerp
 - Full **on-screen keyboard**, with Ctrl, Alt, Super, AltGr and the arrow keys.
 - Automatic rotation of the screen, touch and stylus, with an assistant that learns how your PC folds and turns.
 - The PC's own keyboard and touchpad are turned off while the screen is folded.
+- **Lid closed with another screen**: the laptop's screen and the rotation turn off, and you have five seconds to click and go on. Otherwise the PC locks and goes to sleep. When it is kept awake, it only locks.
 
 ![On-screen keyboard](docs/screenshots/keyboard.webp)
 
@@ -265,7 +266,7 @@ It needs the "Link to Windows" app on the phone and a Microsoft account. This pa
 
 Every PC has its quirks. A Lua file dropped in `~/.config/hypr/custom/` adds a feature, which can be turned on or off in *Settings → Custom*. These files stay on your PC and are never sent to the repository.
 
-For example: locking when the lid closes, or turning on a touchpad's illuminated number pad.
+For example: turning on a touchpad's illuminated number pad.
 
 ## Useful shortcuts
 

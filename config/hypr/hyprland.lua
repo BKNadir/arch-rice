@@ -59,7 +59,10 @@ local turned = nil      -- the built-in screen's rotation, given by the tablet s
 function qs_screens(rotation)
     turned = rotation or turned
     local first = { mode = ui.display_mode ~= "" and ui.display_mode or nil, scale = ui.display_scale > 0 and ui.display_scale or nil }
-    dofile(hypr .. "screens.lua").apply(hypr .. "qs-screens.tsv", first, turned)
+    local lid = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/qs-lid")       -- written by Lid.qml
+    local shut = lid and lid:read("l") == "closed"
+    if lid then lid:close() end
+    dofile(hypr .. "screens.lua").apply(hypr .. "qs-screens.tsv", first, turned, shut)
 end
 local screensOk, screensError = pcall(qs_screens)
 if not screensOk then io.stderr:write("screens: " .. tostring(screensError) .. "\n") end
@@ -660,6 +663,9 @@ bind("ws.empty", mod .. " + Home", hl.dsp.focus({ workspace = "empty" }), "CAT_W
 -- Touches multimédia (actives aussi écran verrouillé)
 local rep = { locked = true, repeating = true }
 local lck = { locked = true }
+-- The lid of a laptop (Lid.qml)
+hl.bind("switch:on:Lid Switch",  hl.dsp.exec_cmd("qs ipc call lid set true"),  lck)
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("qs ipc call lid set false"), lck)
 
 bind("media.volume.up",   "XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
      "CAT_MEDIA|BIND_MEDIA_VOLUME|BIND_MEDIA_VOLUME_KEYS", rep, "VOL_UP", "CAT_MEDIA")

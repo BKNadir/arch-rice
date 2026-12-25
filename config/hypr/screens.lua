@@ -86,8 +86,8 @@ local function load(path)
 end
 
 -- Sets every screen plugged in. `first` is what the built-in one takes when nothing is known (mode and scale may be
--- missing), `turned` its rotation when the tablet mode sees to it.
-function M.apply(path, first, turned)
+-- missing), `turned` its rotation when the tablet mode sees to it. `shut`: the lid is closed.
+function M.apply(path, first, turned, shut)
     local saved, all = load(path), {}
     for _, output in ipairs(OUTPUTS) do
         if plugged(output) then
@@ -102,6 +102,16 @@ function M.apply(path, first, turned)
             end
             all[#all + 1] = s
         end
+    end
+    -- Lid closed: the built-in screen is off, and what depended on it stands alone.
+    local inside, outside
+    for _, s in ipairs(all) do
+        if built_in(s.output) then inside = inside or s elseif s.use ~= "off" and not outside then outside = s end
+    end
+    if shut and inside and outside then
+        for _, s in ipairs(all) do if s.use == inside.output then s.use = "on" end end
+        if inside.main then inside.main, outside.main = false, true end
+        inside.use = "off"
     end
     -- A screen is only left off, or made a copy, while another one is there.
     local lit = {}
