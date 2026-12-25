@@ -25,6 +25,7 @@ SAME = 0.55          # how alike two faces have to be, from -1 to 1
 SAME_AT_ENROLL = 0.45    # the head is turned then
 ENOUGH = 3           # pictures that have to agree
 OTHERS = 12          # pictures of a stranger before giving up
+LASTING = 0.7        # seconds before a problem is told: one missed picture is not one
 NEAR = 90            # width of the face, in pixels
 GREY = {b"GREY", b"Y8  ", b"Y8I ", b"Y10 ", b"Y12 ", b"Y16 "}
 STEPS = ("front", "left", "right", "up", "down")
@@ -84,6 +85,29 @@ def pictures(device):
             yield grey(picture, int(stream.get(cv2.CAP_PROP_FRAME_HEIGHT)))
     finally:
         stream.release()
+
+
+def lit(stream):
+    """Only the pictures taken while the infrared lamp was on: on many PCs it blinks, one picture out of two is dark."""
+    recent = []
+    for picture in stream:
+        light = float(picture.mean())
+        recent = recent[-7:] + [light]
+        low, high = min(recent), max(recent)
+        if high - low > 3 and light < 0.9 * high and light < (low + high) / 2:
+            continue
+        yield picture
+
+
+def prepared(device):
+    """The pictures and what reads them, made ready at the same time: each takes about a second."""
+    from concurrent.futures import ThreadPoolExecutor
+    from itertools import chain, islice
+    with ThreadPoolExecutor(1) as pool:
+        eyes = pool.submit(Eyes)
+        stream = pictures(device)
+        first = list(islice(stream, 1))
+        return lit(chain(first, stream)), eyes.result()
 
 
 def grey(picture, height):
@@ -220,10 +244,13 @@ def show(cv2, picture, face):
 def learn(stream, eyes, say=tell, clock=time.monotonic, each=3, patience=12, limit=90):
     """Pictures of the head in every position. Returns their descriptions, or None."""
     taken, heights, step, count = [], [], 0, 0
-    start = since = last = clock()
+    start = since = last = fine = None
     shown = 0
     for picture in stream:
         now = clock()
+        if start is None:            # the camera takes its time to open, and its lamp to warm up
+            start = since = last = now
+            fine = now + 1
         if now - start > limit:
             say(error="timeout")
             return None
@@ -253,12 +280,14 @@ def learn(stream, eyes, say=tell, clock=time.monotonic, each=3, patience=12, lim
                     count, last = count + 1, now
         if hint in ("nobody", "several", "far", "light", "other"):
             since = max(since, now - patience + 4)       # time to come back
+        if not hint:
+            fine = max(fine, now)
         # A position that cannot be held is left out; looking straight cannot.
         if count >= (each + 2 if name == "front" else each) or (name != "front" and now - since > patience):
             step, count, since = step + 1, 0, now
         if now - shown > 0.066 or step == len(STEPS):
             shown = now
-            say(step=min(step, len(STEPS) - 1), steps=len(STEPS), name=STEPS[min(step, len(STEPS) - 1)], hint=hint,
+            say(step=min(step, len(STEPS) - 1), steps=len(STEPS), name=STEPS[min(step, len(STEPS) - 1)], hint=hint if now - fine > LASTING else "",
                 progress=round(min(1.0, (step + count / (each + 2)) / len(STEPS)), 3), **show(eyes.cv2, picture, face))
         if step == len(STEPS):
             break
@@ -277,7 +306,7 @@ def enroll(name):
         tell(error="camera" if not device else "missing")
         return 3
     try:
-        taken = learn(pictures(device), Eyes())
+        taken = learn(*prepared(device))
     except OSError:
         tell(error="busy")
         return 3
@@ -322,7 +351,7 @@ def verify(seconds):
     if not owner or not device or not ready():
         return 3
     try:
-        return recognise(pictures(device), Eyes(), owner, seconds)
+        return recognise(*prepared(device), owner, seconds)
     except OSError:
         return 3
 
