@@ -79,6 +79,22 @@ Singleton {
     }
     function next(): void { use((index + 1) % list.length); }
     Cmd { id: put }
+    // Kept until the end of the session, outside the interface: Hyprland may go back to the first one while the interface
+    // starts again (an update), and nobody would know which one was in use.
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session"
+    onIndexChanged: inUse.write()
+    onSeveralChanged: if (several) again.restart()      // the settings may be read after this
+    FileView {
+        id: inUse
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/simple-arch-layout"
+        blockLoading: true
+        printErrors: false
+        function read(): int {
+            const [name, at] = text().trim().split(" ");
+            return name === root.session ? Number(at) : -1;
+        }
+        function write(): void { if (read() !== root.index) setText(root.session + " " + root.index); }
+    }
     // Hyprland goes back to the first one when it reads its configuration again
     Connections {
         target: Hyprland
@@ -87,9 +103,9 @@ Singleton {
             else if (event.name === "activelayout" && root.several) look.restart();
         }
     }
-    Timer { id: again; interval: 250; onTriggered: if (root.several) put.run(["hyprctl", "switchxkblayout", "all", String(root.index)]) }
+    Timer { id: again; interval: 250; onTriggered: if (root.several) put.run(["hyprctl", "switchxkblayout", "all", String(Math.min(root.index, root.list.length - 1))]) }
     // Changed by something else, or the interface was loaded again
-    Timer { id: look; interval: 700; running: true; onTriggered: if (root.several && !again.running) devices.run(["hyprctl", "devices", "-j"]) }
+    Timer { id: look; interval: 700; onTriggered: if (root.several && !again.running) devices.run(["hyprctl", "devices", "-j"]) }
     Cmd {
         id: devices
         onDone: out => {
@@ -103,8 +119,18 @@ Singleton {
     // ---- What is printed on the keys: [{ "10": "&", … }], one per layout
     property var maps: []
     readonly property string wanted: Settings.data.kbLayout + "|" + Settings.data.kbVariant
-    onWantedChanged: reread.restart()
-    Component.onCompleted: reread.restart()
+    onWantedChanged: {
+        reread.restart();
+        // Before Hyprland reads the new list: when the one in use is no longer in it, it cuts off the interface, which stops
+        put.run(["hyprctl", "switchxkblayout", "all", String(Math.min(index, list.length - 1))]);
+    }
+    Component.onCompleted: {
+        reread.restart();
+        const at = inUse.read();
+        if (at < 0) { look.restart(); return; }
+        index = at;
+        again.restart();
+    }
     Timer { id: reread; interval: 50; onTriggered: reader.run([Quickshell.env("HOME") + "/.local/bin/qs-keymap", "show", Settings.data.kbLayout || "us", Settings.data.kbVariant]) }
     Cmd { id: reader; onDone: out => { try { root.maps = JSON.parse(out); } catch (e) {} } }
     readonly property var keys: maps[Math.min(index, maps.length - 1)] ?? ({})
