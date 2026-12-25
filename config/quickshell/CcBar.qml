@@ -9,6 +9,8 @@ Column {
 
     SettingsPanel { width: Math.min(parent.width, 760); fixedTab: "barre" }
 
+    CcBarIcons { width: Math.min(parent.width, 760) }
+
     CcCard {
         width: Math.min(parent.width, 760)
         title: I18n.t("CLOCK")

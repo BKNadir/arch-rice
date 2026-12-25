@@ -179,6 +179,10 @@ Singleton {
             property string trayHidden: "[]"
             property bool trayDrag: true           // glisser-déposer des icônes dans la barre
 
+            // Right island: order and hidden icons, see BarIcons
+            property string barOrder: "[]"
+            property string barHidden: "[]"
+
             // Launcher
             property bool launcherFiles: false     // its search finds the files of the home folder too
 

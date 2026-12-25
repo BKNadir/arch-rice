@@ -451,6 +451,7 @@ PanelWindow {
     // =================================================================
     Glass {
         id: rightIsland
+        opacity: rightRow.implicitWidth > 0 ? 1 : 0     // nothing left of it when every icon is hidden
         transform: Translate { x: bar.shiftX; y: bar.shiftY }
         anchors.right: parent.right
         anchors.top: parent.top

@@ -85,6 +85,7 @@ The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xf
 - Clipboard history, screenshots, notifications, screen lock.
 - Light, dark or **OLED** (pure black, set per screen, with burn-in protection).
 - Animated wallpaper picker, with a wallpaper for each of the six theme colors.
+- **Icons on the right of the bar**: each one can be hidden, and dragged into another place. In *Settings → Bar*.
 - **Compressed memory** (zram), from 0 to the memory of the PC: apps are not closed when it runs short. In *Settings → Storage*.
 - Interface translated into **27 languages**.
 - **Weather** in the central island, with an animated icon that follows the sky outside, and the next five days in its menu. City, unit, color or monochrome, animated or not: your choice.
