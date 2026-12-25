@@ -1,66 +1,260 @@
-[Lire en français](README.fr.md)
-
 # simple-arch
 
-A Wayland desktop for **Arch Linux**: **Hyprland** (Lua configuration) with an interface written
-entirely in **Quickshell** ("liquid glass" style), and a matching Quickshell **login screen**
-(greeter) that starts Hyprland or any other installed desktop (KDE, GNOME, Xfce…).
-The interface is translated into 27 languages.
+[Lire en français](README.fr.md)
 
-> **Work in progress**: this repository is still changing, and some parts may change or be
-> unstable.
+A small desktop environment for **Arch Linux**: the navigation of **Hyprland**, an interface written entirely in **Quickshell**, and everything needed to use a PC every day without going through the terminal. It is designed first for a convertible laptop, and works on a desktop PC too.
 
-## Preview
+> **Work in progress.** It is usable every day, but there are still bugs and some parts may change.
 
 ![Desktop](docs/screenshots/desktop.webp)
-![Control center](docs/screenshots/control-center.webp)
-![Launcher](docs/screenshots/launcher.webp)
-![Login screen](docs/screenshots/greeter.webp)
-![Session choice](docs/screenshots/greeter-sessions.webp)
+
+## Why this project
+
+Hyprland is a pleasure to navigate, but getting a complete desktop out of it often means putting everything together yourself. This is even more true on a convertible PC: an on-screen keyboard, screen rotation and a tablet mode are missing from most Linux desktops.
+
+simple-arch brings all of this together in a single environment, with three goals:
+
+- **easy to install and maintain**: a single script, and updates from the bar;
+- **functional before decorative**: what can be automated is;
+- **customizable**: complete settings, editable shortcuts and scripts specific to each PC.
+
+Most of the code was written with the help of AI. Development and testing are done on an **ASUS Zenbook Flip OLED (UX363EA)** and many VMs.
 
 ## Installation
 
-On an installed Arch Linux (base system, network and an account with sudo):
+You need Arch Linux already installed, an internet connection and an account that can use `sudo`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/BKNadir/simple-arch/main/bootstrap.sh | bash
 ```
 
-Or with the script, from the repository:
+Or from the repository:
 
 ```sh
 git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
-The script first asks which programs to add (browser, office, chat, games, VPN, yay, Flatpak…):
-those already installed are marked, and nothing is added unless you choose it. It also installs the
-driver for the graphics card it detects.
+The script takes care of the rest:
+
+1. it asks whether you want the **simple-arch login screen** or would rather keep yours;
+2. it asks which programs to add (browser, office, chat, games, VPN…); nothing is added unless you choose it, and what is already installed is shown;
+3. it installs the driver for the graphics card it detects;
+4. it sets up the desktop and the boot animation;
+5. it keeps a copy of your previous settings in `~/.dotfiles-backup-…`.
+
+**Restart** when it is done, log in, and the desktop opens. If you kept your own login screen, choose Hyprland in its list. With no login screen at all, log in on the text console and type `start-hyprland`.
+
+To change your mind about the login screen, run `install.sh` again: it asks the question again.
 
 ```sh
 ~/dotfiles/install.sh --apps   # choose other programs later
-~/dotfiles/install.sh --gpu    # show the drivers needed, without installing anything
+~/dotfiles/install.sh --gpu    # show the planned drivers without installing anything
 ```
 
-The programs offered are listed in `packages/apps.txt`.
+### On an Arch that already has a desktop
 
-Restart once the installation is finished.
+The script was tested in a virtual machine on a plain Arch and on KDE, GNOME, Xfce and Hyprland installations. The previous desktop stays installed and can be chosen when you log in. Good to know:
 
-## Updates
+- the previous login screen (SDDM, GDM, LightDM…) is only replaced if you ask for it, and it stays installed;
+- PulseAudio and jack2 are replaced by PipeWire: answer yes when pacman asks;
+- GNOME's screen lock only works with GDM: with GNOME, it is better to keep your login screen;
+- the Xfce Wayland session needs `labwc` to be installed.
 
-An icon appears in the bar when there are updates (pacman, the AUR with yay or paru, Flatpak, Snap). A click asks
-first, then installs everything: a package that cannot be updated is set aside, and a notification
-lists those with the reason. Another icon tells when the PC has to be restarted, or the session
-closed. The administrator password is only asked if `sudo` asks for it on this computer.
+## What it can do
+
+### The desktop
+
+- A bar made of islands: workspaces, clock, current music, network, sound, battery, application icons.
+- Application launcher, clipboard history, screenshots, notifications, screen lock.
+- Light, dark or **OLED** (pure black, set per screen, with burn-in protection).
+- Animated wallpaper picker.
+- Interface translated into **27 languages**.
+- **Weather** in the central island, with an animated icon that follows the sky outside, and the next five days in its menu. City, unit, color or monochrome, animated or not: your choice.
+- The **power button** opens a menu instead of switching the PC off at once.
+- Matching login screen, optional at installation, which also opens the other installed desktops.
+
+The central island: calendar, player and weather.
+
+![Central island](docs/screenshots/island.webp)
+
+![Weather icons](docs/screenshots/weather.webp)
+
+The launcher and the clipboard history:
+
+| ![Launcher](docs/screenshots/launcher.webp) | ![Clipboard history](docs/screenshots/clipboard.webp) |
+|:---:|:---:|
+| *Launcher* | *Clipboard history* |
+
+The wallpaper picker:
+
+![Wallpaper picker](docs/screenshots/wallpaper.webp)
+
+The login screen:
+
+![Login screen](docs/screenshots/greeter.webp)
+
+It opens the other installed desktops too:
+
+![Choice of the session](docs/screenshots/greeter-sessions.webp)
+
+<details>
+<summary><b>More of the desktop: notifications, help, power menu, lock screen, startup</b></summary>
+
+![Notifications](docs/screenshots/notification.webp)
+
+![Every shortcut](docs/screenshots/help.webp)
+
+![Power menu](docs/screenshots/power.webp)
+
+![Lock screen](docs/screenshots/lock.webp)
+
+![Startup](docs/screenshots/boot.webp)
+
+</details>
+
+### Settings
+
+Everything is set in a single window: network and VPN, Bluetooth, printers, screens, sound, power and charge limit, keyboard, mouse, default and startup applications, accounts, storage, accessibility, shortcuts…
+
+![Settings](docs/screenshots/settings-appearance.webp)
+
+<details>
+<summary><b>All 27 settings pages</b></summary>
+
+| ![Network and Internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
+|:---:|:---:|
+| *Network and Internet* | *Bluetooth* |
+| ![My Phone](docs/screenshots/settings-phone.webp) | ![Printers](docs/screenshots/settings-printers.webp) |
+| *My Phone* | *Printers* |
+| ![Appearance](docs/screenshots/settings-appearance.webp) | ![Wallpaper](docs/screenshots/settings-wallpaper.webp) |
+| *Appearance* | *Wallpaper* |
+| ![Animations](docs/screenshots/settings-animations.webp) | ![Windows](docs/screenshots/settings-windows.webp) |
+| *Animations* | *Windows* |
+| ![Bar and weather](docs/screenshots/settings-bar.webp) | ![Notifications](docs/screenshots/settings-notifications.webp) |
+| *Bar and weather* | *Notifications* |
+| ![Sound](docs/screenshots/settings-sound.webp) | ![Screens](docs/screenshots/settings-screens.webp) |
+| *Sound* | *Screens* |
+| ![Power](docs/screenshots/settings-power.webp) | ![Keyboard](docs/screenshots/settings-keyboard.webp) |
+| *Power* | *Keyboard* |
+| ![Mouse and touchpad](docs/screenshots/settings-mouse.webp) | ![Tablet](docs/screenshots/settings-tablet.webp) |
+| *Mouse and touchpad* | *Tablet* |
+| ![Applications](docs/screenshots/settings-applications.webp) | ![Language and region](docs/screenshots/settings-language.webp) |
+| *Applications* | *Language and region* |
+| ![Date and time](docs/screenshots/settings-date.webp) | ![Accounts](docs/screenshots/settings-accounts.webp) |
+| *Date and time* | *Accounts* |
+| ![Privacy and security](docs/screenshots/settings-security.webp) | ![Storage](docs/screenshots/settings-storage.webp) |
+| *Privacy and security* | *Storage* |
+| ![Updates](docs/screenshots/settings-updates.webp) | ![Accessibility](docs/screenshots/settings-accessibility.webp) |
+| *Updates* | *Accessibility* |
+| ![Shortcuts](docs/screenshots/settings-shortcuts.webp) | ![Custom](docs/screenshots/settings-custom.webp) |
+| *Shortcuts* | *Custom* |
+| ![System](docs/screenshots/settings-system.webp) |  |
+| *System* |  |
+
+</details>
+
+Common settings are also in the menus of the bar:
+
+| ![Wi-Fi](docs/screenshots/wifi.webp) | ![Sound](docs/screenshots/sound-menu.webp) |
+|:---:|:---:|
+| *Wi-Fi* | *Sound* |
+| ![System](docs/screenshots/system.webp) | ![Quick settings](docs/screenshots/quick-settings.webp) |
+| *System* | *Quick settings* |
+
+### Sound
+
+**Virtual channels** group applications together (media, browser, chat, games…). Each channel has two volumes: what you hear, and what others hear in the mix, for a stream for example.
+
+![Sound channels](docs/screenshots/sound-channels.webp)
+
+### Built-in tools
+
+- **Files**: tabs, two panes, drag and drop, network shares (SMB, NFS, SFTP, FTP, WebDAV) and the phone's storage.
+- **Calculator** with functions, variables and graphs.
+- **Task manager**.
+- **Updates** from the bar: pacman, AUR, Flatpak and Snap, with the reason when a package fails.
+
+![Files](docs/screenshots/files.webp)
+
+![Calculator](docs/screenshots/calculator.webp)
+
+![Graph](docs/screenshots/graph.webp)
+
+![Task manager](docs/screenshots/tasks.webp)
+
+### Tablet and convertible
+
+- Automatic switch to tablet mode when the screen is folded, with a larger interface.
+- Full **on-screen keyboard**, with Ctrl, Alt, Super, AltGr and the arrow keys.
+- Automatic rotation of the screen, touch and stylus, with an assistant that learns how your PC folds and turns.
+- The PC's own keyboard and touchpad are turned off while the screen is folded.
+
+![On-screen keyboard](docs/screenshots/keyboard.webp)
+
+![Portrait](docs/screenshots/portrait.webp)
+
+The assistant asks you to fold and turn the PC, and learns its sensors from it:
+
+<details>
+<summary><b>The calibration, step by step</b></summary>
+
+| ![1. Start](docs/screenshots/calibration-1.webp) | ![2. Fold the screen](docs/screenshots/calibration-2.webp) | ![3. Hold it in landscape](docs/screenshots/calibration-3.webp) |
+|:---:|:---:|:---:|
+| *1. Start* | *2. Fold the screen* | *3. Hold it in landscape* |
+| ![4. Turn it](docs/screenshots/calibration-4.webp) | ![5. Check the direction](docs/screenshots/calibration-5.webp) | ![6. Turn it over](docs/screenshots/calibration-6.webp) |
+| *4. Turn it* | *5. Check the direction* | *6. Turn it over* |
+| ![7. Try it](docs/screenshots/calibration-7.webp) | ![8. Unfold](docs/screenshots/calibration-8.webp) | ![9. Done](docs/screenshots/calibration-9.webp) |
+| *7. Try it* | *8. Unfold* | *9. Done* |
+
+</details>
+
+### My Phone
+
+Links an Android phone to the desktop, in the manner of Link to Windows: notifications, messages, calls, contacts, photos, the phone's apps and screen, file sending, clipboard, music, and a hotspot you can turn on from the PC.
+
+|    ![Home](docs/screenshots/my-phone.webp)     | ![Messages](docs/screenshots/my-phone-messages.webp) | ![Notifications](docs/screenshots/my-phone-notifications.webp) |
+| :--------------------------------------------: | :--------------------------------------------------: | :------------------------------------------------------------: |
+|                     *Home*                     |                      *Messages*                      |                        *Notifications*                         |
+| ![Calls](docs/screenshots/my-phone-calls.webp) |   ![Photos](docs/screenshots/my-phone-photos.webp)   |          ![Apps](docs/screenshots/my-phone-apps.webp)          |
+|                    *Calls*                     |                       *Photos*                       |                             *Apps*                             |
+
+It needs the "Link to Windows" app on the phone and a Microsoft account. This part is written in Rust, in `my-phone/`. It has been tried with few phones so far. This project is not affiliated with Microsoft.
+
+### The Custom area
+
+Every PC has its quirks. A Lua file dropped in `~/.config/hypr/custom/` adds a feature, which can be turned on or off in *Settings → Custom*. These files stay on your PC and are never sent to the repository.
+
+For example: locking when the lid closes, or turning on a touchpad's illuminated number pad.
 
 ## Useful shortcuts
 
 | Keys | Action |
 |---|---|
+| `Super + H` | Help: every shortcut |
 | `Super + Enter` | Terminal |
 | `Super + D` | Launcher |
-| `Super + I` | Control center |
-| `Super + H` | Help: all the shortcuts |
+| `Super + E` | Files |
+| `Super + C` | Calculator |
+| `Super + V` | Clipboard history |
+| `Super + I` | Settings |
+| `Super + W` | Wallpaper |
+| `Super + Q` | Close the window |
+| `Super + Shift + S` | Capture an area |
 | `Super + L` | Lock |
 | `Super + Ctrl + Q` | Power menu |
-| `Super + Shift + B` | Restart Quickshell |
+| `Ctrl + Shift + Esc` | Task manager |
+
+They can be changed in *Settings → Shortcuts*.
+
+## Known limits
+
+- Arch Linux only.
+- Tested on little hardware: NVIDIA cards and other convertible PCs have not been tried yet.
+- The installer does not recognize a Snap program that is already installed.
+
+## Thanks
+
+- [Hyprland](https://hypr.land) and [Quickshell](https://quickshell.org), without which none of this would exist.
+- [qs-wallpaper-picker](https://github.com/magetsu002/qs-wallpaper-picker) by magetsu002, whose look inspired the wallpaper picker.
+- [Open-Meteo](https://open-meteo.com), which provides the weather data.

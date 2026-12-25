@@ -2,66 +2,259 @@
 
 [Read in English](README.md)
 
-Bureau Wayland pour **Arch Linux** : **Hyprland** (config Lua) avec une interface entièrement
-écrite en **Quickshell** (style « verre liquide »), et un **gestionnaire de session** (greeter)
-Quickshell aux mêmes couleurs, qui lance Hyprland ou tout autre DE installé (KDE, GNOME, Xfce…).
-Interface traduite en 27 langues.
+Un petit environnement de bureau pour **Arch Linux** : la navigation de **Hyprland**, une interface entièrement écrite en **Quickshell**, et tout ce qu'il faut pour se servir d'un PC au quotidien sans passer par le terminal. Il est pensé d'abord pour un portable convertible, et marche aussi sur un PC fixe.
 
-> **Projet en cours de développement** : le dépôt évolue encore, certaines parties peuvent
-> changer ou être instables.
-
-## Aperçu
+> **Projet en cours de développement.** Il est utilisable au quotidien, mais il reste des bugs et certaines parties peuvent changer.
 
 ![Bureau](docs/screenshots/desktop.webp)
-![Centre de contrôle](docs/screenshots/control-center.webp)
-![Lanceur](docs/screenshots/launcher.webp)
-![Gestionnaire de session](docs/screenshots/greeter.webp)
-![Choix de la session](docs/screenshots/greeter-sessions.webp)
+
+## Pourquoi ce projet
+
+La navigation de Hyprland est très agréable, mais il faut souvent tout assembler soi-même pour obtenir un bureau complet. C'est encore plus vrai sur un PC convertible : clavier tactile, rotation de l'écran et mode tablette manquent sur la plupart des bureaux Linux.
+
+simple-arch réunit tout cela dans un seul environnement, avec trois objectifs :
+
+- **facile à installer et à maintenir** : un seul script, et les mises à jour depuis la barre ;
+- **fonctionnel avant d'être décoratif** : ce qui peut être automatisé l'est ;
+- **personnalisable** : réglages complets, raccourcis modifiables et scripts propres à chaque PC.
+
+Le code a été écrit en grande partie avec l'aide de l'IA. Le développement et les essais se font sur un **ASUS Zenbook Flip OLED (UX363EA)** et dans de nombreuses VM.
 
 ## Installation
 
-Sur un Arch Linux installé (base + réseau + un compte avec sudo) :
+Il faut un Arch Linux déjà installé, une connexion internet et un compte qui peut utiliser `sudo`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/BKNadir/simple-arch/main/bootstrap.sh | bash
 ```
 
-Ou avec le script, depuis le dépôt :
+Ou depuis le dépôt :
 
 ```sh
 git clone https://github.com/BKNadir/simple-arch.git ~/dotfiles
 ~/dotfiles/install.sh
 ```
 
-Le script demande d'abord quels logiciels ajouter (navigateur, bureautique, discussion, jeux, VPN,
-yay, Flatpak…) : ce qui est déjà installé est indiqué, et rien n'est ajouté sans être choisi. Il
-installe aussi le pilote de la carte graphique détectée.
+Le script s'occupe du reste :
+
+1. il demande si tu veux l'**écran de connexion de simple-arch** ou garder le tien ;
+2. il demande quels logiciels ajouter (navigateur, bureautique, discussion, jeux, VPN…) ; rien n'est ajouté sans être choisi, et ce qui est déjà installé est indiqué ;
+3. il installe le pilote de la carte graphique détectée ;
+4. il met en place le bureau et l'animation de démarrage ;
+5. il garde une copie de tes anciens réglages dans `~/.dotfiles-backup-…`.
+
+**Redémarre** à la fin, connecte-toi, et le bureau s'ouvre. Si tu as gardé ton écran de connexion, choisis Hyprland dans sa liste. Sans aucun écran de connexion, connecte-toi dans la console et tape `start-hyprland`.
+
+Pour changer d'avis sur l'écran de connexion, relance `install.sh` : il repose la question.
 
 ```sh
 ~/dotfiles/install.sh --apps   # choisir d'autres logiciels plus tard
 ~/dotfiles/install.sh --gpu    # voir les pilotes prévus, sans rien installer
 ```
 
-La liste proposée est dans `packages/apps.txt`.
+### Sur un Arch qui a déjà un bureau
 
-Redémarrer une fois l'installation terminée.
+Le script a été testé en machine virtuelle sur un Arch vierge et sur des installations de KDE, GNOME, Xfce et Hyprland. L'ancien bureau reste installé et se choisit à la connexion. À savoir :
 
-## Mises à jour
+- l'ancien écran de connexion (SDDM, GDM, LightDM…) n'est remplacé que si tu le demandes, et il reste installé ;
+- PulseAudio et jack2 sont remplacés par PipeWire : il faut répondre oui à pacman ;
+- le verrouillage d'écran de GNOME ne marche qu'avec GDM : avec GNOME, mieux vaut garder ton écran de connexion ;
+- la session Xfce Wayland demande d'installer `labwc`.
 
-Une icône apparaît dans la barre quand il y a des mises à jour (pacman, l'AUR avec yay ou paru, Flatpak, Snap). Un
-clic demande d'abord confirmation, puis installe tout : un paquet qui ne peut pas être mis à jour est
-mis de côté, et une notification en donne la liste avec la raison. Une autre icône prévient quand il
-faut redémarrer le PC ou fermer la session. Le mot de passe administrateur n'est demandé que si `sudo`
-le demande sur cet ordinateur.
+## Ce qu'il sait faire
+
+### Le bureau
+
+- Barre en îlots : bureaux, heure, musique en cours, réseau, son, batterie, icônes des applications.
+- Lanceur d'applications, historique du presse-papiers, captures d'écran, notifications, verrouillage.
+- Clair, sombre ou **OLED** (noir pur, écran par écran, avec une protection contre le marquage).
+- Sélecteur de fonds d'écran animé.
+- Interface traduite en **27 langues**.
+- **Météo** dans l'îlot central, avec une icône animée qui suit le temps qu'il fait dehors, et les cinq prochains jours dans son menu. Ville, unité, couleur ou monochrome, animée ou non : au choix.
+- Le **bouton d'alimentation** ouvre un menu au lieu d'éteindre le PC d'un coup.
+- Écran de connexion aux mêmes couleurs, au choix à l'installation, qui ouvre aussi les autres bureaux installés.
+
+L'îlot central : calendrier, lecteur et météo.
+
+![Îlot central](docs/screenshots/island.webp)
+
+![Icônes de la météo](docs/screenshots/weather.webp)
+
+Le lanceur et l'historique du presse-papiers :
+
+| ![Lanceur](docs/screenshots/launcher.webp) | ![Historique du presse-papiers](docs/screenshots/clipboard.webp) |
+|:---:|:---:|
+| *Lanceur* | *Historique du presse-papiers* |
+
+Le sélecteur de fonds d'écran :
+
+![Sélecteur de fonds d'écran](docs/screenshots/wallpaper.webp)
+
+L'écran de connexion :
+
+![Écran de connexion](docs/screenshots/greeter.webp)
+
+Il ouvre aussi les autres bureaux installés :
+
+![Choix de la session](docs/screenshots/greeter-sessions.webp)
+
+<details>
+<summary><b>Le reste du bureau : notifications, aide, menu d'alimentation, verrouillage, démarrage</b></summary>
+
+![Notifications](docs/screenshots/notification.webp)
+
+![Tous les raccourcis](docs/screenshots/help.webp)
+
+![Menu d'alimentation](docs/screenshots/power.webp)
+
+![Écran verrouillé](docs/screenshots/lock.webp)
+
+![Démarrage](docs/screenshots/boot.webp)
+
+</details>
+
+### Les réglages
+
+Tout se règle dans une seule fenêtre : réseau et VPN, Bluetooth, imprimantes, écrans, son, énergie et limite de charge, clavier, souris, applications par défaut et au démarrage, comptes, stockage, accessibilité, raccourcis…
+
+![Réglages](docs/screenshots/settings-appearance.webp)
+
+<details>
+<summary><b>Les 27 pages de réglages</b></summary>
+
+| ![Réseau et internet](docs/screenshots/settings-network.webp) | ![Bluetooth](docs/screenshots/settings-bluetooth.webp) |
+|:---:|:---:|
+| *Réseau et internet* | *Bluetooth* |
+| ![My Phone](docs/screenshots/settings-phone.webp) | ![Imprimantes](docs/screenshots/settings-printers.webp) |
+| *My Phone* | *Imprimantes* |
+| ![Apparence](docs/screenshots/settings-appearance.webp) | ![Fond d'écran](docs/screenshots/settings-wallpaper.webp) |
+| *Apparence* | *Fond d'écran* |
+| ![Animations](docs/screenshots/settings-animations.webp) | ![Fenêtres](docs/screenshots/settings-windows.webp) |
+| *Animations* | *Fenêtres* |
+| ![Barre et météo](docs/screenshots/settings-bar.webp) | ![Notifications](docs/screenshots/settings-notifications.webp) |
+| *Barre et météo* | *Notifications* |
+| ![Son](docs/screenshots/settings-sound.webp) | ![Écrans](docs/screenshots/settings-screens.webp) |
+| *Son* | *Écrans* |
+| ![Énergie](docs/screenshots/settings-power.webp) | ![Clavier](docs/screenshots/settings-keyboard.webp) |
+| *Énergie* | *Clavier* |
+| ![Souris et pavé tactile](docs/screenshots/settings-mouse.webp) | ![Tablette](docs/screenshots/settings-tablet.webp) |
+| *Souris et pavé tactile* | *Tablette* |
+| ![Applications](docs/screenshots/settings-applications.webp) | ![Langue et région](docs/screenshots/settings-language.webp) |
+| *Applications* | *Langue et région* |
+| ![Date et heure](docs/screenshots/settings-date.webp) | ![Comptes](docs/screenshots/settings-accounts.webp) |
+| *Date et heure* | *Comptes* |
+| ![Confidentialité et sécurité](docs/screenshots/settings-security.webp) | ![Stockage](docs/screenshots/settings-storage.webp) |
+| *Confidentialité et sécurité* | *Stockage* |
+| ![Mises à jour](docs/screenshots/settings-updates.webp) | ![Accessibilité](docs/screenshots/settings-accessibility.webp) |
+| *Mises à jour* | *Accessibilité* |
+| ![Raccourcis](docs/screenshots/settings-shortcuts.webp) | ![Custom](docs/screenshots/settings-custom.webp) |
+| *Raccourcis* | *Custom* |
+| ![Système](docs/screenshots/settings-system.webp) |  |
+| *Système* |  |
+
+</details>
+
+Les réglages courants sont aussi dans les menus de la barre :
+
+| ![Wi-Fi](docs/screenshots/wifi.webp) | ![Son](docs/screenshots/sound-menu.webp) |
+|:---:|:---:|
+| *Wi-Fi* | *Son* |
+| ![Système](docs/screenshots/system.webp) | ![Réglages rapides](docs/screenshots/quick-settings.webp) |
+| *Système* | *Réglages rapides* |
+
+### Le son
+
+Des **canaux virtuels** regroupent les applications (média, navigateur, discussion, jeux…). Chaque canal a deux volumes : ce que tu entends, et ce que les autres entendent dans le mix, par exemple pour un direct.
+
+![Canaux de son](docs/screenshots/sound-channels.webp)
+
+### Les outils intégrés
+
+- **Fichiers** : onglets, deux panneaux, glisser-déposer, partages réseau (SMB, NFS, SFTP, FTP, WebDAV) et mémoire du téléphone.
+- **Calculatrice** avec fonctions, variables et courbes.
+- **Gestionnaire des tâches**.
+- **Mises à jour** depuis la barre : pacman, AUR, Flatpak et Snap, avec la raison si un paquet échoue.
+
+![Fichiers](docs/screenshots/files.webp)
+
+![Calculatrice](docs/screenshots/calculator.webp)
+
+![Courbe](docs/screenshots/graph.webp)
+
+![Gestionnaire des tâches](docs/screenshots/tasks.webp)
+
+### Tablette et convertible
+
+- Passage automatique en mode tablette quand l'écran est replié, avec une interface plus grande.
+- **Clavier tactile** complet, avec Ctrl, Alt, Super, AltGr et les flèches.
+- Rotation automatique de l'écran, du tactile et du stylet, avec un assistant qui apprend comment ton PC se replie et tourne.
+- Clavier et touchpad du PC coupés quand l'écran est replié.
+
+![Clavier tactile](docs/screenshots/keyboard.webp)
+
+![En portrait](docs/screenshots/portrait.webp)
+
+L'assistant demande de replier et de tourner le PC, et apprend ainsi ses capteurs :
+
+<details>
+<summary><b>Le calibrage, étape par étape</b></summary>
+
+| ![1. Départ](docs/screenshots/calibration-1.webp) | ![2. Replier l'écran](docs/screenshots/calibration-2.webp) | ![3. Tenir en paysage](docs/screenshots/calibration-3.webp) |
+|:---:|:---:|:---:|
+| *1. Départ* | *2. Replier l'écran* | *3. Tenir en paysage* |
+| ![4. Tourner](docs/screenshots/calibration-4.webp) | ![5. Vérifier le sens](docs/screenshots/calibration-5.webp) | ![6. Retourner](docs/screenshots/calibration-6.webp) |
+| *4. Tourner* | *5. Vérifier le sens* | *6. Retourner* |
+| ![7. Essayer](docs/screenshots/calibration-7.webp) | ![8. Déplier](docs/screenshots/calibration-8.webp) | ![9. Terminé](docs/screenshots/calibration-9.webp) |
+| *7. Essayer* | *8. Déplier* | *9. Terminé* |
+
+</details>
+
+### My Phone
+
+Relie un téléphone Android au bureau, à la manière de Link to Windows : notifications, messages, appels, contacts, photos, applications et écran du téléphone, envoi de fichiers, presse-papiers, musique et partage de connexion allumé depuis le PC.
+
+| ![Accueil](docs/screenshots/my-phone.webp) | ![Messages](docs/screenshots/my-phone-messages.webp) | ![Notifications](docs/screenshots/my-phone-notifications.webp) |
+|:---:|:---:|:---:|
+| *Accueil* | *Messages* | *Notifications* |
+| ![Appels](docs/screenshots/my-phone-calls.webp) | ![Photos](docs/screenshots/my-phone-photos.webp) | ![Applications](docs/screenshots/my-phone-apps.webp) |
+| *Appels* | *Photos* | *Applications* |
+
+Il faut l'application « Lien avec Windows » sur le téléphone et un compte Microsoft. Cette partie est écrite en Rust, dans `my-phone/`. Elle a été essayée avec peu de téléphones. Ce projet n'est pas lié à Microsoft.
+
+### La zone Custom
+
+Chaque PC a ses particularités. Un fichier Lua déposé dans `~/.config/hypr/custom/` ajoute une fonction, qui s'active ou se désactive dans *Réglages → Custom*. Ces fichiers restent sur ton PC et ne sont jamais envoyés dans le dépôt.
+
+Par exemple : verrouiller à la fermeture du capot, ou activer le pavé numérique lumineux d'un touchpad.
 
 ## Raccourcis utiles
 
 | Touches | Action |
 |---|---|
+| `Super + H` | Aide : tous les raccourcis |
 | `Super + Entrée` | Terminal |
 | `Super + D` | Lanceur |
-| `Super + I` | Centre de contrôle |
-| `Super + H` | Aide : tous les raccourcis |
+| `Super + E` | Fichiers |
+| `Super + C` | Calculatrice |
+| `Super + V` | Historique du presse-papiers |
+| `Super + I` | Réglages |
+| `Super + W` | Fond d'écran |
+| `Super + Q` | Fermer la fenêtre |
+| `Super + Shift + S` | Capturer une zone |
 | `Super + L` | Verrouiller |
 | `Super + Ctrl + Q` | Menu d'alimentation |
-| `Super + Shift + B` | Redémarrer Quickshell |
+| `Ctrl + Shift + Échap` | Gestionnaire des tâches |
+
+Ils se changent dans *Réglages → Raccourcis*.
+
+## Limites connues
+
+- Arch Linux uniquement.
+- Testé sur peu de matériel : les cartes NVIDIA et les autres PC convertibles n'ont pas encore été essayés.
+- Un logiciel Snap déjà installé n'est pas reconnu par le script d'installation.
+
+## Remerciements
+
+- [Hyprland](https://hypr.land) et [Quickshell](https://quickshell.org), sans qui rien de tout ça n'existerait.
+- [qs-wallpaper-picker](https://github.com/magetsu002/qs-wallpaper-picker) de magetsu002, dont l'allure a inspiré le sélecteur de fonds d'écran.
+- [Open-Meteo](https://open-meteo.com), qui fournit les données météo.
