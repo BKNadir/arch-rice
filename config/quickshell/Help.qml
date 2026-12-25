@@ -73,19 +73,21 @@ PanelWindow {
             // Même action sur plusieurs raccourcis : une seule ligne, plusieurs combinaisons
             const row = byName[cat].rows.find(r => r.text === hy.text);
             if (row) row.keys.push(keys);
-            else byName[cat].rows.push({ text: hy.text, keys: [keys] });
+            // The English words are found too, whatever the language is
+            else byName[cat].rows.push({ text: hy.text, keys: [keys],
+                words: I18n.plain(hy.text + " " + (I18n.fallback[rawText] ?? "")) });
         }
         categories = order;
     }
 
     readonly property var filtered: {
-        const q = query.trim().toLowerCase();
+        const q = I18n.plain(query), words = q.split(" ");
         if (q === "") return categories;
         const res = [];
         for (const c of categories) {
-            const catMatch = c.name.toLowerCase().includes(q);
-            const rows = c.rows.filter(r => catMatch || r.text.toLowerCase().includes(q)
-                                        || r.keys.some(k => k.join(" ").toLowerCase().includes(q)));
+            const catMatch = I18n.plain(c.name).includes(q);
+            const rows = c.rows.filter(r => catMatch || words.every(w => r.words.includes(w))
+                                        || r.keys.some(k => I18n.plain(k.join(" ")).includes(q)));
             if (rows.length > 0) res.push({ name: c.name, icon: c.icon, rows: rows });
         }
         return res;

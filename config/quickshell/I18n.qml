@@ -72,6 +72,11 @@ Singleton {
         return r;
     }
 
+    // For searches: no accents, no capitals, "Super + X" as "super x"
+    function plain(text: string): string {
+        return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[+\s]+/g, " ").trim();
+    }
+
     // Hyprland bind description "CATEGORY|TEXT[|KEYS]", each part a key or plain text.
     function parts(desc: string): var {
         const p = desc.split("|");
