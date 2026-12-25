@@ -38,6 +38,11 @@ Singleton {
 
     function runAction(action: string): void {
         if (action === "random") pickRandom();
+        // Never chosen yet: the one of the theme's own color
+        else if (action === "first") {
+            const own = root.files.find(f => f.endsWith("/simple-arch-blue.jpg"));
+            if (own) root.set(own); else pickRandom();
+        }
         else if (action === "next") step(1);
         else if (action === "prev") step(-1);
     }
@@ -82,7 +87,7 @@ Singleton {
             root.scan();
         }
         onLoadFailed: {
-            root.pendingAction = "random";
+            root.pendingAction = "first";
             root.scan();
         }
     }

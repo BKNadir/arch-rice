@@ -126,6 +126,9 @@ set_up() {   # <old>
     # git removes a file before writing the new one: Hyprland reads its configuration in between, and keeps saying it is missing
     ! touches '^config/hypr/' || hyprctl reload >/dev/null 2>&1 || true
     "$DOT/install.sh" --refresh-links
+    # Only the new ones: a wallpaper the user deleted does not come back
+    local -a walls; mapfile -t walls < <(git diff --name-only --no-renames --diff-filter=A "$1" HEAD -- wallpapers/)
+    [ ${#walls[@]} -eq 0 ] || "$DOT/install.sh" --wallpapers "${walls[@]/#/$DOT/}"
     # Links to programs that are gone
     find "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/dbus-1/services" \
         -maxdepth 1 -xtype l -lname "$DOT/*" -delete 2>/dev/null || true

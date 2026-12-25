@@ -584,6 +584,13 @@ install_my_phone() {
     [ -d "$old/debug" ] || rm -rf "$old"
 }
 
+# One per color of the theme, beside the wallpapers of the user: "wallpaper" in their pictures folder
+install_wallpapers() {
+    local wall file; wall="$("$DOT/bin/wallpaper-thumbs" --dir)"
+    mkdir -p "$wall"
+    for file; do [ -e "$wall/${file##*/}" ] || cp "$file" "$wall/"; done
+}
+
 install_user() {
     info "User folders (Pictures, Documents…)"
     xdg-user-dirs-update || true
@@ -601,16 +608,7 @@ install_user() {
             git clone -q --depth 1 "https://github.com/$plug.git" "$omz/custom/plugins/${plug#*/}" || warn "$plug could not be downloaded"
     done
 
-    # Wallpapers: a folder in the pictures of the user
-    local wall; wall="$("$DOT/bin/wallpaper-thumbs" --dir)"
-    mkdir -p "$wall"
-    if ! find "$wall" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | grep -q .; then
-        info "Default wallpaper: $wall/simple-arch.png"
-        mkdir -p "$wall"
-        magick -size 3840x2160 -define gradient:angle=135 gradient:'#1b1f3a'-'#5b3a8c' \
-            \( -size 3840x2160 radial-gradient:'#7aa2ff66'-'#00000000' \) -compose screen -composite \
-            "$wall/simple-arch.png"
-    fi
+    install_wallpapers "$DOT"/wallpapers/*.jpg
 
     if [ -n "$WANT_GREETER" ]; then
         info "Sharing the theme with the login screen"
@@ -649,6 +647,8 @@ elif [ "${1:-}" = "--refresh-links" ]; then
     link_files
 elif [ "${1:-}" = "--refresh-system" ]; then
     refresh_system "${@:2}"
+elif [ "${1:-}" = "--wallpapers" ]; then
+    install_wallpapers "${@:2}"
 elif [ "${1:-}" = "--my-phone" ]; then
     install_my_phone
 elif [ "${1:-}" = "--gpu" ]; then
