@@ -148,22 +148,26 @@ Column {
                 { icon: "󰒓", tip: I18n.t("SETTINGS"), run: () => ShellState.togglePanel("settings") },
                 { icon: "󰌌", tip: I18n.t("SHORTCUTS"), run: () => ShellState.toggleHelp() },
                 { icon: "󰓅", tip: I18n.t("TASK_MANAGER"), run: () => { ShellState.closeAll(); Quickshell.execDetached(["qs", "ipc", "call", "tasks", "open"]); } },
-                { icon: "⏻", tip: I18n.t("POWER_SUPPLY"), run: () => ShellState.togglePower() }
+                { awake: true, tip: I18n.t("AWAKE"), run: () => ShellState.stayAwake = !ShellState.stayAwake }
             ]
             delegate: MouseArea {
                 id: b
                 required property var modelData
+                // Zzz when the PC may go to sleep, a cup of coffee when it is kept awake
+                readonly property bool awake: modelData.awake ?? false
+                readonly property bool on: awake && ShellState.stayAwake
                 width: (root.width - 32) / 5
                 height: 44
                 hoverEnabled: true
+                acceptedButtons: awake ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: modelData.run()
+                onClicked: mouse => mouse.button === Qt.RightButton ? ShellState.openControl("energie") : modelData.run()
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.radius
-                    color: b.containsMouse ? Theme.surfaceHi : Theme.surface
+                    color: b.on ? Theme.accentSoft : b.containsMouse ? Theme.surfaceHi : Theme.surface
                     border.width: 1
-                    border.color: b.containsMouse ? Theme.borderHi : Theme.border
+                    border.color: b.on ? Theme.accentLine : b.containsMouse ? Theme.borderHi : Theme.border
                     scale: b.pressed ? 0.94 : 1
                     Behavior on color { ColorAnimation { duration: Theme.med } }
                     Behavior on scale { SpringAnimation { spring: 5 * Theme.sk; damping: Math.min(1, 0.28 * Theme.dk) } }
@@ -172,8 +176,8 @@ Column {
                     anchors.centerIn: parent
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: b.modelData.icon
-                        color: Theme.fg
+                        text: !b.awake ? b.modelData.icon : b.on ? "󰅶" : "󰒲"
+                        color: b.on ? Theme.accent : Theme.fg
                         font.family: Theme.iconFont
                         font.pixelSize: 16
                     }

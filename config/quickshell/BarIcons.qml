@@ -1,12 +1,15 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 
 // The icons of the right island: their order, and the ones the user does not want to see.
 // Kept in the settings (barOrder, barHidden); an icon the settings do not know takes its default place.
 Singleton {
     id: root
 
+    // With a battery, the awake mode is in its menu; without one there is no such menu, and it has its own icon
+    readonly property bool battery: UPower.displayDevice?.isLaptopBattery ?? false
     // From left to right
     readonly property var all: [
         { id: "tray",      icon: "󰀻", label: "TRAY_AREA" },
@@ -21,7 +24,7 @@ Singleton {
         { id: "awake",     icon: "󰅶", label: "BAR_AWAKE" },
         { id: "battery",   icon: "󰁹", label: "BATTERY" },
         { id: "power",     icon: "⏻", label: "BIND_UI_POWER" }
-    ]
+    ].filter(i => i.id !== (battery ? "awake" : "battery"))
     readonly property var ids: all.map(i => i.id)
 
     function list(text: string): var {
