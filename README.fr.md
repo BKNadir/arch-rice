@@ -118,7 +118,9 @@ Il ouvre aussi les autres bureaux installés :
 <details>
 <summary><b>Le reste du bureau : notifications, aide, menu d'alimentation, verrouillage, démarrage</b></summary>
 
-![Notifications](docs/screenshots/notification.webp)
+| ![Notifications](docs/screenshots/notification.webp) | ![La cloche de la barre](docs/screenshots/notification-bell.webp) |
+|:---:|:---:|
+| *Notifications* | *La cloche de la barre* |
 
 Elles arrivent sur l'écran que vous utilisez, à l'endroit choisi : un coin ou le milieu d'un côté. Celles d'une même application sont empilées ; poussez-en une vers le bord pour la fermer. Celles que vous avez manquées attendent derrière la cloche de la barre jusqu'à la fin de la session.
 

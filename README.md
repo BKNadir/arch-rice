@@ -118,7 +118,9 @@ It opens the other installed desktops too:
 <details>
 <summary><b>More of the desktop: notifications, help, power menu, lock screen, startup</b></summary>
 
-![Notifications](docs/screenshots/notification.webp)
+| ![Notifications](docs/screenshots/notification.webp) | ![The bell of the bar](docs/screenshots/notification-bell.webp) |
+|:---:|:---:|
+| *Notifications* | *The bell of the bar* |
 
 They come on the screen you are using, at the place you choose: a corner, or the middle of a side. Those of one application are stacked; push one to the side to close it. The ones you missed wait behind the bell of the bar until the end of the session.
 
