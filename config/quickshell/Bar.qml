@@ -44,7 +44,9 @@ PanelWindow {
     Binding { target: bar.contentItem; property: "opacity"; value: bar.covered ? 0 : 1 }
 
     // Seuls les îlots captent la souris ; les espaces entre eux laissent passer les clics.
-    mask: covered ? noMask : islandsMask
+    // The whole bar while a tray icon is dragged: it would be let go as soon as the pointer leaves the island.
+    property bool trayDragging: false
+    mask: covered ? noMask : trayDragging ? null : islandsMask
     Region {
         id: islandsMask
         Region { item: leftIsland }

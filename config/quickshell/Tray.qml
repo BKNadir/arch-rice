@@ -93,10 +93,11 @@ Row {
         dragActive = true;
         expanded = true;        // the drawer says that icons can be dropped there
     }
+    onDragActiveChanged: if (barWindow?.trayDragging !== undefined) barWindow.trayDragging = dragActive
     // Where the icon would land, with the pointer at `x` in root
     function updateDrag(x: real): void {
         dragToDrawer = dragFromDrawer ? x < drawer.x + drawer.width + spacing : x <= shownArea.x - spacing;
-        const origin = dragToDrawer ? drawer.x + drawerRow.x : shownArea.x;
+        const origin = dragToDrawer ? drawer.x : shownArea.x;
         const others = (dragToDrawer ? hiddenItems : shownItems).length - (dragToDrawer === dragFromDrawer ? 1 : 0);
         dragTo = Math.max(0, Math.min(others, Math.round((x - origin - cell / 2) / step)));
     }
@@ -251,9 +252,12 @@ Row {
 
         Text {
             id: hint
-            // Always there while an icon of the bar is dragged, beside the hidden ones
+            // Always there while an icon of the bar is dragged, at the right of the hidden ones
             visible: root.hiddenItems.length === 0 || root.dragActive && !root.dragFromDrawer
             readonly property real room: visible ? implicitWidth + 12 : 0
+            x: drawer.width - room
+            opacity: root.expanded ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.med } }
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 6
             text: root.dragActive ? I18n.t("TRAY_DROP_TO_HIDE") : I18n.t("NO_HIDDEN_ICON")
@@ -263,7 +267,6 @@ Row {
         }
         Item {
             id: drawerRow
-            x: hint.room
             height: parent.height
             enabled: root.expanded
             opacity: root.expanded ? 1 : 0
