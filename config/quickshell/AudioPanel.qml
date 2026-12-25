@@ -122,6 +122,15 @@ Column {
             onClicked: Pipewire.preferredDefaultAudioSource = modelData
         }
     }
+    // For the microphone in use only, whichever it is
+    CcRow {
+        visible: root.source !== null
+        icon: "󱑽"
+        label: I18n.t("MIC_NOISE")
+        hint: root.embedded ? I18n.t("MIC_NOISE_HINT") : ""
+        separator: false
+        Toggle { checked: Channels.micFilter; onToggled: Channels.filterMic(!Channels.micFilter) }
+    }
 
     // ---- Applications ----
     SectionTitle { text: I18n.t("APPS"); visible: root.streams.length > 0 }

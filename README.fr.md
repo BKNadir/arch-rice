@@ -193,7 +193,7 @@ Dans l'autre sens, Remmina (RDP, VNC et SSH) est proposé à l'installation. Une
 
 Des **canaux virtuels** regroupent les applications (média, navigateur, discussion, jeux…). Chaque canal a deux volumes : ce que tu entends, et ce que les autres entendent dans le mix, par exemple pour un direct.
 
-Une **réduction de bruit** du micro (Réglages → Son) enlève le bruit autour de toi et ce que joue le PC, pour toutes les applications qui utilisent le micro habituel. Elle est éteinte au départ.
+Une **réduction de bruit** du micro (menu Son, sous le micro) enlève le bruit autour de toi et ce que joue le PC, pour toutes les applications qui utilisent le micro habituel. Elle est éteinte au départ.
 
 ![Canaux de son](docs/screenshots/sound-channels.webp)
 
