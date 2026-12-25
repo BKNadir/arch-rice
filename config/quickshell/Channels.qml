@@ -10,7 +10,9 @@ Singleton {
 
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-channels"
     property var conf: ({})             // { channels: [{ id, name, icon, kind, auto, outputs, inputs }], apps: { id: { name, match, channels } }, mixName, off, micFilter }
-    readonly property var list: conf.channels ?? []
+    // "System" comes first, and always stays: it takes what has no other place
+    readonly property var list: (conf.channels ?? []).slice().sort((a, b) => (autoOf(b) === "system") - (autoOf(a) === "system"))
+    function isSystem(ch: var): bool { return ch.id === autoChannels.system; }
     readonly property var apps: conf.apps ?? {}
     readonly property bool on: list.length > 0 && !conf.off
     function turn(on: bool): void { save({ off: !on }); }
@@ -42,8 +44,8 @@ Singleton {
     // ---- By kind: a channel in auto mode takes the apps of its kind that were not placed by hand,
     // and "system" takes all those left
     readonly property var kinds: ({
-        media: { name: "MEDIA", icon: "󰝚" }, browser: { name: "BIND_BROWSER", icon: "󰖟" }, messaging: { name: "MESSAGING", icon: "󰍡" },
-        games: { name: "GAMES", icon: "󰊴" }, system: { name: "SYSTEM", icon: "󰒓" }
+        system: { name: "SYSTEM", icon: "󰒓" }, media: { name: "MEDIA", icon: "󰝚" }, browser: { name: "BIND_BROWSER", icon: "󰖟" }, messaging: { name: "MESSAGING", icon: "󰍡" },
+        games: { name: "GAMES", icon: "󰊴" }
     })
     function kindOf(categories: var): string {
         const has = (...l) => l.some(c => categories.includes(c));
@@ -53,7 +55,7 @@ Singleton {
             : has("AudioVideo", "Audio", "Video", "Music", "Player", "TV") ? "media" : "";
     }
     function addKinds(names: var): void { add(names.map(k => ({ name: I18n.t(kinds[k].name), icon: kinds[k].icon, kind: k, auto: k }))); }
-    function autoOf(ch: var): string { return kinds[ch.auto] ? ch.auto : ""; }
+    function autoOf(ch: var): string { return ch.kind === "system" ? "system" : kinds[ch.auto] ? ch.auto : ""; }
     readonly property var autoChannels: {
         const by = {};
         for (const ch of list) {
@@ -144,7 +146,7 @@ Singleton {
         a[app] = { name: from.name, match: from.match, channels: (from.channels ?? []).filter(c => c !== id) };
         save({ apps: a });
     }
-    function remove(id: string): void { save({ channels: list.filter(c => c.id !== id), apps: without(id, "") }); }
+    function remove(id: string): void { if (id !== autoChannels.system) save({ channels: list.filter(c => c.id !== id), apps: without(id, "") }); }
 
     FileView {
         id: file

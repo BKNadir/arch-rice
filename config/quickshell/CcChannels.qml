@@ -29,7 +29,8 @@ Column {
     function switchAuto(ch: var): void {
         if (Channels.autoOf(ch) !== "") { Channels.edit(ch.id, { auto: "" }); return; }
         if (Channels.kinds[ch.kind]) { Channels.edit(ch.id, { auto: ch.kind }); return; }
-        ShellState.askPick(ch.name, Object.keys(Channels.kinds).map(k => ({ value: k, label: I18n.t(Channels.kinds[k].name) })), "", k => Channels.edit(ch.id, { auto: k }));
+        ShellState.askPick(ch.name, Object.keys(Channels.kinds).filter(k => k !== "system" || !Channels.autoChannels.system)
+            .map(k => ({ value: k, label: I18n.t(Channels.kinds[k].name) })), "", k => Channels.edit(ch.id, { auto: k }));
     }
     function addDevice(ch: var, kind: string): void {
         const left = root[kind].filter(n => !(ch[kind] ?? []).includes(n.name));
@@ -247,6 +248,7 @@ Column {
                         id: autoChip
                         readonly property string kind: Channels.autoOf(channel.ch)
                         visible: !channel.naming
+                        enabled: !Channels.isSystem(channel.ch)
                         anchors.right: parent.right
                         anchors.rightMargin: 36
                         anchors.verticalCenter: parent.verticalCenter
@@ -267,6 +269,7 @@ Column {
                         }
                     }
                     Round {
+                        visible: !Channels.isSystem(channel.ch)
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         icon: "󰍴"
