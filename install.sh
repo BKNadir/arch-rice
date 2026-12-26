@@ -89,10 +89,19 @@ link_files() {
     done
 }
 
+# Archives open in the DE's file manager, unless something else was chosen for them
+archives_default() {
+    local list="$HOME/.config/mimeapps.list"
+    ! grep -qs '^application/zip=' "$list" || return 0
+    # shellcheck disable=SC2046
+    xdg-mime default simple-arch-archives.desktop $(sed -n 's/^MimeType=//p' "$DOT/applications/simple-arch-archives.desktop" | tr ';' ' ') || true
+}
+
 install_links() {
     link_files
     # Folders open in the DE's file manager
     xdg-mime default simple-arch-folder.desktop inode/directory || true
+    archives_default
     # KDE, if it is installed too: its own file manager there, and it leaves the GTK theme of the DE alone
     [ -e "$HOME/.config/kde-mimeapps.list" ] ||
         printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop;\n' > "$HOME/.config/kde-mimeapps.list"
@@ -645,6 +654,7 @@ if [ "${1:-}" = "--links" ]; then
     install_links
 elif [ "${1:-}" = "--refresh-links" ]; then
     link_files
+    archives_default
 elif [ "${1:-}" = "--refresh-system" ]; then
     refresh_system "${@:2}"
 elif [ "${1:-}" = "--wallpapers" ]; then

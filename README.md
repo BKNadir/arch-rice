@@ -207,6 +207,8 @@ A microphone **noise reduction** (Sound menu, under the microphone) removes the 
 ### Built-in tools
 
 - **Files**: tabs, two panes, drag and drop, network shares (SMB, NFS, SFTP, FTP, WebDAV) and the phone's storage.
+  - **Preview**: one click on a file shows what it holds beside the list: pictures, videos, music, PDF, text and code, Word, Excel, PowerPoint, OpenDocument, e-books, fonts, archives. `F3` hides or shows it.
+  - **Archives**: opens zip, 7z, rar, tar.* and others, creates zip, 7z and tar.gz, with a password if wanted.
 - **Calculator** with functions, variables and graphs.
 - **Task manager**.
 - **Updates** from the bar: simple-arch itself, pacman, AUR, Flatpak and Snap, with the reason when a package fails.
@@ -236,7 +238,7 @@ The page only appears on a PC that has an infrared camera or a supported fingerp
 - Full **on-screen keyboard**, with Ctrl, Alt, Super, AltGr and the arrow keys.
 - Automatic rotation of the screen, touch and stylus, with an assistant that learns how your PC folds and turns.
 - The PC's own keyboard and touchpad are turned off while the screen is folded.
-- **Lid closed with another screen**: the laptop's screen and the rotation turn off, and you have five seconds to click and go on. Otherwise the PC locks and goes to sleep. When it is kept awake, it only locks.
+- **Lid closed with another screen**: the laptop's screen and the rotation turn off, and you have five seconds to click or press a key and go on. Otherwise the PC locks and goes to sleep. When it is kept awake, it only locks. Settings → Power changes that time, or turns the question off: the PC then stays on.
 
 ![On-screen keyboard](docs/screenshots/keyboard.webp)
 
@@ -283,6 +285,7 @@ For example: turning on a touchpad's illuminated number pad.
 | `Super + Enter` | Terminal |
 | `Super + D` | Launcher |
 | `Super + E` | Files |
+| `Super + M` | Music player: opens the default one, or shows / hides those in the background |
 | `Super + C` | Calculator |
 | `Super + V` | Clipboard history |
 | `Super + I` | Settings |

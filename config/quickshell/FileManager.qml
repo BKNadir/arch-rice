@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 
 // The file manager's windows: one per screen, opened on the one in use. They share the clipboard,
 // and files can be dragged from one to the other.
-//   Super + E   |   qs ipc call files toggle | open | openPath <path/uri> | close | split
+//   Super + E   |   qs ipc call files toggle | open | openPath <path/uri> | openArchive <path/uri> | close | split
 Scope {
     id: root
 
@@ -44,6 +44,11 @@ Scope {
         function openPath(path: string): void {
             const w = root.here() ?? root.add();
             if (path !== "") Qt.callLater(() => w.openPath(path));
+        }
+        // Default application of the archives
+        function openArchive(path: string): void {
+            const w = root.here() ?? root.add();
+            if (path !== "") Qt.callLater(() => w.openArchive(path));
         }
         function close(): void { (root.here() ?? windows.instances.find(w => w.open))?.close(); }
         function split(): void { root.here()?.toggleSplit(); }

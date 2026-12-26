@@ -42,6 +42,9 @@ python
 libnotify
 imagemagick
 ffmpeg
+poppler
+7zip
+libarchive
 pacman-contrib
 qt6ct
 breeze

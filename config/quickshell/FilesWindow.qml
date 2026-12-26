@@ -17,6 +17,7 @@ FloatingWindow {
     implicitHeight: 860
     color: "transparent"
     readonly property string helper: Quickshell.env("HOME") + "/.local/bin/qs-files"
+    readonly property string archiver: Quickshell.env("HOME") + "/.local/bin/qs-archive"
     readonly property string homeUri: Quickshell.env("HOME") !== "" ? "file://" + Quickshell.env("HOME") : "file:///"
 
     // onglets : [{ title, left: snapshot, right: snapshot|null, split: bool, active: "left"|"right" }]
@@ -34,7 +35,7 @@ FloatingWindow {
     property string toast: ""
     property bool toastBad: false
 
-    property var dialog: null         // { mode: mkdir|touch|rename, title, value, parentUri, target }
+    property var dialog: null         // { mode: mkdir|touch|rename|compress|unlock, title, value, parentUri, target }
     property var confirmReq: null     // { title, text, button, action }
     property var contextMenu: null    // { pane, entry, x, y }
     property bool shareOpen: false
@@ -215,6 +216,41 @@ FloatingWindow {
         tabs = tabs.slice();
     }
 
+    // ---- Archives (bin/qs-archive)
+    // An archive opened from elsewhere: its folder is shown, then what to do with it is asked.
+    property string archiveToAsk: ""
+    function openArchive(path: string): void {
+        const uri = path.includes("://") ? path : "file://" + path.split("/").map(encodeURIComponent).join("/");
+        openPath(uri.replace(/\/[^\/]*$/, "") || "/");
+        archiveToAsk = uri;
+    }
+    function askAboutArchive(pane): void {
+        if (archiveToAsk === "" || pane !== activePane) return;
+        const plain = u => { try { return decodeURIComponent(u); } catch (e) { return u; } };
+        const i = pane.shown.findIndex(x => plain(x.uri) === plain(archiveToAsk));
+        archiveToAsk = "";
+        if (i < 0) return;
+        const e = pane.shown[i];
+        pane.selectOnly(i);
+        confirmReq = { title: I18n.t("ARCHIVE_EXTRACT_ASK"), text: e.displayName || e.name, button: I18n.t("EXTRACT_HERE"), safe: true, action: () => extract(e, "") };
+    }
+    function extract(entry, password: string): void {
+        const pane = activePane;
+        runOp([archiver, "extract", entry.uri], password + "\n", I18n.t("ARCHIVE_EXTRACTED"), res => {
+            if (res.ok) pane.selectedUris = [res.uri];
+            else if (res.error === "PWD_NEEDED" || res.error === "ERR_PWD_WRONG")
+                openDialog({ mode: "unlock", title: I18n.t("ARCHIVE_LOCKED"), entry: entry });
+        });
+    }
+    function promptCompress(): void {
+        const sel = selectedUris();
+        if (sel.length === 0) { win.showToast(I18n.t("NO_FILE_SELECTED"), true); return; }
+        const e = activePane.entries.find(x => x.uri === sel[0]);
+        const name = sel.length > 1 ? locationLabel(activePane.uri) : e.isDir ? e.name : e.name.replace(/(.)\.[^.]*$/, "$1");
+        openDialog({ mode: "compress", title: I18n.t("COMPRESS"), value: name.replace(/^\.+|\//g, "") || "archive", parentUri: activePane.uri, files: sel });
+    }
+    property string archiveKind: ".zip"
+
     // ---- Opérations ---------------------------------------------------------
     Cmd {
         id: opCmd
@@ -222,7 +258,8 @@ FloatingWindow {
             win.busy = false;
             let res = {};
             try { res = JSON.parse(out.trim()); } catch (e) { res = { ok: false, error: out || I18n.t("ERR_UNKNOWN") }; }
-            if (!res.ok) win.showToast(I18n.t(res.error || "") || I18n.t("ERR_OPERATION"), true);
+            if (res.error === "PWD_NEEDED") {}      // it is asked for
+            else if (!res.ok) win.showToast(I18n.t(res.error || "") || I18n.t("ERR_OPERATION"), true);
             else if (win.opLabel !== "") win.showToast(win.opLabel, false);
             const after = win.opAfter;
             win.opAfter = null;
@@ -309,15 +346,27 @@ FloatingWindow {
     function openDialog(d): void {
         dialog = d;
         dialogField.text = d.value ?? "";
-        Qt.callLater(() => dialogField.input.forceActiveFocus());
+        dialogPwd.text = "";
+        Qt.callLater(() => (d.mode === "unlock" ? dialogPwd : dialogField).input.forceActiveFocus());
     }
     function submitDialog(): void {
         const d = dialog;
         if (!d) return;
+        if (d.mode === "unlock") {
+            if (dialogPwd.text === "") return;
+            dialog = null;
+            extract(d.entry, dialogPwd.text);
+            return;
+        }
         const value = dialogField.text.trim();
         if (value === "") return;
         if (d.mode === "mkdir") runOp([helper, "mkdir", d.parentUri, value], "", I18n.t("FOLDER_CREATED"));
         else if (d.mode === "touch") runOp([helper, "touch", d.parentUri, value], "", I18n.t("FILE_CREATED"));
+        else if (d.mode === "compress") {
+            const pane = activePane;
+            runOp([archiver, "create", d.parentUri, value.replace(/\//g, "-") + archiveKind].concat(d.files), (archiveKind === ".tar.gz" ? "" : dialogPwd.text) + "\n",
+                  I18n.t("ARCHIVE_CREATED"), res => { if (res.ok) pane.selectedUris = [res.uri]; });
+        }
         else if (d.mode === "rename") runOp([helper, "rename", d.target, value], "", I18n.t("RENAMED"));
         dialog = null;
     }
@@ -382,7 +431,7 @@ FloatingWindow {
 
     // ---- Menu contextuel ----------------------------------------------------
     function openContext(pane, entry, x: real, y: real): void {
-        contextMenu = { pane: pane, entry: entry, x: Math.min(x, card.width - 220), y: Math.min(y, card.height - 360) };
+        contextMenu = { pane: pane, entry: entry, x: Math.min(x, card.width - 220), y: y };
     }
 
     // Files dropped on a pane, from here or from another application: asks what to do with them.
@@ -436,6 +485,7 @@ FloatingWindow {
         if (ctrl && key === Qt.Key_N) { win.promptNewFile(); event.accepted = true; return; }
         if (key === Qt.Key_F2) { win.promptRename(); event.accepted = true; return; }
         if (key === Qt.Key_Delete) { win.actionDelete(); event.accepted = true; return; }
+        if (key === Qt.Key_F3) { Settings.data.filesPeek = !Settings.data.filesPeek; event.accepted = true; return; }
         if (key === Qt.Key_F5) { win.actionRefresh(); event.accepted = true; return; }
         if (alt && key === Qt.Key_Left) { activePane.goBack(); event.accepted = true; return; }
         if (alt && key === Qt.Key_Right) { activePane.goForward(); event.accepted = true; return; }
@@ -624,6 +674,7 @@ FloatingWindow {
             locField.input.selectAll();
         }
         function selectAll(): void { list.selectAll(); }
+        function selectOnly(i: int): void { list.moveTo(i, 0); }
         function moveKey(key: int, mods: int): bool { return list.key(key, mods); }
         function toggleCursor(): void { if (cursorIndex >= 0) list.toggle(cursorIndex); }
 
@@ -667,7 +718,10 @@ FloatingWindow {
                     const alive = new Set(pane.entries.map(e => e.uri));
                     pane.selectedUris = pane.selectedUris.filter(u => alive.has(u));
                     if (pane.cursorIndex >= pane.shown.length) pane.cursorIndex = pane.shown.length - 1;
-                    if (pane.manager) pane.manager.onPaneNavigated(pane);
+                    if (pane.manager) {
+                        pane.manager.onPaneNavigated(pane);
+                        pane.manager.askAboutArchive(pane);
+                    }
                 }
             }
         }
@@ -1047,8 +1101,10 @@ FloatingWindow {
                 ToolButton { icon: "󰑮"; label: I18n.t("MOVE_TO_OTHER"); enabled: win.isSplit; onClicked: win.actionTransfer(true) }
                 ToolButton { icon: "󰏫"; label: I18n.t("RENAME"); onClicked: win.promptRename() }
                 ToolButton { icon: "󰩹"; label: I18n.t("DELETE"); onClicked: win.actionDelete() }
+                ToolButton { icon: "󰗄"; label: I18n.t("COMPRESS"); onClicked: win.promptCompress() }
                 ToolButton { icon: "󰖟"; label: I18n.t("SHARE_NET"); onClicked: win.openShareDialog() }
                 ToolButton { icon: "󰑓"; label: I18n.t("REFRESH"); onClicked: win.actionRefresh() }
+                ToolButton { icon: "󱂫"; label: I18n.t("PREVIEW"); active: Settings.data.filesPeek; onClicked: Settings.data.filesPeek = !Settings.data.filesPeek }
             }
         }
 
@@ -1253,7 +1309,8 @@ FloatingWindow {
                 anchors.leftMargin: 8
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                anchors.right: parent.right
+                anchors.right: peek.left
+                anchors.rightMargin: peek.on ? 8 : 0
                 spacing: 8
 
                 FilePane {
@@ -1275,6 +1332,23 @@ FloatingWindow {
                     height: panesRow.height
                     active: false
                 }
+            }
+
+            FilePeek {
+                id: peek
+                on: Settings.data.filesPeek && win.open
+                visible: on
+                width: on ? Math.round(Math.min(360, content.width * 0.3)) : 0
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                entry: {
+                    const p = win.activePane, sel = p.selectedUris;
+                    return sel.length === 1 ? p.entries.find(e => e.uri === sel[0]) ?? null : null;
+                }
+                onOpenAsked: e => win.openEntry(e, win.activePane)
+                onExtractAsked: e => win.extract(e, "")
+                onCloseAsked: Settings.data.filesPeek = false
             }
         }
 
@@ -1323,7 +1397,7 @@ FloatingWindow {
                 Rectangle {
                     visible: win.contextMenu !== null
                     x: win.contextMenu ? win.contextMenu.x : 0
-                    y: win.contextMenu ? win.contextMenu.y : 0
+                    y: Math.max(8, Math.min(win.contextMenu ? win.contextMenu.y : 0, overlayLayer.height - height - 8))
                     width: 210
                     height: (win.contextMenu?.drop ? dropCol : menuCol).implicitHeight + 12
                     radius: 10
@@ -1333,6 +1407,7 @@ FloatingWindow {
                     Column {
                         id: menuCol
                         visible: !win.contextMenu?.drop
+                        readonly property bool trash: (win.contextMenu?.pane?.uri ?? "").startsWith("trash:")
                         x: 6; y: 6
                         width: parent.width - 12
                         spacing: 1
@@ -1367,6 +1442,8 @@ FloatingWindow {
                             signal activated(var entry)
                         }
                         MenuItem { icon: "󰈑"; label: I18n.t("OPEN_BTN"); onActivated: e => win.openEntry(e, win.activePane) }
+                        MenuItem { icon: "󰛫"; label: I18n.t("EXTRACT_HERE"); visible: FileInfo.isArchive(win.contextMenu?.entry) && !menuCol.trash; onActivated: e => win.extract(e, "") }
+                        MenuItem { icon: "󰗄"; label: I18n.t("COMPRESS"); visible: !menuCol.trash; onActivated: e => win.promptCompress() }
                         MenuItem { icon: "󰆏"; label: I18n.t("COPY"); onActivated: e => { win.actionCopy(false); } }
                         MenuItem { icon: "󰆐"; label: I18n.t("CUT"); onActivated: e => { win.actionCopy(true); } }
                         MenuItem { icon: "󰆒"; label: I18n.t("PASTE"); enabled: ShellState.fileClip.length > 0; onActivated: e => { win.actionPaste(); } }
@@ -1422,7 +1499,30 @@ FloatingWindow {
                         CcField {
                             id: dialogField
                             width: parent.width
+                            visible: win.dialog?.mode !== "unlock"
                             placeholder: I18n.t("NAME")
+                            onAccepted: win.submitDialog()
+                        }
+                        Row {
+                            spacing: 6
+                            visible: win.dialog?.mode === "compress"
+                            Repeater {
+                                model: [".zip", ".7z", ".tar.gz"]
+                                CcButton {
+                                    required property string modelData
+                                    text: modelData
+                                    primary: win.archiveKind === modelData
+                                    onClicked: win.archiveKind = modelData
+                                }
+                            }
+                        }
+                        CcField {
+                            id: dialogPwd
+                            width: parent.width
+                            visible: win.dialog?.mode === "unlock" || win.dialog?.mode === "compress" && win.archiveKind !== ".tar.gz"
+                            password: true
+                            revealable: true
+                            placeholder: I18n.t(win.dialog?.mode === "unlock" ? "PWD" : "ARCHIVE_PWD_HINT")
                             onAccepted: win.submitDialog()
                         }
                         Row {
@@ -1460,7 +1560,7 @@ FloatingWindow {
                             anchors.right: parent.right
                             spacing: 8
                             CcButton { text: I18n.t("CANCEL"); onClicked: win.confirmReq = null }
-                            CcButton { text: win.confirmReq ? win.confirmReq.button : I18n.t("DELETE"); danger: true; onClicked: { const a = win.confirmReq ? win.confirmReq.action : null; win.confirmReq = null; if (a) a(); } }
+                            CcButton { text: win.confirmReq ? win.confirmReq.button : I18n.t("DELETE"); danger: !win.confirmReq?.safe; primary: !!win.confirmReq?.safe; onClicked: { const a = win.confirmReq ? win.confirmReq.action : null; win.confirmReq = null; if (a) a(); } }
                         }
                     }
                 }

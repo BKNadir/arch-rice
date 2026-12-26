@@ -207,6 +207,8 @@ Une **réduction de bruit** du micro (menu Son, sous le micro) enlève le bruit 
 ### Les outils intégrés
 
 - **Fichiers** : onglets, deux panneaux, glisser-déposer, partages réseau (SMB, NFS, SFTP, FTP, WebDAV) et mémoire du téléphone.
+  - **Aperçu** : un clic sur un fichier montre ce qu'il contient à côté de la liste : images, vidéos, musique, PDF, texte et code, Word, Excel, PowerPoint, OpenDocument, livres numériques, polices, archives. `F3` le cache ou l'affiche.
+  - **Archives** : ouvre zip, 7z, rar, tar.* et d'autres, crée des zip, 7z et tar.gz, avec un mot de passe si tu veux.
 - **Calculatrice** avec fonctions, variables et courbes.
 - **Gestionnaire des tâches**.
 - **Mises à jour** depuis la barre : simple-arch lui-même, pacman, AUR, Flatpak et Snap, avec la raison si un paquet échoue.
@@ -236,7 +238,7 @@ La page n'apparaît que sur un PC qui a une caméra infrarouge ou un lecteur d'e
 - **Clavier tactile** complet, avec Ctrl, Alt, Super, AltGr et les flèches.
 - Rotation automatique de l'écran, du tactile et du stylet, avec un assistant qui apprend comment ton PC se replie et tourne.
 - Clavier et touchpad du PC coupés quand l'écran est replié.
-- **Capot fermé avec un autre écran** : l'écran du portable et la rotation s'éteignent, et tu as cinq secondes pour cliquer et continuer. Sinon, le PC se verrouille et se met en veille. S'il est gardé éveillé, il se verrouille seulement.
+- **Capot fermé avec un autre écran** : l'écran du portable et la rotation s'éteignent, et tu as cinq secondes pour cliquer ou appuyer sur une touche et continuer. Sinon, le PC se verrouille et se met en veille. S'il est gardé éveillé, il se verrouille seulement. Réglages → Énergie change ce délai, ou désactive la question : le PC reste alors allumé.
 
 ![Clavier tactile](docs/screenshots/keyboard.webp)
 
@@ -283,6 +285,7 @@ Par exemple : activer le pavé numérique lumineux d'un touchpad.
 | `Super + Entrée` | Terminal |
 | `Super + D` | Lanceur |
 | `Super + E` | Fichiers |
+| `Super + M` | Lecteur de musique : ouvre celui par défaut, ou affiche / masque ceux en arrière-plan |
 | `Super + C` | Calculatrice |
 | `Super + V` | Historique du presse-papiers |
 | `Super + I` | Réglages |

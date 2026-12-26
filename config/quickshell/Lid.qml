@@ -5,12 +5,13 @@ import Quickshell.Io
 
 // The lid of a laptop. With another screen on, closing it turns the built-in screen and the rotation off, and asks
 // on the other one (LidPrompt.qml): without an answer the PC is locked and sleeps, as it does with no other screen.
+// Settings.data.lidDelay is the time to answer, in seconds; 0 asks nothing and the PC stays on.
 Singleton {
     id: root
 
     property bool closed: false
     property bool asking: false
-    readonly property int delay: 5000
+    readonly property int delay: Math.max(0, Math.min(60, Settings.data.lidDelay)) * 1000
     property double until: 0
     readonly property bool sleeps: !ShellState.stayAwake      // kept awake: it is only locked
     // Another screen shows something
@@ -23,6 +24,7 @@ Singleton {
         asking = false;
         if (!on) return;
         if (!other) leave(false);                       // systemd puts it to sleep by itself
+        else if (delay === 0) return;                   // turned off in the settings: it goes on with the other screen
         else if (ShellState.locked) leave(true);        // nobody there to answer
         else { until = Date.now() + delay; asking = true; }
     }
@@ -49,7 +51,7 @@ Singleton {
     Process {
         running: root.guarded
         command: ["systemd-inhibit", "--what=handle-lid-switch", "--mode=block", "--who=simple-arch-lid",
-            "--why=Another screen is on", "sleep", "infinity"]
+            "--why=Another screen is on", "tail", "--pid=" + Quickshell.processId, "-f", "/dev/null"]      // gone with the shell, even killed
     }
 
     // screens.lua reads it, also when Hyprland reloads

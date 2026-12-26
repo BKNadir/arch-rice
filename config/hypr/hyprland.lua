@@ -576,8 +576,13 @@ function qs_minimize()
     hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
 end
 bind("win.minimize", mod .. " + X", qs_minimize, "CAT_WIN|WIN_MINIMIZE")
-bind("win.music",    mod .. " + M", hl.dsp.workspace.toggle_special("musique"),
-     "CAT_WIN|BIND_WIN_BACKGROUND_PLAYERS")
+-- Super + M: shows / hides the players put in the background, or else opens the default one (Settings > Applications)
+function qs_music()
+    local hidden = hl.get_workspace("special:musique")
+    if hidden and hidden.windows > 0 then hl.dispatch(hl.dsp.workspace.toggle_special("musique"))
+    else hl.exec_cmd("~/.local/bin/qs-defaults play") end
+end
+bind("win.music",    mod .. " + M", qs_music, "CAT_WIN|BIND_WIN_MUSIC")
 bind("win.kill",       mod .. " + SHIFT + Q", hl.dsp.window.kill(),                      "CAT_WIN|BIND_WIN_KILL")
 bind("win.fullscreen", mod .. " + F",         hl.dsp.window.fullscreen(),                "CAT_WIN|BIND_WIN_FULLSCREEN")
 bind("win.float",      mod .. " + T",         hl.dsp.window.float({ action = "toggle" }), "CAT_WIN|BIND_WIN_FLOAT")

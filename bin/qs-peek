@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""What a file looks like, for the preview of the file manager. JSON on stdout.
+
+  qs-peek <uri> [page]
+{ uri, asked, ok, kind: image | text | list | none, image, animated, text, mono, more, entries, page, pages, play, facts: [text...] }
+Only with what the desktop installs anyway; what it cannot read has no picture and no text (kind: none).
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+
+import gi
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf, Gio, GLib
+
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+CACHE = os.path.join(RUNTIME, "simple-arch-peek")
+FAR = (os.path.join(RUNTIME, "my-phone", ""), os.path.join(RUNTIME, "gvfs", ""))
+FAR_MOST = 30 << 20                 # looking inside a file of the phone or of a share downloads it
+TEXT_MOST = 20000
+SHOWN = {"image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/bmp"}      # Qt reads them by itself
+OFFICE = {"docx": "word", "docm": "word", "xlsx": "sheet", "xlsm": "sheet", "pptx": "slides", "pptm": "slides",
+          "odt": "open", "ods": "open", "odp": "open", "epub": "book"}
+ARCHIVES = re.compile(r"\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|gz|bz2|xz|zst|iso|cab|jar|apk|deb|rpm|cbz|cbr|xpi|whl|(7z|zip)\.001)$", re.I)
+
+
+def run(args, timeout=12, **more):
+    return subprocess.run(args, capture_output=True, timeout=timeout, **{"stdin": subprocess.DEVNULL, **more})
+
+
+def picture_file(path, st, page, end):
+    os.makedirs(CACHE, mode=0o700, exist_ok=True)
+    old = time.time() - 600
+    for f in os.scandir(CACHE):
+        if f.stat().st_mtime < old:
+            os.unlink(f.path)
+    key = hashlib.sha256(f"{path}\0{st.st_mtime_ns}\0{st.st_size}\0{page}".encode("utf-8", "surrogateescape")).hexdigest()[:24]
+    return os.path.join(CACHE, key + end)
+
+
+def filled(path):
+    return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+def length(seconds):
+    s = int(float(seconds))
+    return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
+
+
+# Nothing in a file may make ffmpeg go and read something else, on the network or here
+FF = ["-v", "error", "-protocol_whitelist", "file"]
+
+
+def probe(path):
+    r = run(["ffprobe", *FF, "-show_entries",
+             "format=duration,bit_rate:format_tags=title,artist,album:stream=codec_type,codec_name,width,height,r_frame_rate:stream_disposition=attached_pic",
+             "-of", "json", "file:" + path])
+    return json.loads(r.stdout or b"{}")
+
+
+def media(path, st, res, video):
+    info = probe(path)
+    streams, form = info.get("streams", []), info.get("format", {})
+    tags = {k.lower(): v for k, v in form.get("tags", {}).items()}
+    res["facts"] += [tags[k] for k in ("title", "artist", "album") if tags.get(k)]
+    pics = [s for s in streams if s.get("codec_type") == "video"]
+    movie = next((s for s in pics if not s.get("disposition", {}).get("attached_pic")), None)
+    seconds = float(form.get("duration") or 0)
+    if seconds:
+        res["facts"].append(length(seconds))
+    if movie and video:
+        res["facts"].append(f"{movie.get('width')} × {movie.get('height')}")
+    codecs = dict.fromkeys(s["codec_name"].upper() for s in streams if s.get("codec_name") and (video or s.get("codec_type") == "audio"))
+    if codecs:
+        res["facts"].append(", ".join(codecs))
+    res["play"] = not video and any(s.get("codec_type") == "audio" for s in streams)
+    if pics:
+        to = picture_file(path, st, 0, ".jpg")
+        for at in ([min(seconds * 0.1, 60)] if movie and video else []) + [0]:
+            if not filled(to):
+                run(["ffmpeg", *FF, "-y", *(["-ss", str(at)] if at else []), "-i", "file:" + path, "-an", "-frames:v", "1",
+                     "-vf", "scale='min(1000,iw)':-2", "-update", "1", to])
+        if filled(to):
+            res.update(kind="image", image=to)
+
+
+def image(path, st, res, mime):
+    if mime in SHOWN:
+        res.update(kind="image", image=path, animated=mime == "image/gif")
+        _, w, h = GdkPixbuf.Pixbuf.get_file_info(path) if mime != "image/svg+xml" else (None, 0, 0)
+        if w > 0:
+            res["facts"].append(f"{w} × {h}")
+        return
+    to = picture_file(path, st, 0, ".png")
+    if not filled(to):
+        # By its type and through stdin: neither the name nor the content chooses how it is read
+        kind = {"image/webp": "webp", "image/tiff": "tiff", "image/avif": "avif", "image/heif": "heic", "image/heic": "heic",
+                "image/jxl": "jxl", "image/vnd.adobe.photoshop": "psd", "image/x-tga": "tga", "image/x-xcf": "xcf",
+                "image/vnd.microsoft.icon": "ico", "image/x-icon": "ico", "image/x-portable-pixmap": "ppm"}.get(mime)
+        if kind:
+            with open(path, "rb") as f:
+                run(["magick", "-limit", "memory", "1GiB", "-limit", "time", "10", kind + ":-[0]", "-auto-orient", "-thumbnail", "1400x1400>", "png:" + to], stdin=f)
+        if not filled(to):
+            run(["ffmpeg", *FF, "-y", "-i", "file:" + path, "-frames:v", "1", "-vf", "scale='min(1400,iw)':-1", "-update", "1", to])
+    if filled(to):
+        res.update(kind="image", image=to)
+
+
+def pdf(path, st, res, page):
+    info = run(["pdfinfo", path]).stdout.decode("utf-8", "replace")
+    found = re.search(r"^Pages:\s+(\d+)", info, re.M)
+    if not found:
+        return
+    pages = int(found.group(1))
+    page = max(1, min(page, pages))
+    to = picture_file(path, st, page, ".png")
+    if not filled(to):
+        run(["pdftoppm", "-f", str(page), "-l", str(page), "-scale-to", "1400", "-singlefile", "-png", path, to[:-4]])
+    if filled(to):
+        res.update(kind="image", image=to, page=page, pages=pages)
+
+
+def font(path, st, res):
+    to = picture_file(path, st, 0, ".png")
+    if not filled(to):
+        run(["magick", "-background", "white", "-fill", "black", "-font", path, "-pointsize", "44",
+             "label:AaBbCcDdEe\nFfGgHhIiJj\nKkLlMmNnOo\nPpQqRrSsTt\nUuVvWwXxYyZz\n0123456789\néèàçùœ &!?@€", "-bordercolor", "white", "-border", "30", "png:" + to])
+    if filled(to):
+        res.update(kind="image", image=to)
+
+
+# ---- Text
+def decode(data):
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", "ignore")
+    if b"\0" in data:
+        return None
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        if len(data) >= TEXT_MOST * 2 and e.reason == "unexpected end of data":      # read up to the middle of a letter
+            return data[:e.start].decode("utf-8-sig")
+        return data.decode("cp1252", "replace")
+
+
+def show(res, text, more=False):
+    text = re.sub(r"\n{3,}", "\n\n", text.replace("\r\n", "\n").replace("\r", "\n")).strip("\n")
+    if text.strip():
+        res.update(kind="text", text=text[:TEXT_MOST], more=more or len(text) > TEXT_MOST)
+
+
+def strip_rtf(t):
+    t = re.sub(r"\{\\(\*|fonttbl|colortbl|stylesheet|info|pict)(?:[^{}]|\{[^{}]*\})*\}", "", t)
+    t = re.sub(r"\\'([0-9a-f]{2})", lambda m: bytes([int(m[1], 16)]).decode("cp1252", "replace"), t)
+    t = re.sub(r"\\u(-?\d+) ?\??", lambda m: chr(int(m[1]) % 65536), t)
+    t = re.sub(r"\\(par|line)\b ?", "\n", t)
+    return re.sub(r"\\[a-z]+-?\d* ?|[{}]", "", t)
+
+
+# ---- Documents: they are zip files with XML inside
+def part(z, name, most=20 << 20):
+    with z.open(name) as f:
+        return f.read(most)
+
+
+def plain(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def words(node, ends):
+    out = []
+
+    def walk(n):
+        t = plain(n.tag)
+        if t == "tab":
+            out.append("\t")
+        elif t in ("br", "line-break"):
+            out.append("\n")
+        elif t == "s":
+            out.append(" ")
+        # Word and PowerPoint keep it in <t>, OpenDocument in the paragraphs themselves
+        if n.text and (t == "t" or ends == "open"):
+            out.append(n.text)
+        for c in n:
+            walk(c)
+            if c.tail and ends == "open":
+                out.append(c.tail)
+        if t in ("p", "h"):
+            out.append("\n")
+        elif t == "table-cell":
+            while out and out[-1] == "\n":
+                out.pop()
+            out.append("\t")
+        elif t in ("table-row", "page"):
+            out.append("\n")
+    walk(node)
+    return "".join(out)
+
+
+def number(name):
+    return int((re.findall(r"\d+", name) or ["0"])[-1])
+
+
+def office(path, res, kind):
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        if kind == "word":
+            show(res, words(ET.fromstring(part(z, "word/document.xml")), "p"))
+        elif kind == "open":
+            root = ET.fromstring(part(z, "content.xml"))
+            body = next((n for n in root if plain(n.tag) == "body"), root)
+            show(res, words(body, "open"))
+        elif kind == "slides":
+            slides = sorted((n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)), key=number)
+            texts = [f"— {i} —\n" + words(ET.fromstring(part(z, n)), "p") for i, n in enumerate(slides[:60], 1)]
+            show(res, "\n".join(texts), len(slides) > 60)
+        elif kind == "sheet":
+            shared = []
+            if "xl/sharedStrings.xml" in names:
+                shared = ["".join(t.text or "" for t in si.iter() if plain(t.tag) == "t") for si in ET.fromstring(part(z, "xl/sharedStrings.xml"))]
+            sheets = sorted((n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)), key=number)
+            rows, more = [], False
+            for row in (n for n in ET.fromstring(part(z, sheets[0])).iter() if plain(n.tag) == "row"):
+                if len(rows) >= 300:
+                    more = True
+                    break
+                cells = []
+                for c in row:
+                    col = 0
+                    for ch in re.match(r"[A-Z]*", c.get("r", ""))[0]:
+                        col = col * 26 + ord(ch) - 64
+                    cells += [""] * (min(col, 60) - 1 - len(cells))
+                    value = "".join(t.text or "" for t in c.iter() if plain(t.tag) in ("v", "t"))
+                    if c.get("t") == "s" and value.isdigit() and int(value) < len(shared):
+                        value = shared[int(value)]
+                    cells.append(value.replace("\n", " "))
+                rows.append("\t".join(cells))
+            show(res, "\n".join(rows), more)
+        elif kind == "book":
+            opf = next(n for n in names if n.endswith(".opf"))
+            root = ET.fromstring(part(z, opf))
+            res["facts"] += [n.text for n in root.iter() if plain(n.tag) in ("title", "creator") and n.text][:3]
+            files = {n.get("id"): n.get("href") for n in root.iter() if plain(n.tag) == "item"}
+            text = ""
+            for ref in (n for n in root.iter() if plain(n.tag) == "itemref"):
+                name = os.path.normpath(os.path.join(os.path.dirname(opf), GLib.uri_unescape_string(files.get(ref.get("idref")) or "", None) or ""))
+                if name in names and len(text) < TEXT_MOST:
+                    page = part(z, name).decode("utf-8", "replace")
+                    page = re.sub(r"(?is)<(head|style|script).*?</\1>", "", page)
+                    page = re.sub(r"\s+", " ", page)
+                    page = re.sub(r"(?i)</(p|h\d|div|li)>|<br ?/?>", "\n", page)
+                    text += html.unescape(re.sub(r"<[^>]*>", "", page)).strip() + "\n\n"
+            show(res, text)
+
+
+def look(uri, page):
+    f = Gio.File.new_for_uri(uri) if "://" in uri else Gio.File.new_for_path(uri)
+    path = f.get_path()
+    res = {"ok": True, "kind": "none", "facts": []}
+    if not path or not os.path.exists(path):
+        return res
+    if os.path.isdir(path):
+        n = 0
+        with os.scandir(path) as items:
+            n = sum(not i.name.startswith(".") for i in items)
+        res["items"] = n
+        return res
+    if not os.path.isfile(path):          # a pipe or a device would never end
+        return res
+    st = os.stat(path)
+    far = path.startswith(FAR)
+    mime = (Gio.content_type_guess(path, None)[0] if far else
+            f.query_info("standard::content-type", Gio.FileQueryInfoFlags.NONE, None).get_content_type()) or ""
+    res["facts"].append(Gio.content_type_get_description(mime))
+    if st.st_size == 0 or far and st.st_size > FAR_MOST:
+        return res
+    name = os.path.basename(path)
+    end = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if end in OFFICE:
+        office(path, res, OFFICE[end])
+    elif mime == "application/pdf" or end == "ai":
+        pdf(path, st, res, page)
+    elif ARCHIVES.search(name):
+        r = run([os.path.join(os.path.dirname(os.path.realpath(__file__)), "qs-archive"), "list", path], 20)
+        data = json.loads(r.stdout or b"{}")
+        res["archive"] = True
+        res["locked"] = data.get("locked", False) or data.get("error") == "PWD_NEEDED"
+        if data.get("entries"):
+            res.update(kind="list", entries=data["entries"][:500], count=len(data["entries"]), more=data["more"] or len(data["entries"]) > 500)
+    elif mime.startswith("image/"):
+        image(path, st, res, mime)
+    elif re.fullmatch(r"ttf|otf|ttc|woff2?", end):
+        font(path, st, res)
+    elif mime.startswith(("video/", "audio/")) and end not in ("ts", "m3u", "m3u8", "pls"):
+        media(path, st, res, mime.startswith("video/"))
+    else:
+        with open(path, "rb") as fd:
+            data = fd.read(TEXT_MOST * 2)
+        text = decode(data)
+        if text is not None:
+            res["mono"] = end != "rtf"
+            show(res, strip_rtf(text) if end == "rtf" else text, st.st_size > len(data))
+    return res
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    try:
+        page = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+        res = look(sys.argv[1], page)
+    except Exception as e:                 # a broken file is shown without its content
+        res = {"ok": False, "kind": "none", "facts": [], "error": str(e)}
+    res.update(uri=sys.argv[1], asked=page)
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

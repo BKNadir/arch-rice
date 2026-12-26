@@ -50,6 +50,7 @@ Column {
                 required property int index
                 icon: modelData.icon
                 label: I18n.t(modelData.label)
+                hint: modelData.id === "music" ? I18n.t("APP_MUSIC_HINT") : ""
                 value: root.appName(modelData.id, root.defaults[modelData.id]?.current ?? "")
                 clickable: (root.defaults[modelData.id]?.apps.length ?? 0) > 0
                 separator: index < root.categories.length - 1

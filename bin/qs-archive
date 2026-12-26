@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Archives of the file manager: 7-Zip for zip, 7z, rar and most others, bsdtar for tar.*. JSON on stdout.
+
+  qs-archive list <file>                              what it holds, without unpacking it
+  qs-archive extract <file>                           beside it, never over something that is there
+  qs-archive create <folder> <name.ext> <files...>    .zip, .7z or .tar.gz
+The password, if any, is read on stdin.
+"""
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio
+
+TAR = re.compile(r"\.(tar(\.(gz|bz2|xz|zst|lz4|lzma|z))?|tgz|tbz2?|txz|tzst)$", re.I)
+ENDS = re.compile(r"(\.tar\.\w+|\.part\d+\.rar|\.(7z|zip)\.\d{3}|\.\w{1,5})$", re.I)
+MOST = 3000
+
+
+class Failed(Exception):
+    pass
+
+
+def local(arg):
+    path = (Gio.File.new_for_uri(arg) if "://" in arg else Gio.File.new_for_path(arg)).get_path()
+    if not path:
+        raise Failed("ERR_LOCAL_ONLY")
+    return path
+
+
+def free_name(folder, name):
+    end = ENDS.search(name)
+    start, end = (name[:end.start()], end.group()) if end and end.start() else (name, "")
+    n, path = 1, os.path.join(folder, name)
+    while os.path.lexists(path):
+        n += 1
+        path = os.path.join(folder, f"{start} {n}{end}")
+    return path
+
+
+def run(args, password=None, **more):
+    # 7-Zip asks for the password on stdin, so that it shows in no list of processes; an empty one is wrong
+    p = subprocess.run(args, input=((password or "") + "\n") * 2, capture_output=True, text=True, errors="replace",
+                       env={**os.environ, "LC_ALL": "C.UTF-8"}, **more)
+    if p.returncode == 0:
+        return p.stdout
+    said = p.stderr + p.stdout
+    if re.search(r"password|encrypted", said, re.I):
+        raise Failed("ERR_PWD_WRONG" if password else "PWD_NEEDED")
+    if re.search(r"no space left|not enough space", said, re.I):
+        raise Failed("ERR_UPD_SPACE")
+    if re.search(r"permission denied", said, re.I):
+        raise Failed("ERR_NOT_ALLOWED")
+    raise Failed("ERR_ARCHIVE")
+
+
+def contents(path, password=None):
+    items, more, locked = [], False, False
+    if TAR.search(path):
+        until = time.monotonic() + 6
+        try:
+            with tarfile.open(path) as t:
+                for m in t:
+                    if len(items) >= MOST or time.monotonic() > until:
+                        more = True
+                        break
+                    items.append({"name": m.name.removeprefix("./"), "size": m.size, "dir": m.isdir()})
+        except (tarfile.TarError, EOFError, OSError):
+            if not items:
+                raise Failed("ERR_ARCHIVE") from None
+            more = True
+    else:
+        text = run(["7z", "l", "-slt", "-ba", "-spd", "-sccUTF-8", "--", path], password, timeout=15)
+        for block in re.split(r"\n\s*\n", text):
+            f = dict(line.split(" = ", 1) for line in block.splitlines() if " = " in line)
+            if "Path" not in f and "Size" not in f:
+                continue
+            locked = locked or f.get("Encrypted") == "+"
+            if len(items) >= MOST:
+                more = True
+                break
+            size = f.get("Size", "")
+            items.append({"name": f.get("Path") or ENDS.sub("", os.path.basename(path)), "size": int(size) if size.isdigit() else 0,
+                          "dir": f.get("Folder") == "+" or f.get("Attributes", "").startswith("D")})
+    return {"entries": [i for i in items if i["name"] not in ("", ".")], "more": more, "locked": locked}
+
+
+def discard(folder):
+    for root, dirs, _ in os.walk(folder):
+        for d in [root] + [os.path.join(root, x) for x in dirs]:
+            if not os.path.islink(d):
+                os.chmod(d, 0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def relink(work):
+    """7-Zip keeps the absolute links inside the folder it unpacks to, which is about to go: as they were."""
+    for root, dirs, files in os.walk(work):
+        for f in (os.path.join(root, x) for x in dirs + files):
+            if os.path.islink(f) and (to := os.readlink(f)).startswith(work + "/"):
+                os.unlink(f)
+                os.symlink(to[len(work):], f)
+
+
+def extract(path, password):
+    folder = os.path.dirname(path)
+    try:
+        # Apart until everything is there: a failure leaves nothing behind
+        work = tempfile.mkdtemp(prefix=".extract-", dir=folder)
+    except OSError:
+        raise Failed("ERR_NOT_ALLOWED") from None
+    try:
+        if TAR.search(path):
+            run(["bsdtar", "-x", "--no-same-owner", "-f", path, "-C", work])
+        else:
+            run(["7z", "x", "-y", "-spd", "-o" + work, "--", path], password)
+            relink(work)
+        found = os.listdir(work)
+        if not found:
+            raise Failed("ERR_ARCHIVE")
+        if len(found) == 1:
+            one = os.path.join(work, found[0])
+            if os.path.isdir(one) and not os.path.islink(one):
+                os.chmod(one, stat.S_IMODE(os.stat(one).st_mode) | 0o700)
+            to = free_name(folder, found[0])
+            os.rename(one, to)
+        else:
+            to = free_name(folder, ENDS.sub("", os.path.basename(path)) or "archive")
+            os.chmod(work, 0o755)
+            os.rename(work, to)
+        return {"uri": Gio.File.new_for_path(to).get_uri()}
+    finally:
+        if os.path.isdir(work):
+            discard(work)
+
+
+def create(folder, name, files, password):
+    if "/" in name or name.startswith(".") or not files:
+        raise Failed("ERR_OPERATION")
+    kind = next((k for k in (".tar.gz", ".zip", ".7z") if name.lower().endswith(k)), None)
+    if not kind:
+        raise Failed("ERR_OPERATION")
+    if kind == ".zip" and not password.isascii():
+        raise Failed("ERR_ZIP_PWD")
+    try:
+        work = tempfile.mkdtemp(prefix=".compress-", dir=folder)
+    except OSError:
+        raise Failed("ERR_NOT_ALLOWED") from None
+    try:
+        made = os.path.join(work, "archive" + kind)
+        if kind == ".tar.gz":
+            args = ["bsdtar", "-czf", made]
+            for f in files:
+                args += ["-C", os.path.dirname(f), "./" + os.path.basename(f)]
+            run(args)
+        else:
+            args = ["7z", "a", "-y", "-spd", "-snl", "-t" + kind[1:]]
+            if password:
+                args += ["-p", "-mhe=on" if kind == ".7z" else "-mem=AES256"]
+            run(args + ["--", made] + files, password)
+        to = free_name(folder, name)
+        os.rename(made, to)
+        return {"uri": Gio.File.new_for_path(to).get_uri()}
+    finally:
+        discard(work)
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))      # what was started is cleaned up
+    cmd, args = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    password = "" if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
+    try:
+        if cmd == "list" and len(args) == 1:
+            res = contents(local(args[0]), password)
+        elif cmd == "extract" and len(args) == 1:
+            res = extract(local(args[0]), password)
+        elif cmd == "create" and len(args) > 2:
+            res = create(local(args[0]), args[1], [local(a) for a in args[2:]], password)
+        else:
+            print(__doc__)
+            return 2
+        res["ok"] = True
+    except Failed as e:
+        res = {"ok": False, "error": str(e)}
+    except subprocess.TimeoutExpired:
+        res = {"ok": False, "error": "ERR_ARCHIVE"}
+    except OSError as e:
+        res = {"ok": False, "error": e.strerror or str(e)}
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

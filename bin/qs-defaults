@@ -3,6 +3,7 @@
 
   qs-defaults list              JSON: categories with current default and candidate apps
   qs-defaults set <cat> <id>    make <id>.desktop the default for every MIME type of <cat>
+  qs-defaults play              Super + M: goes to the default music player, opened if it is not
   qs-defaults startup           JSON: { entries: launched at login, apps: installed ones not there yet }
   qs-defaults startup add <id> | on <file> | off <file> | remove <file>
 """
@@ -24,8 +25,13 @@ CATEGORIES = {
     "images": ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"],
     "pdf": ["application/pdf"],
     "text": ["text/plain"],
-    "archive": ["application/zip", "application/x-tar", "application/x-7z-compressed"],
+    "archive": ["application/zip", "application/x-tar", "application/x-7z-compressed", "application/vnd.rar",
+                "application/x-rar", "application/x-compressed-tar", "application/x-bzip2-compressed-tar",
+                "application/x-bzip-compressed-tar", "application/x-xz-compressed-tar", "application/x-zstd-compressed-tar",
+                "application/gzip", "application/x-bzip2", "application/x-xz", "application/zstd"],
 }
+# A player of online music opens no audio file: chosen for Super + M, it is remembered here
+PLAYER = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "simple-arch", "music-player")
 
 
 def app_dirs():
@@ -40,7 +46,8 @@ def app_dirs():
     return seen
 
 
-def load_apps():
+def load_apps(own=False):
+    """own: with the parts of the desktop that are in no menu (its file manager, for folders and archives)."""
     apps = {}
     lang = (os.environ.get("LANG") or "en").split(".")[0]
     for d in app_dirs():
@@ -57,7 +64,9 @@ def load_apps():
                     e = cp["Desktop Entry"]
                 except Exception:
                     continue
-                if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true":
+                if e.get("Type") != "Application" or e.get("Hidden") == "true":
+                    continue
+                if e.get("NoDisplay") == "true" and not (own and f.startswith("simple-arch-")):
                     continue
                 name = e.get(f"Name[{lang}]") or e.get(f"Name[{lang.split('_')[0]}]") or e.get("Name", desktop_id)
                 apps[desktop_id] = {
@@ -65,6 +74,8 @@ def load_apps():
                     "path": os.path.join(root, f),
                     "name": name,
                     "icon": e.get("Icon", ""),
+                    "music": bool({"Music", "Player"} & set(e.get("Categories", "").split(";"))) and "Audio" in e.get("Categories", ""),
+                    "class": e.get("StartupWMClass", ""),
                     "mimes": [m for m in e.get("MimeType", "").split(";") if m],
                     "comment": e.get(f"Comment[{lang.split('_')[0]}]") or e.get("Comment", ""),
                 }
@@ -77,6 +88,41 @@ def current_default(mime):
                               text=True, timeout=5).stdout.strip()
     except Exception:
         return ""
+
+
+def player(apps):
+    """The music player of the settings: the one chosen there, or what opens the audio files."""
+    try:
+        with open(PLAYER, encoding="utf-8") as f:
+            chosen = f.read().strip()
+    except OSError:
+        chosen = ""
+    return chosen if chosen in apps else current_default(CATEGORIES["music"][0])
+
+
+def play(apps):
+    app = apps.get(player(apps))
+    if not app:
+        text = subprocess.run(["qs", "ipc", "call", "i18n", "text", "MUSIC_PLAYER_NONE"], capture_output=True, text=True).stdout.strip()
+        subprocess.run(["notify-send", "-i", "audio-x-generic", text or "No music player"])
+        subprocess.run(["qs", "ipc", "call", "control", "open", "applications"])
+        return
+    names = {app["id"].removesuffix(".desktop").lower(), app["class"].lower()} - {""}
+    try:
+        windows = json.loads(subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True).stdout)
+    except ValueError:
+        windows = []
+    there = [w for w in windows if {w["class"].lower(), w["initialClass"].lower()} & names]
+    if not there:
+        subprocess.Popen(["gio", "launch", app["path"]], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    window = min(there, key=lambda w: w["focusHistoryID"])
+    at = f'window = "address:{window["address"]}"'
+    if window["workspace"]["name"] == "special:minimized":
+        here = json.loads(subprocess.run(["hyprctl", "activeworkspace", "-j"], capture_output=True, text=True).stdout)["id"]
+        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = "{here}", {at}, follow = true }})'], stdout=subprocess.DEVNULL)
+    subprocess.run(["hyprctl", "dispatch", f"hl.dsp.focus({{ {at} }})"], stdout=subprocess.DEVNULL)
 
 
 STARTUP = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "autostart")
@@ -134,14 +180,18 @@ def startup(args, apps):
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
-    apps = load_apps()
+    apps = load_apps(own=cmd in ("list", "set"))
     if cmd == "list":
         out = {}
+        files = apps.get("simple-arch-files.desktop")
+        for a in apps.values():
+            if files and a["id"] in ("simple-arch-folder.desktop", "simple-arch-archives.desktop"):
+                a["name"] = files["name"]
         for cat, mimes in CATEGORIES.items():
-            cands = [a for a in apps.values() if any(m in a["mimes"] for m in mimes)]
+            cands = [a for a in apps.values() if any(m in a["mimes"] for m in mimes) or cat == "music" and a["music"]]
             cands.sort(key=lambda a: a["name"].lower())
             out[cat] = {
-                "current": current_default(mimes[0]),
+                "current": player(apps) if cat == "music" else current_default(mimes[0]),
                 "apps": [{"id": a["id"], "name": a["name"], "icon": a["icon"]} for a in cands],
             }
         print(json.dumps(out))
@@ -150,9 +200,17 @@ def main():
         mimes = CATEGORIES.get(cat, [])
         if not mimes or app not in apps:
             sys.exit(1)
+        if cat == "music":
+            os.makedirs(os.path.dirname(PLAYER), exist_ok=True)
+            with open(PLAYER, "w", encoding="utf-8") as f:
+                f.write(app + "\n")
+            if mimes[0] not in apps[app]["mimes"]:
+                return
         subprocess.run(["xdg-mime", "default", app] + mimes, check=False)
         if cat == "web":
             subprocess.run(["xdg-settings", "set", "default-web-browser", app], check=False)
+    elif cmd == "play":
+        play(apps)
     elif cmd == "startup":
         startup(sys.argv[2:], apps)
     else:

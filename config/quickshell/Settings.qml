@@ -144,6 +144,7 @@ Singleton {
             property int idleScreenOff: 11
             property int idleSuspend: 30
             property bool lockOnSuspend: true
+            property int lidDelay: 5               // seconds to answer once the lid is closed with another screen on, 0 = stays on
             property bool faceUnlock: true         // once a face is known
             property bool fingerUnlock: true       // once a finger is known
 
@@ -185,6 +186,9 @@ Singleton {
 
             // Launcher
             property bool launcherFiles: false     // its search finds the files of the home folder too
+
+            // File manager
+            property bool filesPeek: true          // preview of the selected file, beside the list
 
             // My Phone
             property bool phoneCallPause: true     // pauses the music of this computer during a call

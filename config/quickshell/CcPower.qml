@@ -281,6 +281,17 @@ Column {
         DelayRow { icon: "󰶐"; label: I18n.t("SCREEN_OFF_AFTER"); minutes: root.s.idleScreenOff; onPicked: m => root.s.idleScreenOff = m }
         DelayRow { icon: "󰒲"; label: I18n.t("SUSPEND_AFTER"); minutes: root.s.idleSuspend; onPicked: m => root.s.idleSuspend = m }
         CcRow {
+            visible: root.bat !== null          // a laptop
+            icon: "󰌢"
+            label: I18n.t("LID_DELAY")
+            hint: I18n.t("LID_DELAY_HINT")
+            value: text(root.s.lidDelay)
+            clickable: true
+            function text(sec: int): string { return sec === 0 ? I18n.t("DISABLED") : I18n.t("X_SEC", [sec]); }
+            onClicked: ShellState.askPick(label, [0, 3, 5, 10, 15, 20, 30, 60].map(n => ({ value: n, label: text(n) })),
+                                          root.s.lidDelay, n => root.s.lidDelay = n)
+        }
+        CcRow {
             icon: "󰍁"
             label: I18n.t("LOCK_BEFORE_SUSPEND")
             separator: false

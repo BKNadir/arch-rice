@@ -3,8 +3,8 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 
-// The lid was just closed with another screen on: a click anywhere keeps the PC on, else it sleeps (Lid.qml).
-// It never takes the keyboard: the shortcuts, and what is being typed, go on.
+// The lid was just closed with another screen on: a click anywhere, or any key, keeps the PC on, else it sleeps (Lid.qml).
+// It has the keyboard only while it asks: the key that answers is not typed in a window. The shortcuts go on.
 Variants {
     model: Lid.asking || hold.running ? Quickshell.screens.filter(s => !/^(eDP|DSI|LVDS)/.test(s.name)) : []
 
@@ -23,7 +23,7 @@ Variants {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: on ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         WlrLayershell.namespace: "qs-lid"
 
         property bool shown: false
@@ -31,7 +31,11 @@ Variants {
         readonly property bool on: shown && Lid.asking
         readonly property bool moving: Theme.tk > 0
         property real left: 1               // of the time to answer
-        readonly property color hot: left < 0.45 ? Theme.bad : Theme.accent
+        // Green, then orange half way, then red: plain colours, the pale ones of the theme do not warn
+        readonly property color hot: left > 0.5 ? blend("#ff9f1c", "#3ddc84", left * 2 - 1) : blend("#ff3b30", "#ff9f1c", left * 2)
+        function blend(from: color, to: color, t: real): color {
+            return Qt.rgba(from.r + (to.r - from.r) * t, from.g + (to.g - from.g) * t, from.b + (to.b - from.b) * t, 1);
+        }
         property real pulse: 0
 
         FrameAnimation {
@@ -49,6 +53,9 @@ Variants {
 
         Item {
             anchors.fill: parent
+            focus: true
+            // A key held down since before the lid was closed is no answer
+            Keys.onPressed: event => { event.accepted = true; if (!event.isAutoRepeat) Lid.keep(); }
             opacity: win.on ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.med } }
 
